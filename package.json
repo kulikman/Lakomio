@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@10.32.1",
-  "engines": { "node": ">=20.0.0" },
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -18,7 +20,8 @@
     "knip": "knip",
     "test": "vitest run",
     "test:watch": "vitest",
-    "verify": "pnpm check && pnpm test && pnpm audit:prod",
+    "verify": "node scripts/verify.mjs",
+    "verify:offline": "node scripts/verify.mjs --skip-audit",
     "supabase:types": "supabase gen types typescript --project-id $SUPABASE_PROJECT_ID > src/types/database.ts",
     "prepare": "husky || true"
   },
@@ -98,8 +101,12 @@
     }
   },
   "lint-staged": {
-    "src/**/*.{ts,tsx}": ["eslint --fix --max-warnings 0", "prettier --write"],
-    "src/**/*.{css,md,json}": ["prettier --write"]
+    "src/**/*.{ts,tsx}": [
+      "eslint --fix --max-warnings 0",
+      "prettier --write"
+    ],
+    "src/**/*.{css,md,json}": [
+      "prettier --write"
+    ]
   }
 }
-

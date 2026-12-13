@@ -19,8 +19,21 @@ jobs:
       - uses: actions/setup-node@v6
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-      - run: pnpm test
+      # Same command as local `pnpm verify` minus the network-dependent audit,
+      # so CI and a developer machine cannot drift apart.
+      - run: pnpm verify:offline
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      # Blocking: high/critical advisories in production dependencies must be fixed
+      # or consciously overridden in `pnpm.overrides` (see docs/VERIFICATION.md).
+      - run: pnpm audit:prod
 
   secrets-scan:
     runs-on: ubuntu-latest

@@ -19,9 +19,15 @@ pnpm dev
 
 ```bash
 pnpm dev                 # localhost:3000 (Turbopack)
-pnpm verify              # typecheck + lint + tests — run before every PR
+pnpm verify              # lint → typecheck → tests → audit — run before every PR
+pnpm verify:offline      # same without the network-dependent audit
 pnpm format              # auto-format with Prettier
 ```
+
+`pnpm verify` runs `scripts/verify.mjs`, which checks the environment first
+(missing `node_modules` fails with an explicit message) and stops at the first
+failing step. The rules behind it — and the definition of done — are in
+[`docs/VERIFICATION.md`](docs/VERIFICATION.md).
 
 Pre-commit hook (Husky + lint-staged) runs `eslint --fix` and Prettier
 on staged files automatically.
@@ -30,8 +36,8 @@ on staged files automatically.
 
 - One logical change per PR. If your branch touches more than one
   feature module, split it (see ARCHITECTURE.md §6).
-- All four CI jobs must pass: `quality`, `test`, `secrets-scan`,
-  `dependency-audit`, and `build`.
+- All four CI jobs must pass: `quality` (runs `pnpm verify:offline`),
+  `dependency-audit`, `secrets-scan`, and `build`.
 - Conventional Commits in commit messages (`feat:`, `fix:`, `chore:`,
   `refactor:`, `docs:`, `test:`).
 - New tables: include the migration **and** RLS policies in the same
