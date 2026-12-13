@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 
 import { CATALOG_PAGE_SIZE } from "./pagination";
 import { mapProductRows, type PublicUrl } from "./map";
-import { extractProductRows } from "./rows";
+import { unwrapCatalogRows } from "./query-result";
 
 /**
  * Published products of verified sellers.
@@ -29,12 +29,11 @@ export async function getCatalogPage(page: number): Promise<CatalogProduct[]> {
     .order("published_at", { ascending: false })
     .range(from, to);
 
-  if (error) {
-    logger.error("catalog query failed", error, { page });
-    return [];
-  }
+  const rows = unwrapCatalogRows({ data, error }, (cause) =>
+    logger.error("catalog query failed", cause, { page })
+  );
 
-  return mapProductRows(extractProductRows(data), createPublicUrl());
+  return mapProductRows(rows, createPublicUrl());
 }
 
 function createPublicUrl(): PublicUrl {
