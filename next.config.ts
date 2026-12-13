@@ -1,8 +1,26 @@
 import type { NextConfig } from "next";
 
+/** Supabase Storage host for product photos; empty when the env is not set at build time. */
+function supabaseImagePatterns(): NonNullable<NextConfig["images"]>["remotePatterns"] {
+  const raw = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!raw) return [];
+  try {
+    const url = new URL(raw);
+    return [
+      {
+        protocol: url.protocol === "http:" ? "http" : "https",
+        hostname: url.hostname,
+        pathname: "/storage/v1/object/public/product-photos/**",
+      },
+    ];
+  } catch {
+    return [];
+  }
+}
+
 const nextConfig: NextConfig = {
   typedRoutes: true,
-  images: { remotePatterns: [] },
+  images: { remotePatterns: supabaseImagePatterns() },
   async headers() {
     return [{
       source: "/(.*)",

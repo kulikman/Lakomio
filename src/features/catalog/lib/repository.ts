@@ -1,0 +1,43 @@
+import "server-only";
+
+import type { CatalogProduct } from "@/domain/catalog/product";
+import { getServerEnv } from "@/lib/env";
+import { logger } from "@/lib/logger";
+import { createClient } from "@/lib/supabase/server";
+
+import { CATALOG_PAGE_SIZE } from "./pagination";
+import { mapProductRows, type PublicUrl } from "./map";
+import { extractProductRows } from "./rows";
+
+/**
+ * Published products of verified sellers.
+ *
+ * Status filtering is the job of RLS: the query must not repeat it, otherwise
+ * the rule lives in two places and drifts. The join on `sellers` is inner so a
+ * product without a seller can never reach the mapper.
+ */
+export async function getCatalogPage(page: number): Promise<CatalogProduct[]> {
+  const supabase = await createClient();
+  const from = (page - 1) * CATALOG_PAGE_SIZE;
+  const to = from + CATALOG_PAGE_SIZE - 1;
+
+  const { data, error } = await supabase
+    .from("products")
+    .select(
+      "id, seller_id, slug, title, description, price_kopecks, currency, weight_grams, portions, lead_time_hours, diet_tags, status, published_at, created_at, updated_at, sellers!inner(id, slug, display_name, status), product_photos(id, storage_path, alt, position)"
+    )
+    .order("published_at", { ascending: false })
+    .range(from, to);
+
+  if (error) {
+    logger.error("catalog query failed", error, { page });
+    return [];
+  }
+
+  return mapProductRows(extractProductRows(data), createPublicUrl());
+}
+
+function createPublicUrl(): PublicUrl {
+  const base = `${getServerEnv().NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/, "")}/storage/v1/object/public/product-photos/`;
+  return (path) => `${base}${path}`;
+}

@@ -4,11 +4,24 @@ export type SellerStatus = "pending" | "verified" | "suspended";
 export type ProductStatus = "draft" | "published" | "archived";
 export type DietTag = "sugar_free" | "vegan" | "pp" | "lenten" | "gluten_free" | "diabetic";
 
-type Table<Row, Insert = Partial<Row>, Update = Partial<Insert>> = {
+interface Relationship {
+  foreignKeyName: string;
+  columns: string[];
+  isOneToOne: boolean;
+  referencedRelation: string;
+  referencedColumns: string[];
+}
+
+type Table<
+  Row,
+  Insert = Partial<Row>,
+  Update = Partial<Insert>,
+  Relationships extends Relationship[] = [],
+> = {
   Row: Row;
   Insert: Insert;
   Update: Update;
-  Relationships: [];
+  Relationships: Relationships;
 };
 
 export type Database = {
@@ -157,7 +170,33 @@ export type Database = {
           published_at?: string | null;
           created_at?: string;
           updated_at?: string;
-        }
+        },
+        Partial<{
+          id: string;
+          seller_id: string;
+          slug: string;
+          title: string;
+          description: string;
+          price_kopecks: number;
+          currency: string;
+          weight_grams: number | null;
+          portions: number | null;
+          lead_time_hours: number;
+          diet_tags: DietTag[];
+          status: ProductStatus;
+          published_at: string | null;
+          created_at: string;
+          updated_at: string;
+        }>,
+        [
+          {
+            foreignKeyName: "products_seller_id_fkey";
+            columns: ["seller_id"];
+            isOneToOne: false;
+            referencedRelation: "sellers";
+            referencedColumns: ["id"];
+          },
+        ]
       >;
       product_photos: Table<
         {
@@ -175,7 +214,24 @@ export type Database = {
           alt: string;
           position?: number;
           created_at?: string;
-        }
+        },
+        Partial<{
+          id: string;
+          product_id: string;
+          storage_path: string;
+          alt: string;
+          position: number;
+          created_at: string;
+        }>,
+        [
+          {
+            foreignKeyName: "product_photos_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+        ]
       >;
     };
     Views: { [_ in never]: never };
