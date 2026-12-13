@@ -152,6 +152,19 @@ describe("supabase migrations", () => {
     );
   });
 
+  it("сеет справочник городов идемпотентно", () => {
+    const seed = migrations.find(({ sql }) => sql.includes("insert into public.cities"));
+    expect(seed, "нет миграции со справочником городов").toBeDefined();
+    expect(seed?.sql).toContain("on conflict");
+
+    const seeded = [...(seed?.sql.matchAll(/\(\s*'([^']+)'\s*,\s*'[^']+'\s*,\s*'ru'/g) ?? [])].map(
+      (match) => match[1]
+    );
+    expect(seeded.length).toBeGreaterThanOrEqual(12);
+    expect(new Set(seeded).size).toBe(seeded.length);
+    expect(seeded).toEqual(expect.arrayContaining(["волгоград", "волжский", "москва"]));
+  });
+
   it("даёт кондитеру подать заявку и не даёт подтвердить себя", () => {
     expect(migrations.some(({ sql }) => sql.includes("add value if not exists 'rejected'"))).toBe(
       true
