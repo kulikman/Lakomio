@@ -6,6 +6,8 @@ import { routes } from "@/config/routes";
 import { writeAuditLog } from "@/lib/audit";
 import { limit } from "@/lib/rate-limit";
 import { getRequestIp } from "@/lib/request-ip";
+import { missingConsents } from "@/lib/consent";
+import { getAcceptedConsents } from "@/lib/consent-store";
 import { createClient } from "@/lib/supabase/server";
 import { otpSchema, phoneSchema } from "@/lib/validations";
 
@@ -64,7 +66,15 @@ export async function verifyOtp(_prev: LoginState, formData: FormData): Promise<
   if (error) return { step: "code", error: CODE_REJECTED };
 
   const { data } = await supabase.auth.getUser();
-  await writeAuditLog({ userId: data.user?.id ?? null, action: "auth.login" });
+  const userId = data.user?.id ?? null;
+
+  await writeAuditLog({ userId, action: "auth.login" });
+
+  if (!userId) return { step: "code", error: CODE_REJECTED };
+
+  // Consent is captured before the buyer reaches the catalog: the phone number
+  // is already personal data, so it must be accepted consciously, once.
+  if (missingConsents(await getAcceptedConsents(userId)).length > 0) redirect("/consent");
 
   redirect(routes.catalog.href);
 }
