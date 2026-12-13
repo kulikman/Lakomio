@@ -248,7 +248,10 @@ otp_expiry = 3600
 
 [auth.sms]
 # Allow/disallow new user signups via SMS to your project.
-enable_signup = false
+# Enabled: the first buyer login creates the account, so a new number must be
+# able to sign up. Keep this in sync with "Allow new users to sign up" in the
+# hosted project.
+enable_signup = true
 # If enabled, users need to confirm their phone number before signing in.
 enable_confirmations = false
 # Template for sending OTP to users
@@ -257,8 +260,11 @@ template = "Your code is {{ .Code }}"
 max_frequency = "5s"
 
 # Use pre-defined map of phone number to OTP for testing.
-# [auth.sms.test_otp]
-# 4152127777 = "123456"
+# Local development only: the SMS provider is deferred until launch, so codes
+# for these numbers are fixed instead of being sent. Never add real numbers
+# here and never copy this block into the hosted project config.
+[auth.sms.test_otp]
+79999999999 = "123456"
 
 # Configure logged in session timeouts.
 # [auth.sessions]
@@ -279,11 +285,14 @@ max_frequency = "5s"
 
 # Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
 [auth.sms.twilio]
-enabled = false
-account_sid = ""
-message_service_sid = ""
-# DO NOT commit your Twilio auth token to git. Use environment variable substitution instead:
-auth_token = "env(SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN)"
+# Local development only. GoTrue disables the phone channel entirely when no
+# SMS provider is configured (`phone_provider_disabled`), so a placeholder
+# provider is enabled here and every send is intercepted by
+# [auth.sms.test_otp] above. Replace with a real provider before launch.
+enabled = true
+account_sid = "AC00000000000000000000000000000000"
+message_service_sid = "MG00000000000000000000000000000000"
+auth_token = "local-test-placeholder"
 
 # Multi-factor-authentication is available to Supabase Pro plan.
 [auth.mfa]
