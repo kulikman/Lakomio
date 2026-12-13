@@ -152,8 +152,32 @@ describe("supabase migrations", () => {
     );
   });
 
+  it("даёт кондитеру подать заявку и не даёт подтвердить себя", () => {
+    expect(migrations.some(({ sql }) => sql.includes("add value if not exists 'rejected'"))).toBe(
+      true
+    );
+
+    const sellerPolicies = policies.filter(
+      (policy) => policy.table === "sellers" && isClientRole(policy)
+    );
+    expect(sellerPolicies.map((policy) => policy.command).sort()).toEqual([
+      "insert",
+      "select",
+      "select",
+      "update",
+    ]);
+
+    for (const policy of sellerPolicies.filter((entry) => entry.command !== "select")) {
+      expect(policy.body).toContain("auth.uid()");
+      expect(policy.body).toContain("status = 'pending'");
+    }
+  });
+
+  // `sellers` is not listed here: since the Phase 1 closure it carries owner
+  // write policies for applications. Its guard is the dedicated test below,
+  // which also requires `with check (status = 'pending')`.
   it("даёт клиенту только чтение каталога", () => {
-    for (const table of ["sellers", "products", "product_photos"]) {
+    for (const table of ["products", "product_photos"]) {
       expect(tables.map((entry) => entry.table)).toContain(table);
       const clientCommands = policies
         .filter((policy) => policy.table === table && isClientRole(policy))

@@ -1,6 +1,6 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 export type AppRole = "buyer" | "seller" | "support" | "moderator" | "finance" | "admin";
-export type SellerStatus = "pending" | "verified" | "suspended";
+export type SellerStatus = "pending" | "verified" | "rejected" | "suspended";
 export type ProductStatus = "draft" | "published" | "archived";
 export type DietTag = "sugar_free" | "vegan" | "pp" | "lenten" | "gluten_free" | "diabetic";
 
@@ -120,6 +120,10 @@ export type Database = {
           about: string | null;
           status: SellerStatus;
           verified_at: string | null;
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+          moderator_comment: string | null;
+          applied_at: string;
           created_at: string;
           updated_at: string;
         },
@@ -132,6 +136,10 @@ export type Database = {
           about?: string | null;
           status?: SellerStatus;
           verified_at?: string | null;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          moderator_comment?: string | null;
+          applied_at?: string;
           created_at?: string;
           updated_at?: string;
         }
@@ -258,7 +266,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["buyer", "seller", "support", "moderator", "finance", "admin"],
-      seller_status: ["pending", "verified", "suspended"],
+      seller_status: ["pending", "verified", "rejected", "suspended"],
       product_status: ["draft", "published", "archived"],
       diet_tag: ["sugar_free", "vegan", "pp", "lenten", "gluten_free", "diabetic"],
     },
