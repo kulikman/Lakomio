@@ -151,4 +151,16 @@ describe("supabase migrations", () => {
       []
     );
   });
+
+  it("даёт клиенту только чтение каталога", () => {
+    for (const table of ["sellers", "products", "product_photos"]) {
+      expect(tables.map((entry) => entry.table)).toContain(table);
+      const clientCommands = policies
+        .filter((policy) => policy.table === table && isClientRole(policy))
+        .map((policy) => policy.command);
+      expect(clientCommands, `${table} должен быть доступен клиенту только на select`).toEqual([
+        "select",
+      ]);
+    }
+  });
 });
