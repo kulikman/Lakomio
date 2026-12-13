@@ -15,3 +15,13 @@ export function decideVerification(
   if (current !== "pending") return null;
   return decision === "verify" ? "verified" : "rejected";
 }
+
+/**
+ * A verified seller without the `seller` role is a half-applied decision: the
+ * status update succeeded and the role grant did not. The moderator must be
+ * able to fix that by pressing "Подтвердить" again, so this repair path is
+ * allowed and idempotent.
+ */
+export function shouldRepairRole(current: SellerStatus, decision: VerificationDecision): boolean {
+  return current === "verified" && decision === "verify";
+}

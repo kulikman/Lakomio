@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decideVerification } from "./transitions";
+import { decideVerification, shouldRepairRole } from "./transitions";
 
 describe("decideVerification", () => {
   it("подтверждает заявку в статусе pending", () => {
@@ -21,5 +21,17 @@ describe("decideVerification", () => {
 
   it("не подтверждает приостановленного", () => {
     expect(decideVerification("suspended", "verify")).toBeNull();
+  });
+});
+
+describe("shouldRepairRole", () => {
+  it("разрешает довидать роль подтверждённому кондитеру", () => {
+    expect(shouldRepairRole("verified", "verify")).toBe(true);
+  });
+
+  it("не применяется к другим статусам и решениям", () => {
+    expect(shouldRepairRole("pending", "verify")).toBe(false);
+    expect(shouldRepairRole("verified", "reject")).toBe(false);
+    expect(shouldRepairRole("rejected", "verify")).toBe(false);
   });
 });
