@@ -21,7 +21,9 @@ export function WorkForm({
         event.preventDefault();
         if (pending) return;
         const form = event.currentTarget;
-        const data = new FormData(form, (event.nativeEvent as SubmitEvent).submitter);
+        const data = new FormData(form);
+        const button = (event.nativeEvent as SubmitEvent).submitter;
+        if (button instanceof HTMLButtonElement && button.name) data.set(button.name, button.value);
         const photo = data.get("photo");
         if (photo instanceof File && photo.size > 5242880) {
           set({ ok: false, message: "Выберите фото до 5 МБ." });

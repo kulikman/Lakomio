@@ -74,6 +74,13 @@ const api = createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
   res.setHeader("Content-Type", "application/json");
+  if (path.endsWith("change_item")) {
+    const { p_action, p_item } = JSON.parse(body);
+    const target = data["/rest/v1/rpc/my_items"].find((row) => row.id === p_item);
+    if (target && p_action === "archive") target.status = "archived";
+    res.end(JSON.stringify(target ? "ok" : "missing"));
+    return;
+  }
   if (path.endsWith("save_item")) {
     const p = JSON.parse(body);
     data["/rest/v1/rpc/my_items"].unshift({
@@ -160,6 +167,9 @@ try {
       await page.getByText("Создать черновик", { exact: true }).click();
       await page.getByRole("heading", { name: "Торт Фисташка" }).waitFor();
       assert.equal(data["/rest/v1/rpc/my_items"][0].price_kopecks, 170050);
+      await page.getByRole("button", { name: "В архив", exact: true }).first().click();
+      await page.getByText("В архиве", { exact: true }).waitFor();
+      assert.equal(data["/rest/v1/rpc/my_items"][0].status, "archived");
     }
     if (tab === "orders") {
       await page.getByText("Уточнить детали", { exact: true }).click();
