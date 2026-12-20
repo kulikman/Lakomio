@@ -1,0 +1,54 @@
+name: Isolated Lakomio pilot
+on:
+  push:
+    branches: [qa/pilot-c378e2a]
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      UPSTASH_REDIS_REST_URL: http://127.0.0.1:8079
+      UPSTASH_REDIS_REST_TOKEN: local-fixture
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: git diff --exit-code c378e2a516cccbd86680d29334f981afd4759a60 -- src supabase package.json pnpm-lock.yaml next.config.ts
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.90.0
+      - name: Start disposable Supabase with synthetic phone codes only
+        run: |
+          sed -i '/^\[auth.sms.test_otp\]/a 79999999998 = "123456"\n79999999997 = "123456"\n79999999996 = "123456"' supabase/config.toml
+          supabase start -x studio,postgres-meta,edge-runtime,logflare,vector,supavisor,mailpit,realtime,imgproxy > /dev/null
+          supabase status -o env > "$RUNNER_TEMP/fixture.env"
+          source "$RUNNER_TEMP/fixture.env"
+          test "$API_URL" = "$NEXT_PUBLIC_SUPABASE_URL"
+          echo "::add-mask::$SERVICE_ROLE_KEY"
+          echo "::add-mask::$ANON_KEY"
+          echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+      - name: Start shared disposable Redis over HTTP
+        run: |
+          docker network create pilot
+          docker run -d --name test-redis --network pilot redis:7-alpine
+          docker run -d --name rest --network pilot -p 127.0.0.1:8079:80 -e SRH_MODE=env -e SRH_TOKEN=local-fixture -e SRH_CONNECTION_STRING=redis://test-redis:6379 hiett/serverless-redis-http:latest
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Pilot browser scenarios
+        run: |
+          node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000 &
+          trap 'kill $!' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000/api/health
+          node scripts/isolated-pilot.mjs
