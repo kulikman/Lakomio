@@ -1,19 +1,4 @@
-/**
- * Minimal typed logger.
- *
- * Why not `console` directly?
- *   - `console.log` is silently dropped on Vercel production.
- *   - Stack traces from `console.error` lose `digest` correlation.
- *   - Switching to Sentry / Axiom / Logtail later means touching one file
- *     instead of hunting `console.*` calls across the codebase.
- *
- * Drop-in replace this file's body with `Sentry.captureException(...)` or
- * a structured logger (pino, winston) when you wire production tracking.
- *
- * Isomorphic: safe to import from both server and client code. The `error`
- * boundary in `src/app/error.tsx` forwards client-side throws here from
- * within `useEffect`.
- */
+/** JSON for the local process log. */
 
 export interface LogContext {
   [key: string]: unknown;
@@ -48,7 +33,6 @@ function emit(entry: LogEntry): void {
   } else if (entry.level === "warn") {
     console.warn(JSON.stringify(payload));
   } else {
-    // Info goes to stderr too in production — Vercel preserves it.
     console.warn(JSON.stringify(payload));
   }
 }
@@ -62,7 +46,5 @@ export const logger = {
   },
   error(message: string, error?: unknown, context?: LogContext): void {
     emit({ level: "error", message, context, error, timestamp: new Date().toISOString() });
-    // TODO: when Sentry is wired:
-    //   if (error instanceof Error) Sentry.captureException(error, { extra: context })
   },
 };

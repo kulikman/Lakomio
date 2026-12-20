@@ -18,6 +18,7 @@ import path from "node:path";
 
 import { createClient } from "@supabase/supabase-js";
 
+import { approvedOrigin } from "../src/lib/ru-origin.ts";
 import { parseRoleArgs } from "./lib/role-args.mjs";
 
 function loadEnvFile() {
@@ -44,7 +45,7 @@ function env() {
       "Нужны SUPABASE_URL (или NEXT_PUBLIC_SUPABASE_URL) и SUPABASE_SERVICE_ROLE_KEY"
     );
   }
-  return { url, key };
+  return { url: approvedOrigin(url, process.env.LAKOMIO_RU_SUPABASE_ORIGIN), key };
 }
 
 async function findUserIdByPhone(supabase, phone) {
@@ -80,7 +81,10 @@ async function main() {
 
   const { error } = await supabase
     .from("user_roles")
-    .upsert({ user_id: resolvedUserId, role }, { onConflict: "user_id,role", ignoreDuplicates: true });
+    .upsert(
+      { user_id: resolvedUserId, role },
+      { onConflict: "user_id,role", ignoreDuplicates: true }
+    );
 
   if (error) {
     console.error(`Не удалось выдать роль: ${error.message}`);

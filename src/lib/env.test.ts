@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { getServerEnv, getClientEnv, getPublicMetadataEnv, getPublicAnalyticsEnv } from "./env";
+import { getServerEnv, getClientEnv, getPublicMetadataEnv } from "./env";
 
 const VALID_ENV = {
-  NEXT_PUBLIC_SUPABASE_URL: "https://test.supabase.co",
+  NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon-key",
   SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key",
   NEXT_PUBLIC_APP_URL: "http://localhost:3000",
@@ -53,14 +53,11 @@ describe("getClientEnv()", () => {
     expect(env).not.toHaveProperty("SUPABASE_SERVICE_ROLE_KEY");
   });
 
-  it("exposes optional public analytics env vars to client code", () => {
-    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "ph_test");
-    vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", "https://us.i.posthog.com");
-
+  it("does not export analytics settings or service origin approvals", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "unused");
     const env = getClientEnv();
-
-    expect(env.NEXT_PUBLIC_POSTHOG_KEY).toBe("ph_test");
-    expect(env.NEXT_PUBLIC_POSTHOG_HOST).toBe("https://us.i.posthog.com");
+    expect(env).not.toHaveProperty("NEXT_PUBLIC_POSTHOG_KEY");
+    expect(env).not.toHaveProperty("LAKOMIO_RU_SUPABASE_ORIGIN");
   });
 });
 
@@ -86,33 +83,6 @@ describe("getPublicMetadataEnv()", () => {
   it("throws when NEXT_PUBLIC_APP_URL is malformed", () => {
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "not-a-url");
     expect(() => getPublicMetadataEnv()).toThrow("Invalid public metadata environment");
-  });
-});
-
-describe("getPublicAnalyticsEnv()", () => {
-  beforeEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it("does not require Supabase vars", () => {
-    const env = getPublicAnalyticsEnv();
-    expect(env.NEXT_PUBLIC_POSTHOG_KEY).toBeUndefined();
-    expect(env.NEXT_PUBLIC_POSTHOG_HOST).toBeUndefined();
-  });
-
-  it("reads optional PostHog vars", () => {
-    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "ph_test");
-    vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", "https://us.i.posthog.com");
-
-    const env = getPublicAnalyticsEnv();
-
-    expect(env.NEXT_PUBLIC_POSTHOG_KEY).toBe("ph_test");
-    expect(env.NEXT_PUBLIC_POSTHOG_HOST).toBe("https://us.i.posthog.com");
-  });
-
-  it("throws when NEXT_PUBLIC_POSTHOG_HOST is malformed", () => {
-    vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", "not-a-url");
-    expect(() => getPublicAnalyticsEnv()).toThrow("Invalid public analytics environment");
   });
 });
 

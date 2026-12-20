@@ -6,15 +6,6 @@ import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { logger } from "@/lib/logger";
 
-/**
- * Global error boundary.
- *
- * Catches unhandled errors in the component tree. Next.js renders this
- * automatically when a Server Component or Client Component throws.
- *
- * In production, wire `reportError` to your error tracking service
- * (Sentry, LogRocket, etc.) to get alerts.
- */
 export default function GlobalError({
   error,
   reset,
@@ -23,12 +14,7 @@ export default function GlobalError({
   reset: () => void;
 }): React.ReactElement {
   useEffect(() => {
-    logger.error("unhandled error in client tree", error, { digest: error.digest });
-
-    // Report to Sentry when configured.
-    import("@sentry/nextjs")
-      .then(({ captureException }) => captureException(error))
-      .catch(() => void 0);
+    logger.error("unhandled error in client tree", undefined, { digest: error.digest });
   }, [error]);
 
   return (

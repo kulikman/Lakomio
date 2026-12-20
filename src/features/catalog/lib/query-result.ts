@@ -10,7 +10,7 @@ export interface CatalogQueryResult<Row> {
  *
  * A failed query must not be rendered as "the catalog is coming soon": an outage
  * would look like a launch state and nobody would react. Throwing lets the error
- * boundary (and Sentry) surface it, while an empty result stays a normal state.
+ * boundary surface it, while an empty result stays a normal state.
  */
 export function unwrapCatalogRows<Row>(
   result: CatalogQueryResult<Row>,

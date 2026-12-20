@@ -22,7 +22,7 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
-  --font-sans: var(--font-manrope);
+  --font-sans: Manrope, system-ui, sans-serif;
   --radius-sm: calc(var(--radius) * 0.65);
   --radius-md: calc(var(--radius) * 0.82);
   --radius-lg: var(--radius);

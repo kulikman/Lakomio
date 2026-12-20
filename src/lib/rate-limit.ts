@@ -5,7 +5,7 @@ import { getRateLimitEnv } from "@/lib/env";
 /**
  * Distributed rate limiter.
  *
- * Uses Upstash Redis (sliding window) when UPSTASH_REDIS_REST_URL +
+ * Uses a self-hosted Redis REST endpoint (sliding window) when UPSTASH_REDIS_REST_URL +
  * UPSTASH_REDIS_REST_TOKEN are set — required for serverless / multi-region.
  * Falls back to an in-memory bucket for local dev (single instance only).
  *
@@ -39,6 +39,7 @@ async function limitWithUpstash(
   const env = getRateLimitEnv();
 
   const redis = new Redis({
+    enableTelemetry: false,
     url: env.UPSTASH_REDIS_REST_URL!,
     token: env.UPSTASH_REDIS_REST_TOKEN!,
   });
