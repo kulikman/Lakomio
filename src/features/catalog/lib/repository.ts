@@ -24,7 +24,7 @@ export async function getCatalogPage(page: number, sellerId?: string): Promise<C
   const query = supabase
     .from("products")
     .select(
-      "id, seller_id, slug, title, description, price_kopecks, currency, weight_grams, portions, lead_time_hours, diet_tags, status, published_at, created_at, updated_at, sellers!inner(id, slug, display_name, status), product_photos(id, storage_path, alt, position)"
+      "id, seller_id, slug, title, description, price_kopecks, currency, weight_grams, portions, lead_time_hours, diet_tags, status, published_at, created_at, updated_at, sellers!inner(id, slug, display_name, status), product_photos(id, managed, storage_path, alt, position)"
     )
     .order("published_at", { ascending: false })
     .range(from, to);

@@ -81,6 +81,7 @@ end $$;
 set local "request.jwt.claim.sub"='00000000-0000-4000-8000-000000000001';
 do $$ begin assert (select count(*) from public.inquiries)=1; end $$;
 reset role;
+\ir workshop.sql
 update public.sellers set status='suspended' where slug='test-shop';
 set local role authenticated;
 do $$ begin assert not exists(select from public.inquiries); end $$;

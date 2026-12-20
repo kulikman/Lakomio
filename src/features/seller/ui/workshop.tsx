@@ -1,0 +1,326 @@
+import Link from "next/link";
+import { formatKopecks } from "@/domain/catalog/money";
+import { createClient } from "@/lib/supabase/server";
+import type { WorkStatus } from "@/types/database";
+import { getInbox } from "../lib/repository";
+import { monthGrid, nextSteps, stageLabels } from "../lib/workshop";
+import { Inventory } from "./inventory";
+import { WorkForm } from "./work-form";
+import { field, primary, quiet, panel } from "./work-styles";
+
+type Params = { page?: string; day?: string; tab?: string; month?: string };
+const verbs: Record<WorkStatus, string> = {
+  request_submitted: "Новый запрос",
+  clarification: "Уточнить детали",
+  quoted: "Записать предложение",
+  confirmed: "Подтвердить заказ",
+  in_production: "Начать работу",
+  ready: "Готов к выдаче",
+  completed: "Отметить выдачу",
+  cancelled: "Отменить заказ",
+  declined: "Отклонить запрос",
+};
+const price = (amountKopecks: number) => formatKopecks({ amountKopecks, currency: "RUB" });
+const display = (day: string) => day.split("-").reverse().join(".");
+function Move({ id, from, to }: { id: string; from: WorkStatus; to: WorkStatus }) {
+  const cancel = to === "cancelled" || to === "declined";
+  const form = (
+    <WorkForm>
+      <input type="hidden" name="op" value="transition" />
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="from" value={from} />
+      <input type="hidden" name="to" value={to} />
+      {to === "quoted" && (
+        <div className="mb-3 grid gap-3">
+          <label>
+            Цена, ₽<input className={field} name="price" inputMode="decimal" required />
+          </label>
+          <label>
+            Условия предложения
+            <textarea
+              className={field}
+              name="note"
+              maxLength={500}
+              required
+              placeholder="Состав, оформление, время и способ выдачи"
+            />
+          </label>
+          <p className="text-sm">
+            Передайте условия клиенту лично. Предложение сохранится в истории.
+          </p>
+        </div>
+      )}
+      {cancel && (
+        <label className="mb-3 block">
+          Причина
+          <textarea className={field} name="note" maxLength={500} required />
+        </label>
+      )}
+      {to === "confirmed" && (
+        <label className="mb-3 flex items-start gap-3">
+          <input type="checkbox" className="size-5 shrink-0" name="agreed" required />
+          Клиент подтвердил дату, цену и условия вне платформы. Оплата здесь не проводится.
+        </label>
+      )}
+      <button className={cancel ? quiet : primary}>{verbs[to]}</button>
+    </WorkForm>
+  );
+  return cancel || to === "quoted" || to === "confirmed" ? (
+    <details className="w-full rounded-xl bg-[#FFF4E4] px-4 py-3 text-sm">
+      <summary className="cursor-pointer font-bold in-open:mb-3">{verbs[to]}</summary>
+      {form}
+    </details>
+  ) : (
+    form
+  );
+}
+
+async function Orders({ seller, page, day }: { seller: string; page: number; day?: string }) {
+  const rows = await getInbox(seller, page, day);
+  const shown = rows.slice(0, 20);
+  const db = await createClient();
+  const history = shown.length
+    ? await db
+        .from("order_events")
+        .select("id,inquiry_id,stage,price_kopecks,note,created_at")
+        .in(
+          "inquiry_id",
+          shown.map((r) => r.id)
+        )
+        .order("id", { ascending: false })
+    : { data: [], error: null };
+  if (history.error || !history.data) throw new Error("Не удалось получить историю");
+  const events = history.data;
+  const link = (n: number) => ({
+    query: day
+      ? { tab: "calendar", month: day.slice(0, 7), day, page: n }
+      : { tab: "orders", page: n },
+  });
+  return (
+    <section className="mt-6 space-y-4">
+      <h2 className="text-xl font-extrabold">
+        {day ? "Выдача " + display(day) : "Запросы и заказы"}
+      </h2>
+      {!shown.length && (
+        <p className={panel}>Здесь пока нет запросов. Поделитесь ссылкой на витрину с клиентами.</p>
+      )}
+      {shown.map((order) => (
+        <article key={order.id} className={panel}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-extrabold">
+              {display(order.event_date)} · Порций — {order.portions}
+            </h3>
+            <span className="rounded-full bg-[#F7E5CB] px-3 py-1 text-sm font-bold">
+              {stageLabels[order.stage]}
+            </span>
+          </div>
+          <p className="my-4 wrap-anywhere whitespace-pre-line">{order.brief}</p>
+          {order.budget_rub && <p>Бюджет до {order.budget_rub.toLocaleString("ru-RU")} ₽</p>}
+          {order.price_kopecks && (
+            <div className="mt-3 rounded-xl bg-[#F3EADD] p-3">
+              <strong>Предложение · {price(order.price_kopecks)}</strong>
+              <p className="wrap-anywhere whitespace-pre-line">{order.terms}</p>
+            </div>
+          )}
+          <a
+            className="my-4 inline-block font-bold text-[#9F3040] underline"
+            href={"tel:" + order.phone}
+          >
+            Позвонить {order.phone}
+          </a>
+          <div className="flex flex-wrap gap-3">
+            {nextSteps[order.stage].map((to) => (
+              <Move key={order.stage + to} id={order.id} from={order.stage} to={to} />
+            ))}
+          </div>
+          <details className="mt-4 border-t border-[#C8894B]/25 pt-3 text-sm">
+            <summary className="cursor-pointer font-bold">История заказа</summary>
+            <ol className="mt-2 space-y-3">
+              {events
+                .filter((e) => e.inquiry_id === order.id)
+                .map((e) => (
+                  <li key={e.id} className="wrap-anywhere">
+                    <strong>{stageLabels[e.stage]}</strong> ·{" "}
+                    {new Date(e.created_at).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" })}{" "}
+                    мск
+                    {e.stage === "quoted" && e.price_kopecks && " · " + price(e.price_kopecks)}
+                    <p>{e.note}</p>
+                  </li>
+                ))}
+              <li>
+                Запрос получен ·{" "}
+                {new Date(order.created_at).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" })}{" "}
+                мск
+              </li>
+            </ol>
+          </details>
+        </article>
+      ))}
+      <nav className="flex gap-4 font-bold">
+        {page > 1 && <Link href={link(page - 1)}>Назад</Link>}
+        {rows.length > 20 && <Link href={link(page + 1)}>Далее</Link>}
+      </nav>
+    </section>
+  );
+}
+
+async function Calendar({
+  seller,
+  params,
+  page,
+  zone,
+}: {
+  seller: string;
+  params: Params;
+  page: number;
+  zone: string;
+}) {
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(new Date());
+  const grid = monthGrid(params.month, today);
+  const db = await createClient();
+  const { data: days, error } = await db.rpc("workshop_month", { p_day: grid.month + "-01" });
+  if (error || !days.length) throw new Error("Не удалось загрузить календарь");
+  const selected =
+    days.find((d) => d.day === params.day) ?? days.find((d) => d.day === today) ?? days[0];
+  if (!selected) throw new Error("Нет данных на выбранную дату");
+  const link = (month: string, day?: string) => ({ query: { tab: "calendar", month, day } });
+  return (
+    <>
+      <section className={panel}>
+        <nav className="flex items-center justify-between gap-1">
+          <Link className={quiet} aria-label="Предыдущий месяц" href={link(grid.prev)}>
+            ←
+          </Link>
+          <h2 className="text-lg font-extrabold capitalize">{grid.title}</h2>
+          <Link className={quiet} aria-label="Следующий месяц" href={link(grid.next)}>
+            →
+          </Link>
+        </nav>
+        <div className="mt-5 grid grid-cols-7 gap-1 text-center text-xs">
+          {["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map((d) => (
+            <span className="pb-2 font-bold" key={d}>
+              {d}
+            </span>
+          ))}
+          {days.map((d, i) => {
+            const active = d.day === selected.day;
+            const full = d.slots !== null && d.used >= d.slots;
+            const tone = active
+              ? "bg-[#3A211B] text-white"
+              : full
+                ? "bg-[#FADADC] text-[#85283A]"
+                : d.used
+                  ? "bg-[#F6E2BD]"
+                  : "bg-[#FBF4E9]";
+            return (
+              <Link
+                key={d.day}
+                href={link(grid.month, d.day)}
+                scroll={false}
+                aria-current={active ? "date" : undefined}
+                aria-label={
+                  display(d.day) +
+                  ", заказов " +
+                  d.used +
+                  ", лимит " +
+                  (d.slots ?? "не задан") +
+                  ", запросов " +
+                  d.requests
+                }
+                style={i === 0 ? { gridColumnStart: grid.offset + 1 } : undefined}
+                className={"flex min-h-16 flex-col justify-center rounded-xl py-1 " + tone}
+              >
+                <strong className={d.day === today ? "text-base underline" : "text-base"}>
+                  {i + 1}
+                </strong>
+                <span>{d.slots === 0 ? "закр." : d.used + "/" + (d.slots ?? "∞")}</span>
+                <span className="min-h-4">{d.requests ? "+" + d.requests : ""}</span>
+              </Link>
+            );
+          })}
+        </div>
+        <p className="mt-3 text-xs leading-5">
+          Заказы / лимит · ∞ без лимита · + новые и несогласованные запросы. Розовым отмечены
+          закрытые и заполненные дни.
+        </p>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-extrabold">
+            {display(selected.day)} · занято {selected.used} · запросов {selected.requests}
+          </h3>
+          <Link className="text-sm font-bold underline" href={link(today.slice(0, 7), today)}>
+            Сегодня
+          </Link>
+        </div>
+        {selected.day >= today && (
+          <WorkForm key={selected.day} className="mt-3">
+            <input type="hidden" name="op" value="capacity" />
+            <input type="hidden" name="day" value={selected.day} />
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="text-sm font-bold">
+                Заказов в день
+                <input
+                  className={field}
+                  name="slots"
+                  type="number"
+                  min={selected.used}
+                  max={999}
+                  defaultValue={selected.slots ?? ""}
+                  placeholder="Без лимита"
+                />
+              </label>
+              <button className={primary}>Сохранить лимит</button>
+            </div>
+            <p className="mt-2 text-sm">
+              Укажите 0 для выходного или оставьте поле пустым для снятия лимита. Выданные заказы
+              учитываются в загрузке.
+            </p>
+          </WorkForm>
+        )}
+      </section>
+      <Orders seller={seller} page={page} day={selected.day} />
+    </>
+  );
+}
+
+export async function Workshop({
+  seller,
+  slug,
+  zone,
+  params,
+}: {
+  seller: string;
+  slug: string;
+  zone: string;
+  params: Params;
+}) {
+  const tab = params.tab === "items" || params.tab === "calendar" ? params.tab : "orders";
+  const page = Math.min(10000, Math.max(1, parseInt(params.page ?? "1", 10) || 1));
+  return (
+    <div className="mt-4 text-[#3A211B]">
+      <Link className="font-bold text-[#9F3040] underline" href={`/catalog/${slug}`}>
+        Открыть витрину ↗
+      </Link>
+      <nav className="my-6 flex flex-wrap gap-2" aria-label="Кабинет кондитера">
+        {Object.entries({ orders: "Заказы", calendar: "Календарь", items: "Изделия" }).map(
+          ([id, label]) => (
+            <Link
+              aria-current={tab === id ? "page" : undefined}
+              key={id}
+              href={{ query: { tab: id } }}
+              className={tab === id ? primary : quiet}
+            >
+              {label}
+            </Link>
+          )
+        )}
+      </nav>
+      {tab === "items" ? (
+        <Inventory page={page} />
+      ) : tab === "calendar" ? (
+        <Calendar seller={seller} page={page} params={params} zone={zone} />
+      ) : (
+        <Orders seller={seller} page={page} />
+      )}
+    </div>
+  );
+}

@@ -9,7 +9,10 @@ import type { Tables } from "@/types/database";
  */
 export type ProductRow = Tables<"products"> & {
   sellers: Pick<Tables<"sellers">, "id" | "slug" | "display_name" | "status"> | null;
-  product_photos: Pick<Tables<"product_photos">, "id" | "storage_path" | "alt" | "position">[];
+  product_photos: ({ managed?: boolean } & Pick<
+    Tables<"product_photos">,
+    "id" | "storage_path" | "alt" | "position"
+  >)[];
 };
 
 export type PublicUrl = (path: string) => string;
@@ -34,7 +37,7 @@ export function mapProductRow(row: ProductRow, publicUrl: PublicUrl): CatalogPro
     .sort((left, right) => left.position - right.position)
     .map((photo) => ({
       id: photo.id,
-      url: publicUrl(photo.storage_path),
+      url: photo.managed ? "/api/photos/" + photo.id : publicUrl(photo.storage_path),
       alt: photo.alt,
       position: photo.position,
     }));
