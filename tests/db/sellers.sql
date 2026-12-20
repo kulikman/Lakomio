@@ -53,4 +53,36 @@ end $$;
 set local role anon;
 do $$ begin assert (select slug from public.sellers)='test-shop'; end $$;
 reset role;
+-- The customer never sets the seller ID or customer identity via the public client.
+insert into public.user_consents (user_id,consent_type,document_version)
+select '00000000-0000-4000-8000-000000000003',t,'2026-12-13' from unnest(array['terms','personal_data']) t;
+set local role authenticated;
+set local "request.jwt.claim.sub"='00000000-0000-4000-8000-000000000003';
+do $$ declare new_id uuid; begin
+  new_id := public.apply_seller((select id from public.cities where name='Волгоград'),'other-shop','Мастер',null);
+  assert new_id is not null;
+  assert (select status from public.my_application())='pending';
+end $$;
+reset role;
+set local role service_role;
+do $$ declare token uuid := gen_random_uuid(); begin
+  for i in 1..2 loop
+    assert public.submit_inquiry('test-shop','00000000-0000-4000-8000-000000000003',token,'+70000000000',current_date+3,8,2000,'Медовик');
+  end loop;
+  assert not public.submit_inquiry('other-shop','00000000-0000-4000-8000-000000000003',gen_random_uuid(),'+70000000000',current_date+3,8,null,'Торт');
+end $$;
+reset role;
+set local role authenticated;
+do $$ begin
+  assert not exists(select from public.inquiries);
+  assert not has_table_privilege('authenticated','public.inquiries','INSERT');
+  assert not has_function_privilege('authenticated','public.submit_inquiry(text,uuid,uuid,text,date,integer,integer,text)','EXECUTE');
+end $$;
+set local "request.jwt.claim.sub"='00000000-0000-4000-8000-000000000001';
+do $$ begin assert (select count(*) from public.inquiries)=1; end $$;
+reset role;
+update public.sellers set status='suspended' where slug='test-shop';
+set local role authenticated;
+do $$ begin assert not exists(select from public.inquiries); end $$;
+reset role;
 rollback;
