@@ -314,6 +314,7 @@ export type Database = {
       save_item: {
         Args: {
           p_id: string | null;
+          p_token: string | null;
           p_title: string;
           p_description: string;
           p_price: number;

@@ -68,9 +68,12 @@ export async function workshopAction(form: FormData) {
   if (action === "save") {
     const input = dessert.safeParse(Object.fromEntries(form));
     if (!input.success || (!id.success && form.has("id"))) return result("invalid");
+    const token = z.uuid().safeParse(form.get("submission"));
+    if (!id.success && !token.success) return result("invalid");
     const p = input.data;
     const { data } = await db.rpc("save_item", {
       p_id: id.data ?? null,
+      p_token: id.success ? null : (token.data ?? null),
       p_title: p.title,
       p_description: p.description,
       p_price: p.price,

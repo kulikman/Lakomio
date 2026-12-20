@@ -83,6 +83,7 @@ const api = createServer(async (req, res) => {
   }
   if (path.endsWith("save_item")) {
     const p = JSON.parse(body);
+    assert.match(p.p_token, /^[0-9a-f-]{36}$/);
     data["/rest/v1/rpc/my_items"].unshift({
       id: shop,
       title: p.p_title,

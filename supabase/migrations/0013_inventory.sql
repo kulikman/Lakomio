@@ -19,15 +19,24 @@ create function public.my_photos() returns setof public.product_photos language 
  select f.* from public.product_photos f join public.products p on p.id=f.product_id where p.seller_id=public.workshop_id(auth.uid());
 $$;
 
-create function public.save_item(p_id uuid,p_title text,p_description text,p_price bigint,p_hours integer,p_weight integer,p_portions integer)
+create function public.save_item(p_id uuid,p_title text,p_description text,p_price bigint,p_hours integer,p_weight integer,p_portions integer,p_token uuid)
 returns uuid language plpgsql security definer set search_path='' as $$
 declare shop uuid:=public.workshop_id(auth.uid()); result uuid;
 begin
  if shop is null or p_price>1000000000 then return null; end if;
  if p_id is null then
+   -- Slugs already have a unique (seller_id,slug) constraint. Keep one per submission.
+   if p_token is null then return null; end if;
    insert into public.products(seller_id,slug,title,description,price_kopecks,lead_time_hours,weight_grams,portions)
-   values(shop,gen_random_uuid()::text,btrim(p_title),btrim(p_description),p_price,p_hours,p_weight,p_portions)
-   returning id into result;
+   values(shop,p_token::text,btrim(p_title),btrim(p_description),p_price,p_hours,p_weight,p_portions)
+   on conflict(seller_id,slug) do nothing returning id into result;
+   if result is null then
+     select id into result from public.products where seller_id=shop and slug=p_token::text
+       and title=btrim(p_title) and description=btrim(p_description) and price_kopecks=p_price
+       and lead_time_hours=p_hours and weight_grams is not distinct from p_weight
+       and portions is not distinct from p_portions;
+     return result;
+   end if;
  else
    update public.products set title=btrim(p_title),description=btrim(p_description),price_kopecks=p_price,
      lead_time_hours=p_hours,weight_grams=p_weight,portions=p_portions
@@ -85,5 +94,5 @@ begin
  values(auth.uid(),'product.'||p_action,'product:'||p_item,jsonb_build_object('photo',p_photo));
  return 'ok';
 end $$;
-revoke all on function public.my_items(), public.my_photos(), public.save_item(uuid,text,text,bigint,integer,integer,integer), public.change_item(uuid,text,uuid) from public,anon;
-grant execute on function public.my_items(), public.my_photos(), public.save_item(uuid,text,text,bigint,integer,integer,integer), public.change_item(uuid,text,uuid) to authenticated;
+revoke all on function public.my_items(), public.my_photos(), public.save_item(uuid,text,text,bigint,integer,integer,integer,uuid), public.change_item(uuid,text,uuid) from public,anon;
+grant execute on function public.my_items(), public.my_photos(), public.save_item(uuid,text,text,bigint,integer,integer,integer,uuid), public.change_item(uuid,text,uuid) to authenticated;
