@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { getServerEnv } from "@/lib/env";
+import { getClientEnv } from "@/lib/env";
 import type { Database } from "@/types/database";
 
 /**
@@ -14,7 +14,7 @@ import type { Database } from "@/types/database";
  * reading their migration notes first.
  */
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
-  const env = getServerEnv();
+  const env = getClientEnv();
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient<Database>(

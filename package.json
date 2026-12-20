@@ -4,7 +4,7 @@
   "private": true,
   "packageManager": "pnpm@10.32.1",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.14.0"
   },
   "scripts": {
     "dev": "next dev",
@@ -15,10 +15,11 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,css,md}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css,md}\"",
     "typecheck": "next typegen && tsc --noEmit",
-    "audit:prod": "pnpm audit --prod --audit-level=high --ignore-registry-errors",
+    "audit:prod": "pnpm audit --prod --audit-level=high",
     "check": "pnpm lint && pnpm typecheck",
     "knip": "knip",
     "test": "vitest run",
+    "test:smoke": "node scripts/smoke.mjs",
     "test:watch": "vitest",
     "verify": "node scripts/verify.mjs",
     "verify:offline": "node scripts/verify.mjs --skip-audit",

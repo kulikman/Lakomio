@@ -2,15 +2,12 @@ import * as Sentry from "@sentry/nextjs";
 
 /**
  * Next.js instrumentation hook — runs once per server start.
- * Validates env vars on startup and initialises Sentry server-side.
+ * Initialises Sentry server-side.
  *
  * @see https://nextjs.org/docs/app/api-reference/file-conventions/instrumentation
  */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
-
-  const { getServerEnv } = await import("@/lib/env");
-  getServerEnv();
 
   if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
     await import("../sentry.server.config");

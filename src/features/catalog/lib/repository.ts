@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { CatalogProduct } from "@/domain/catalog/product";
-import { getServerEnv } from "@/lib/env";
+import { getClientEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,6 +37,6 @@ export async function getCatalogPage(page: number): Promise<CatalogProduct[]> {
 }
 
 function createPublicUrl(): PublicUrl {
-  const base = `${getServerEnv().NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/, "")}/storage/v1/object/public/product-photos/`;
+  const base = `${getClientEnv().NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/, "")}/storage/v1/object/public/product-photos/`;
   return (path) => `${base}${path}`;
 }
