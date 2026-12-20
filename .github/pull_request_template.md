@@ -1,20 +1,17 @@
-## Summary
+## Что меняется и зачем
 
-What changes and why. One sentence.
+Укажите задачу, границы изменения и способ воспроизвести результат.
 
-## Type
+## Доказательства
 
-- [ ] feat — new user-facing capability
-- [ ] fix — bug fix
-- [ ] refactor — internal cleanup, no behavior change
-- [ ] chore — tooling, deps, CI
-- [ ] docs
+- [ ] Приложены SHA, команды и коды возврата pnpm verify, сборки и профильных тестов.
+- [ ] Проверены результаты CI, зависимости, секреты и оповещения CodeQL.
+- [ ] Для изменения поведения тест сначала показал ошибку, затем прошёл.
+- [ ] Проверены роли, RLS, границы доступа, отсутствие контактов в логах и повторные операции.
+- [ ] Указаны влияние на нагрузку, миграции, резервная копия и откат либо обоснована неприменимость.
+- [ ] Переменные окружения отражены в src/lib/env.ts и .env.example. Секреты не включены в клиент.
+- [ ] Проверены маршруты, ошибки, мобильный вид и доступность изменённых экранов.
 
-## Checklist
+## Риски и непроверенные сценарии
 
-- [ ] `pnpm verify` passes locally
-- [ ] New env vars added to `src/lib/env.ts` AND `.env.example`
-- [ ] New tables ship with RLS policies in the same migration
-- [ ] New routes registered in `ROUTES` and `SEGMENT_LABELS` if nested
-- [ ] No `any`, no raw `process.env`, no new `middleware.ts`
-- [ ] Breadcrumbs render on every nested route deeper than `/dashboard`
+Отметьте неприменимые пункты, ограничения и блокеры выпуска по [ТЗ](../docs/PILOT_SPEC.md).
