@@ -44,6 +44,7 @@ export default async function Shop({ params }: { params: Promise<{ slug: string 
                     <Image
                       alt={item.photos[0].alt}
                       src={item.photos[0].url}
+                      unoptimized={item.photos[0].url.startsWith("/api/photos/")}
                       width={80}
                       height={80}
                       className="size-20 rounded-xl object-cover"

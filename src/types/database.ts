@@ -1,3 +1,14 @@
+export type WorkStatus =
+  | "request_submitted"
+  | "clarification"
+  | "quoted"
+  | "confirmed"
+  | "in_production"
+  | "ready"
+  | "completed"
+  | "declined"
+  | "cancelled";
+export type WorkDay = { day: string; slots: number | null; used: number; requests: number };
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 export type AppRole = "buyer" | "seller" | "support" | "moderator" | "finance" | "admin";
 export type SellerStatus = "pending" | "verified" | "rejected" | "suspended";
@@ -27,12 +38,30 @@ type Table<
 export type Database = {
   public: {
     Tables: {
+      day_limits: Table<{ seller_id: string; day: string; slots: number }, never, never>;
+      order_events: Table<
+        {
+          id: number;
+          inquiry_id: string;
+          actor: string | null;
+          before_stage: WorkStatus;
+          stage: WorkStatus;
+          price_kopecks: number | null;
+          note: string | null;
+          created_at: string;
+        },
+        never,
+        never
+      >;
       inquiries: Table<
         {
           id: string;
           seller_id: string;
           customer_id: string;
           submission_id: string;
+          stage: WorkStatus;
+          price_kopecks: number | null;
+          terms: string | null;
           phone: string;
           event_date: string;
           portions: number;
@@ -239,6 +268,7 @@ export type Database = {
         {
           id: string;
           product_id: string;
+          managed: boolean;
           storage_path: string;
           alt: string;
           position: number;
@@ -273,6 +303,43 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      my_items: {
+        Args: Record<never, never>;
+        Returns: Database["public"]["Tables"]["products"]["Row"][];
+      };
+      my_photos: {
+        Args: Record<never, never>;
+        Returns: Database["public"]["Tables"]["product_photos"]["Row"][];
+      };
+      save_item: {
+        Args: {
+          p_id: string | null;
+          p_title: string;
+          p_description: string;
+          p_price: number;
+          p_hours: number;
+          p_weight: number | null;
+          p_portions: number | null;
+        };
+        Returns: string | null;
+      };
+      change_item: {
+        Args: { p_item: string; p_action: string; p_photo: string | null };
+        Returns: string;
+      };
+      attach_photo: { Args: { p_actor: string; p_item: string; p_photo: string }; Returns: string };
+      workshop_month: { Args: { p_day: string }; Returns: WorkDay[] };
+      move_order: {
+        Args: {
+          p_id: string;
+          p_from: WorkStatus;
+          p_to: WorkStatus;
+          p_price: number | null;
+          p_note: string | null;
+        };
+        Returns: string;
+      };
+      set_day_limit: { Args: { p_day: string; p_slots: number | null }; Returns: string };
       submit_inquiry: {
         Args: {
           p_slug: string;
@@ -311,6 +378,7 @@ export type Database = {
       };
     };
     Enums: {
+      work_status: WorkStatus;
       app_role: AppRole;
       seller_status: SellerStatus;
       product_status: ProductStatus;

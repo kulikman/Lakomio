@@ -12,11 +12,13 @@ export async function getOwnApplication() {
 }
 
 /** Active cities a confectioner can pick from. */
-export async function listActiveCities(): Promise<Pick<Tables<"cities">, "id" | "name">[]> {
+export async function listActiveCities(): Promise<
+  Pick<Tables<"cities">, "id" | "name" | "timezone">[]
+> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("cities")
-    .select("id, name")
+    .select("id, name, timezone")
     .eq("active", true)
     .order("name");
 
@@ -48,15 +50,16 @@ export async function getStorefront(slug: string) {
     today: new Intl.DateTimeFormat("sv-SE", { timeZone: city.timezone }).format(new Date()),
   };
 }
-export async function getInbox(sellerId: string, page: number) {
+export async function getInbox(sellerId: string, page: number, day?: string) {
   const db = await createClient();
-  const { data, error } = await db
+  const query = db
     .from("inquiries")
-    .select("id,brief,portions,budget_rub,phone,event_date,created_at")
+    .select("id,brief,portions,budget_rub,phone,event_date,created_at,stage,price_kopecks,terms")
     .eq("seller_id", sellerId)
     .order("created_at", { ascending: false })
     .order("id")
     .range((page - 1) * 20, page * 20);
+  const { data, error } = await (day ? query.eq("event_date", day) : query);
   if (error) throw new Error("Не удалось загрузить входящие запросы");
   return data;
 }

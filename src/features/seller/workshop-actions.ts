@@ -1,0 +1,160 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireRole } from "@/lib/auth/roles";
+import { requireConsents } from "@/lib/consent-store";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { limit } from "@/lib/rate-limit";
+import { getOwnApplication } from "./lib/repository";
+import { amount, dessert, stages, nextSteps } from "./lib/workshop";
+import { normalizePhoto } from "./lib/photo";
+
+const messages: Record<string, string> = {
+  missing: "Проверьте доступ и обновите страницу.",
+  invalid: "Проверьте данные и текущий статус.",
+  busy: "Сначала освободите занятые места.",
+  full: "Все места заняты. Проверьте лимит на эту дату.",
+  past: "Дата выдачи прошла.",
+  stale: "Статус изменился. Обновите страницу.",
+  note: "Заполните условия или причину.",
+  price: "Укажите цену в рублях.",
+  agreement: "Сначала согласуйте заказ с клиентом.",
+  photo_required: "Для публикации добавьте фотографию.",
+  limit: "В карточке уже десять фотографий.",
+  photo: "Выберите статичное фото JPEG, PNG или WebP до 5 МБ и 32 Мп.",
+  retry: "Слишком много загрузок. Попробуйте позже.",
+  cleanup: "Карточка обновлена. Очистку файла нужно повторить на сервере.",
+};
+function result(code: string | null) {
+  const ok = code === "ok";
+  if (ok || code === "cleanup") {
+    revalidatePath("/seller/cabinet");
+    revalidatePath("/catalog", "layout");
+  }
+  return {
+    ok,
+    message: ok
+      ? "Сохранено"
+      : (messages[code ?? ""] ?? "Не удалось сохранить. Обновите страницу и повторите."),
+  };
+}
+
+export async function workshopAction(form: FormData) {
+  const actor = await requireRole(["seller"]);
+  await requireConsents(actor.id, "/seller/cabinet");
+  const shop = await getOwnApplication();
+  if (shop?.status !== "verified") return result("missing");
+  const db = await createClient();
+  const action = form.get("op");
+  if (action === "capacity") {
+    const day = z.iso.date().safeParse(form.get("day"));
+    const slots = z
+      .union([
+        z.literal("").transform(() => null),
+        z
+          .string()
+          .regex(/^\d{1,3}$/)
+          .transform(Number),
+      ])
+      .safeParse(form.get("slots"));
+    if (!day.success || !slots.success) return result("invalid");
+    const { data } = await db.rpc("set_day_limit", { p_day: day.data, p_slots: slots.data });
+    return result(data);
+  }
+  const id = z.uuid().safeParse(form.get("id"));
+  if (action === "save") {
+    const input = dessert.safeParse(Object.fromEntries(form));
+    if (!input.success || (!id.success && form.has("id"))) return result("invalid");
+    const p = input.data;
+    const { data } = await db.rpc("save_item", {
+      p_id: id.data ?? null,
+      p_title: p.title,
+      p_description: p.description,
+      p_price: p.price,
+      p_hours: p.hours,
+      p_weight: p.weight,
+      p_portions: p.portions,
+    });
+    return result(data ? "ok" : "missing");
+  }
+  if (!id.success) return result("invalid");
+  if (action === "transition") {
+    const from = stages.safeParse(form.get("from"));
+    const to = stages.safeParse(form.get("to"));
+    if (!from.success || !to.success || !nextSteps[from.data].includes(to.data))
+      return result("invalid");
+    const price = amount.safeParse(form.get("price"));
+    if (to.data === "quoted" && !price.success) return result("price");
+    const note =
+      to.data === "confirmed"
+        ? form.get("agreed") === "on"
+          ? "Согласовано с клиентом вне платформы"
+          : null
+        : String(form.get("note") ?? "").trim() || null;
+    if (note && note.length > 500) return result("invalid");
+    const { data } = await db.rpc("move_order", {
+      p_id: id.data,
+      p_from: from.data,
+      p_to: to.data,
+      p_note: note,
+      p_price: to.data === "quoted" ? (price.data ?? null) : null,
+    });
+    return result(data);
+  }
+  if (action === "upload") {
+    const file = form.get("photo");
+    if (!(file instanceof File)) return result("photo");
+    if (!(await limit("upload:" + actor.id, { limit: 30, windowMs: 600000 })).success)
+      return result("retry");
+    const { data: owned } = await db
+      .rpc("my_items", {})
+      .eq("id", id.data)
+      .eq("status", "draft")
+      .maybeSingle();
+    if (!owned) return result("missing");
+    const image = await normalizePhoto(file).catch(() => null);
+    if (!image) return result("photo");
+    const admin = createAdminClient();
+    const bucket = admin.storage.from("product-drafts");
+    const photo = randomUUID();
+    const path = "products/" + owned.id + "/" + photo + ".webp";
+    const { error } = await bucket.upload(path, image, {
+      contentType: "image/webp",
+      upsert: false,
+    });
+    if (error) return result(null);
+    const { data, error: attachError } = await admin.rpc("attach_photo", {
+      p_actor: actor.id,
+      p_item: owned.id,
+      p_photo: photo,
+    });
+    // A transport error can hide a committed row. Never remove its object blindly.
+    if (!attachError && data !== "ok") await bucket.remove([path]);
+    return result(data);
+  }
+  const op = z.enum(["cover", "remove", "publish", "restore", "archive"]).safeParse(action);
+  if (!op.success) return result("invalid");
+  const photo = z.uuid().safeParse(form.get("photo"));
+  if ((op.data === "cover" || op.data === "remove") && !photo.success) return result("missing");
+  const target =
+    op.data === "remove" && photo.success
+      ? (await db.rpc("my_photos", {}).eq("id", photo.data).eq("product_id", id.data).maybeSingle())
+          .data
+      : null;
+  if (op.data === "remove" && !target) return result("missing");
+  const { data } = await db.rpc("change_item", {
+    p_item: id.data,
+    p_action: op.data,
+    p_photo: photo.data ?? null,
+  });
+  if (data === "ok" && target?.managed) {
+    const { error } = await createAdminClient()
+      .storage.from("product-drafts")
+      .remove([target.storage_path]);
+    if (error) return result("cleanup");
+  }
+  return result(data);
+}

@@ -60,6 +60,7 @@ function ProductCard({ product }: { product: CatalogProduct }): React.ReactEleme
         {photo ? (
           <Image
             src={photo.url}
+            unoptimized={photo.url.startsWith("/api/photos/")}
             alt={photo.alt}
             fill
             sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"

@@ -6,3 +6,5 @@ export { ApplicationForm } from "./ui/application-form";
 
 export { getStorefront, getInbox } from "./lib/repository";
 export { InquiryForm } from "./ui/inquiry-form";
+
+export { Workshop } from "./ui/workshop";

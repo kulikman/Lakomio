@@ -48,6 +48,7 @@ export async function sendInquiry(
     p_budget: budget,
     p_brief: brief,
   });
+  if (error?.message === "day_full") return fail("На эту дату нет мест. Выберите другой день.");
   if (error || !data)
     return fail("Не удалось отправить запрос. Проверьте дату и доступность витрины.");
   revalidatePath("/seller/cabinet");
