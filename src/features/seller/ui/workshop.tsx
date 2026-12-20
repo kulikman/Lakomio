@@ -1,3 +1,4 @@
+import { Customers } from "./customers";
 import Link from "next/link";
 import { formatKopecks } from "@/domain/catalog/money";
 import { createClient } from "@/lib/supabase/server";
@@ -8,7 +9,14 @@ import { Inventory } from "./inventory";
 import { WorkForm } from "./work-form";
 import { field, primary, quiet, panel } from "./work-styles";
 
-type Params = { page?: string; day?: string; tab?: string; month?: string };
+type Params = {
+  page?: string;
+  day?: string;
+  tab?: string;
+  month?: string;
+  client?: string;
+  recipe?: string;
+};
 const verbs: Record<WorkStatus, string> = {
   request_submitted: "Новый запрос",
   clarification: "Уточнить детали",
@@ -75,8 +83,18 @@ function Move({ id, from, to }: { id: string; from: WorkStatus; to: WorkStatus }
   );
 }
 
-async function Orders({ seller, page, day }: { seller: string; page: number; day?: string }) {
-  const rows = await getInbox(seller, page, day);
+async function Orders({
+  seller,
+  page,
+  day,
+  customer,
+}: {
+  seller: string;
+  page: number;
+  day?: string;
+  customer?: string;
+}) {
+  const rows = await getInbox(seller, page, day, customer);
   const shown = rows.slice(0, 20);
   const db = await createClient();
   const history = shown.length
@@ -92,14 +110,16 @@ async function Orders({ seller, page, day }: { seller: string; page: number; day
   if (history.error || !history.data) throw new Error("Не удалось получить историю");
   const events = history.data;
   const link = (n: number) => ({
-    query: day
-      ? { tab: "calendar", month: day.slice(0, 7), day, page: n }
-      : { tab: "orders", page: n },
+    query: customer
+      ? { tab: "clients", client: customer, page: n }
+      : day
+        ? { tab: "calendar", month: day.slice(0, 7), day, page: n }
+        : { tab: "orders", page: n },
   });
   return (
     <section className="mt-6 space-y-4">
       <h2 className="text-xl font-extrabold">
-        {day ? "Выдача " + display(day) : "Запросы и заказы"}
+        {customer ? "История заказов" : day ? "Выдача " + display(day) : "Запросы и заказы"}
       </h2>
       {!shown.length && (
         <p className={panel}>Здесь пока нет запросов. Поделитесь ссылкой на витрину с клиентами.</p>
@@ -114,6 +134,14 @@ async function Orders({ seller, page, day }: { seller: string; page: number; day
               {stageLabels[order.stage]}
             </span>
           </div>
+          {!customer && (
+            <Link
+              className="mt-2 inline-block text-sm font-bold underline"
+              href={{ query: { tab: "clients", client: order.customer_id } }}
+            >
+              Карточка клиента
+            </Link>
+          )}
           <p className="my-4 wrap-anywhere whitespace-pre-line">{order.brief}</p>
           {order.budget_rub && <p>Бюджет до {order.budget_rub.toLocaleString("ru-RU")} ₽</p>}
           {order.price_kopecks && (
@@ -293,7 +321,10 @@ export async function Workshop({
   zone: string;
   params: Params;
 }) {
-  const tab = params.tab === "items" || params.tab === "calendar" ? params.tab : "orders";
+  const tab =
+    params.tab === "clients" || params.tab === "items" || params.tab === "calendar"
+      ? params.tab
+      : "orders";
   const page = Math.min(10000, Math.max(1, parseInt(params.page ?? "1", 10) || 1));
   return (
     <div className="mt-4 text-[#3A211B]">
@@ -301,20 +332,31 @@ export async function Workshop({
         Открыть витрину ↗
       </Link>
       <nav className="my-6 flex flex-wrap gap-2" aria-label="Кабинет кондитера">
-        {Object.entries({ orders: "Заказы", calendar: "Календарь", items: "Изделия" }).map(
-          ([id, label]) => (
-            <Link
-              aria-current={tab === id ? "page" : undefined}
-              key={id}
-              href={{ query: { tab: id } }}
-              className={tab === id ? primary : quiet}
-            >
-              {label}
-            </Link>
-          )
-        )}
+        {Object.entries({
+          orders: "Заказы",
+          calendar: "Календарь",
+          items: "Изделия",
+          clients: "Клиенты",
+        }).map(([id, label]) => (
+          <Link
+            aria-current={tab === id ? "page" : undefined}
+            key={id}
+            href={{ query: { tab: id } }}
+            className={tab === id ? primary : quiet}
+          >
+            {label}
+          </Link>
+        ))}
       </nav>
-      {tab === "items" ? (
+      {tab === "clients" ? (
+        <Customers
+          page={page}
+          customer={params.client}
+          history={
+            params.client ? <Orders seller={seller} page={page} customer={params.client} /> : null
+          }
+        />
+      ) : tab === "items" ? (
         <Inventory page={page} />
       ) : tab === "calendar" ? (
         <Calendar seller={seller} page={page} params={params} zone={zone} />

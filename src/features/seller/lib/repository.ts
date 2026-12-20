@@ -50,15 +50,18 @@ export async function getStorefront(slug: string) {
     today: new Intl.DateTimeFormat("sv-SE", { timeZone: city.timezone }).format(new Date()),
   };
 }
-export async function getInbox(sellerId: string, page: number, day?: string) {
+export async function getInbox(sellerId: string, page: number, day?: string, customer?: string) {
   const db = await createClient();
   const query = db
     .from("inquiries")
-    .select("id,brief,portions,budget_rub,phone,event_date,created_at,stage,price_kopecks,terms")
+    .select(
+      "id,customer_id,brief,portions,budget_rub,phone,event_date,created_at,stage,price_kopecks,terms"
+    )
     .eq("seller_id", sellerId)
     .order("created_at", { ascending: false })
     .order("id")
     .range((page - 1) * 20, page * 20);
+  if (customer) query.eq("customer_id", customer);
   const { data, error } = await (day ? query.eq("event_date", day) : query);
   if (error) throw new Error("Не удалось загрузить входящие запросы");
   return data;

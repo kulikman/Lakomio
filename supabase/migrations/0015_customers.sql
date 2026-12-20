@@ -40,3 +40,5 @@ begin
 end $$;
 revoke all on function public.my_customers(), public.save_customer(uuid,text,text) from public,anon;
 grant execute on function public.my_customers(), public.save_customer(uuid,text,text) to authenticated;
+
+create policy "Notes available through owner functions only" on public.customer_notes for select to anon,authenticated using(false);

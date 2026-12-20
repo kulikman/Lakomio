@@ -84,6 +84,18 @@ export async function workshopAction(form: FormData) {
     return result(data ? "ok" : "missing");
   }
   if (!id.success) return result("invalid");
+  if (action === "customer") {
+    const input = z
+      .object({ name: z.string().trim().max(100), preferences: z.string().trim().max(1000) })
+      .safeParse(Object.fromEntries(form));
+    if (!input.success) return result("invalid");
+    const { data } = await db.rpc("save_customer", {
+      p_customer: id.data,
+      p_name: input.data.name,
+      p_preferences: input.data.preferences,
+    });
+    return result(data ? "ok" : "missing");
+  }
   if (action === "transition") {
     const from = stages.safeParse(form.get("from"));
     const to = stages.safeParse(form.get("to"));

@@ -52,3 +52,5 @@ begin
 end $$;
 revoke all on function public.save_recipe(uuid,uuid,jsonb,text,text,jsonb,boolean) from public,anon,authenticated;
 grant execute on function public.save_recipe(uuid,uuid,jsonb,text,text,jsonb,boolean) to service_role;
+
+create policy "Recipe available through owner functions only" on public.private_recipes for select to anon,authenticated using(false);
