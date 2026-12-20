@@ -108,10 +108,13 @@ try {
   if (!(await input(owner, "title").first().isVisible()))
     await owner.getByText("＋ Добавить изделие", { exact: true }).click();
   await input(owner, "title").first().fill("Торт Малина");
-  await input(owner, "description").first().fill("Десерт с малиной для праздничного стола");
+  await owner
+    .getByLabel("Описание", { exact: true })
+    .first()
+    .fill("Десерт с малиной для праздничного стола");
   await input(owner, "price").first().fill("1400,50");
   await click(owner, "Создать черновик");
-  await see(owner, "Торт Малина");
+  await owner.getByRole("heading", { name: "Торт Малина", exact: true }).waitFor();
   const png = await sharp({
     create: { width: 640, height: 480, channels: 3, background: "#9c455d" },
   })
