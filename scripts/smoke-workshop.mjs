@@ -20,7 +20,9 @@ const auth = {
 const cookie = "base64-" + Buffer.from(JSON.stringify(auth)).toString("base64url");
 const key = "sb-127-auth-token";
 const app = "http://127.0.0.1:34281";
-const day = "2026-12-26";
+const month = new Date().getUTCFullYear() + 1 + "-12";
+const day = month + "-26";
+const calendar = "calendar&month=" + month + "&day=" + day;
 const data = {
   "/auth/v1/user": user,
   "/rest/v1/user_roles": [{ role: "seller" }],
@@ -44,7 +46,7 @@ const data = {
   ],
   "/rest/v1/rpc/my_photos": [],
   "/rest/v1/rpc/workshop_month": Array.from({ length: 31 }, (_, i) => ({
-    day: "2026-12-" + String(i + 1).padStart(2, "0"),
+    day: month + "-" + String(i + 1).padStart(2, "0"),
     used: 0,
     slots: 2,
     requests: i === 25 ? 1 : 0,
@@ -126,7 +128,7 @@ try {
   for (const [tab, phrase] of [
     ["orders", "Торт с вишней"],
     ["items", "Вишнёвый торт"],
-    ["calendar&month=2026-12&day=2026-12-26", "Заказов в день"],
+    [calendar, "Заказов в день"],
   ]) {
     const res = await fetch(route + tab, { headers: { cookie: key + "=" + cookie } });
     const body = await res.text();
@@ -139,7 +141,7 @@ try {
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log(e.message.slice(0, 200)));
   page.setDefaultTimeout(15000);
-  for (const tab of ["calendar&month=2026-12&day=2026-12-26", "items", "orders"]) {
+  for (const tab of [calendar, "items", "orders"]) {
     await page.goto(route + tab, { waitUntil: "networkidle" });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     console.log("mobile", tab, { overflow });

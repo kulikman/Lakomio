@@ -15,6 +15,7 @@ export function WorkForm({
   const [status, set] = useState<{ ok: boolean; message: string } | null>(null);
   return (
     <form
+      method="post"
       className={className}
       onSubmit={(event) => {
         event.preventDefault();

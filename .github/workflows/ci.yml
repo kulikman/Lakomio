@@ -96,3 +96,4 @@ jobs:
             psql -X -v ON_ERROR_STOP=1 -1 -f "$migration"
           done
           psql -X -v ON_ERROR_STOP=1 -f tests/db/sellers.sql
+          node scripts/check-capacity.mjs
