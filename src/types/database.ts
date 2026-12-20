@@ -1,3 +1,18 @@
+export type Customer = {
+  customer_id: string;
+  phone: string;
+  name: string;
+  preferences: string;
+  requests: number;
+  completed: number;
+  last_seen: string;
+};
+export type ProductLabel = {
+  product_id: string;
+  composition: string;
+  allergens: string;
+  nutrition: { kcal: number; protein: number; fat: number; carbs: number } | null;
+};
 export type WorkStatus =
   | "request_submitted"
   | "clarification"
@@ -38,6 +53,13 @@ type Table<
 export type Database = {
   public: {
     Tables: {
+      customer_notes: Table<
+        { seller_id: string; customer_id: string; name: string; preferences: string },
+        never,
+        never
+      >;
+      private_recipes: Table<{ product_id: string; data: Json; confirmed: boolean }, never, never>;
+      product_labels: Table<ProductLabel, never, never>;
       day_limits: Table<{ seller_id: string; day: string; slots: number }, never, never>;
       order_events: Table<
         {
@@ -303,6 +325,24 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      my_customers: { Args: Record<never, never>; Returns: Customer[] };
+      save_customer: {
+        Args: { p_customer: string; p_name: string; p_preferences: string };
+        Returns: boolean;
+      };
+      my_recipe: { Args: { p_item: string }; Returns: Json };
+      save_recipe: {
+        Args: {
+          p_actor: string;
+          p_item: string;
+          p_data: Json;
+          p_composition: string;
+          p_allergens: string;
+          p_nutrition: Json;
+          p_confirm: boolean;
+        };
+        Returns: boolean;
+      };
       my_items: {
         Args: Record<never, never>;
         Returns: Database["public"]["Tables"]["products"]["Row"][];
