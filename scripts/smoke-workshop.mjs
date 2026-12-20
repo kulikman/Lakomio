@@ -234,6 +234,10 @@ try {
         await page.getByLabel(label, { exact: true }).fill(value);
       }
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.emulateMedia({ media: "print" });
+      assert.ok(await page.getByLabel("Способ приготовления").isHidden());
+      assert.equal(await page.locator("#product-label").count(), 0);
+      await page.emulateMedia({ media: "screen" });
       await page.getByRole("checkbox", { name: /Я проверил/ }).check();
       await page.getByRole("button", { name: "Сохранить рецептуру" }).click();
       await page.getByRole("button", { name: "Печать этикетки" }).waitFor();

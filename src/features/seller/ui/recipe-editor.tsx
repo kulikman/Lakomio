@@ -46,7 +46,7 @@ export function RecipeEditor({ item, title, initial, editable, approved, weight 
   const [confirmed, confirm] = useState(approved);
   const parsed = recipeSchema.safeParse(draft);
   const summary = parsed.success ? summarizeRecipe(parsed.data) : null;
-  const changed = JSON.stringify(initial) !== JSON.stringify(draft);
+  const changed = !parsed.success || JSON.stringify(initial) !== JSON.stringify(parsed.data);
   function edit(patch: Partial<Recipe>) {
     setDraft({ ...draft, ...patch });
     confirm(false);
@@ -59,7 +59,7 @@ export function RecipeEditor({ item, title, initial, editable, approved, weight 
       <input type="hidden" name="op" value="recipe" />
       <input type="hidden" name="id" value={item} />
       <input type="hidden" name="payload" value={JSON.stringify(draft)} />
-      <div className="space-y-5 text-sm">
+      <div className="space-y-5 text-sm" id="recipe-editor">
         <h2 className="text-2xl font-extrabold wrap-anywhere">{title}</h2>
         {!editable && <p>Для изменений верните изделие в черновики.</p>}
         <fieldset disabled={!editable} className="min-w-0 space-y-4">
@@ -220,7 +220,10 @@ export function RecipeEditor({ item, title, initial, editable, approved, weight 
             <h3 className="font-bold">
               {approved && !changed ? "Подтверждённая этикетка" : "Предпросмотр этикетки"}
             </h3>
-            <div id="product-label" className="mt-3 border border-dashed border-[#3A211B]/30 p-4">
+            <div
+              id={approved && !changed ? "product-label" : undefined}
+              className="mt-3 border border-dashed border-[#3A211B]/30 p-4"
+            >
               <strong className="text-lg wrap-anywhere">{title}</strong>
               {weight && <p>Масса · {weight} г</p>}
               <Composition label={summary.label} />
