@@ -49,7 +49,11 @@ export default async function AdminPage({
           </p>
         ) : null}
 
-        {applications.length === 0 ? (
+        {applications === null ? (
+          <p role="alert" className="mt-8">
+            Не удалось загрузить заявки. Обновите страницу.
+          </p>
+        ) : applications.length === 0 ? (
           <div className="mt-10 rounded-[2rem] border border-dashed border-[#C8894B]/50 bg-[#C8894B]/8 px-6 py-14 text-center">
             <h2 className="text-xl font-extrabold text-[#3A211B]">Заявок нет</h2>
             <p className="mx-auto mt-2 max-w-lg text-[#6A3F32]">

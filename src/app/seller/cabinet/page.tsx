@@ -1,4 +1,5 @@
 import { ApplicationForm, getOwnApplication, listActiveCities } from "@/features/seller";
+import { requireConsents } from "@/lib/consent-store";
 import { requireUser } from "@/lib/auth/roles";
 import type { SellerStatus } from "@/types/database";
 
@@ -20,7 +21,8 @@ const STATUS_TONE: Record<SellerStatus, string> = {
 
 export default async function SellerCabinetPage(): Promise<React.ReactElement> {
   const user = await requireUser();
-  const [application, cities] = await Promise.all([getOwnApplication(user.id), listActiveCities()]);
+  await requireConsents(user.id);
+  const [application, cities] = await Promise.all([getOwnApplication(), listActiveCities()]);
 
   return (
     <section className="px-4 py-12 sm:px-6 lg:px-8">

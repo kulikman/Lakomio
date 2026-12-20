@@ -92,24 +92,37 @@ export type Database = {
           created_at?: string;
         }
       >;
-      audit_logs: Table<{
-        id: number;
-        user_id: string | null;
-        action: string;
-        resource: string | null;
-        metadata: Json;
-        created_at: string;
-      }>;
-      notifications: Table<{
-        id: string;
-        user_id: string;
-        title: string;
-        body: string | null;
-        href: string | null;
-        read: boolean;
-        kind: string;
-        created_at: string;
-      }>;
+      audit_logs: Table<
+        {
+          id: number;
+          user_id: string | null;
+          action: string;
+          resource: string | null;
+          metadata: Json;
+          created_at: string;
+        },
+        { user_id?: string | null; action: string; resource?: string | null; metadata?: Json }
+      >;
+      notifications: Table<
+        {
+          id: string;
+          user_id: string;
+          title: string;
+          body: string | null;
+          href: string | null;
+          read: boolean;
+          kind: string;
+          created_at: string;
+        },
+        {
+          user_id: string;
+          title: string;
+          body?: string | null;
+          href?: string | null;
+          read?: boolean;
+          kind?: string;
+        }
+      >;
       sellers: Table<
         {
           id: string;
@@ -243,7 +256,31 @@ export type Database = {
       >;
     };
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: {
+      my_application: {
+        Args: Record<never, never>;
+        Returns: Pick<
+          Database["public"]["Tables"]["sellers"]["Row"],
+          | "id"
+          | "city_id"
+          | "slug"
+          | "display_name"
+          | "about"
+          | "status"
+          | "verified_at"
+          | "applied_at"
+          | "moderator_comment"
+        >[];
+      };
+      apply_seller: {
+        Args: { p_city: string; p_slug: string; p_name: string; p_about: string | null };
+        Returns: string | null;
+      };
+      review_seller: {
+        Args: { p_id: string; p_decision: string; p_comment: string | null };
+        Returns: string;
+      };
+    };
     Enums: {
       app_role: AppRole;
       seller_status: SellerStatus;

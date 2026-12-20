@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getServerEnv } from "@/lib/env";
+import { getRateLimitEnv } from "@/lib/env";
 
 /**
  * Distributed rate limiter.
@@ -36,7 +36,7 @@ async function limitWithUpstash(
 ): Promise<RateLimitResult> {
   const { Ratelimit } = await import("@upstash/ratelimit");
   const { Redis } = await import("@upstash/redis");
-  const env = getServerEnv();
+  const env = getRateLimitEnv();
 
   const redis = new Redis({
     url: env.UPSTASH_REDIS_REST_URL!,
@@ -47,6 +47,7 @@ async function limitWithUpstash(
     redis,
     limiter: Ratelimit.slidingWindow(limit, `${windowMs} ms`),
     prefix: "rl",
+    timeout: 0,
   });
 
   const { success, remaining, reset } = await ratelimit.limit(key);
@@ -93,12 +94,16 @@ function limitInMemory(key: string, { limit, windowMs }: RateLimitOptions): Rate
  *   if (!success) throw new Error("Too many attempts")
  */
 export async function limit(key: string, options: RateLimitOptions): Promise<RateLimitResult> {
-  const env = getServerEnv();
-  const hasUpstash = env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN;
+  try {
+    const env = getRateLimitEnv();
+    const hasUpstash = env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN;
 
-  if (hasUpstash) {
-    return limitWithUpstash(key, options);
+    if (hasUpstash) {
+      return await limitWithUpstash(key, options);
+    }
+
+    return limitInMemory(key, options);
+  } catch {
+    return { success: false, remaining: 0, reset: Date.now() + 60000 };
   }
-
-  return limitInMemory(key, options);
 }

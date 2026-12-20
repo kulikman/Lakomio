@@ -4,15 +4,10 @@ import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/types/database";
 
 /** The current user's own application; RLS guarantees nobody else's row is visible. */
-export async function getOwnApplication(userId: string): Promise<Tables<"sellers"> | null> {
+export async function getOwnApplication() {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("sellers")
-    .select("*")
-    .eq("profile_id", userId)
-    .maybeSingle();
-
-  if (error) return null;
+  const {data,error} = await supabase.rpc("my_application",{}).maybeSingle();
+  if (error) throw new Error("Не удалось получить заявку.");
   return data;
 }
 

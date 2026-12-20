@@ -1,6 +1,12 @@
 import "server-only";
 
-import { CURRENT_LEGAL_VERSION, CONSENT_TYPES, type AcceptedConsent } from "@/lib/consent";
+import { redirect } from "next/navigation";
+import {
+  missingConsents,
+  CURRENT_LEGAL_VERSION,
+  CONSENT_TYPES,
+  type AcceptedConsent,
+} from "@/lib/consent";
 import { createClient } from "@/lib/supabase/server";
 
 /** Consents the current user has already accepted (RLS limits rows to their own). */
@@ -36,4 +42,8 @@ export async function recordConsents(
   );
 
   return error ? error.message : null;
+}
+
+export async function requireConsents(userId: string) {
+  if (missingConsents(await getAcceptedConsents(userId)).length) redirect("/consent");
 }
