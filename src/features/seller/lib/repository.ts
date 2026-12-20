@@ -6,7 +6,7 @@ import type { Tables } from "@/types/database";
 /** The current user's own application; RLS guarantees nobody else's row is visible. */
 export async function getOwnApplication() {
   const supabase = await createClient();
-  const {data,error} = await supabase.rpc("my_application",{}).maybeSingle();
+  const { data, error } = await supabase.rpc("my_application", {}).maybeSingle();
   if (error) throw new Error("Не удалось получить заявку.");
   return data;
 }
@@ -21,5 +21,42 @@ export async function listActiveCities(): Promise<Pick<Tables<"cities">, "id" | 
     .order("name");
 
   if (error) return [];
+  return data;
+}
+
+export async function getStorefront(slug: string) {
+  const db = await createClient();
+  const { data: shop, error } = await db
+    .from("sellers")
+    .select("id,slug,city_id,display_name,about")
+    .eq("slug", slug)
+    .eq("status", "verified")
+    .maybeSingle();
+  if (error) throw new Error("Витрина временно недоступна");
+  if (!shop) return null;
+  const { data: city, error: cityError } = await db
+    .from("cities")
+    .select("name,timezone")
+    .eq("id", shop.city_id)
+    .eq("active", true)
+    .maybeSingle();
+  if (cityError) throw new Error("Не удалось загрузить город");
+  if (!city) return null;
+  return {
+    ...shop,
+    city: city.name,
+    today: new Intl.DateTimeFormat("sv-SE", { timeZone: city.timezone }).format(new Date()),
+  };
+}
+export async function getInbox(sellerId: string, page: number) {
+  const db = await createClient();
+  const { data, error } = await db
+    .from("inquiries")
+    .select("id,brief,portions,budget_rub,phone,event_date,created_at")
+    .eq("seller_id", sellerId)
+    .order("created_at", { ascending: false })
+    .order("id")
+    .range((page - 1) * 20, page * 20);
+  if (error) throw new Error("Не удалось загрузить входящие запросы");
   return data;
 }

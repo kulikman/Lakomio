@@ -44,6 +44,7 @@ export async function recordConsents(
   return error ? error.message : null;
 }
 
-export async function requireConsents(userId: string) {
-  if (missingConsents(await getAcceptedConsents(userId)).length) redirect("/consent");
+export async function requireConsents(userId: string, to = "/catalog") {
+  if (missingConsents(await getAcceptedConsents(userId)).length)
+    redirect(`/consent?to=${encodeURIComponent(to)}`);
 }

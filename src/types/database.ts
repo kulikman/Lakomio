@@ -27,6 +27,22 @@ type Table<
 export type Database = {
   public: {
     Tables: {
+      inquiries: Table<
+        {
+          id: string;
+          seller_id: string;
+          customer_id: string;
+          submission_id: string;
+          phone: string;
+          event_date: string;
+          portions: number;
+          budget_rub: number | null;
+          brief: string;
+          created_at: string;
+        },
+        never,
+        never
+      >;
       cities: Table<{
         id: string;
         name: string;
@@ -257,6 +273,19 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      submit_inquiry: {
+        Args: {
+          p_slug: string;
+          p_user: string;
+          p_token: string;
+          p_phone: string;
+          p_date: string;
+          p_portions: number;
+          p_budget: number | null;
+          p_brief: string;
+        };
+        Returns: boolean;
+      };
       my_application: {
         Args: Record<never, never>;
         Returns: Pick<

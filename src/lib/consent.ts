@@ -30,3 +30,16 @@ export function missingConsents(
       !accepted.some((entry) => entry.consent_type === type && entry.document_version === version)
   );
 }
+
+/** Accept only known in-app destinations after authentication. */
+export function returnPath(value: unknown): "/catalog" | "/seller/cabinet" | `/catalog/${string}` {
+  if (value === "/seller/cabinet") return value;
+  if (
+    typeof value === "string" &&
+    value.length >= 12 &&
+    value.length <= 69 &&
+    /^\/catalog\/[a-z0-9]+(-[a-z0-9]+)*$/.test(value)
+  )
+    return value as `/catalog/${string}`;
+  return "/catalog";
+}
