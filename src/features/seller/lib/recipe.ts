@@ -85,7 +85,8 @@ export function summarizeRecipe(recipe: Recipe) {
   );
   const priced = full && lines.every((line) => line.rubKg !== "");
   const cost = priced ? rounded(rawCost, BigInt(100000)) : null;
-  const cost100 = priced ? rounded(rawCost, BigInt(10) * weight) : null;
+  const perHundred = priced ? rounded(rawCost, BigInt(10) * weight) : null;
+  const cost100 = Number.isSafeInteger(perHundred) ? perHundred : null;
   let nutrition: Nutrition | null = null;
   if (
     manual.kcal !== "" ||

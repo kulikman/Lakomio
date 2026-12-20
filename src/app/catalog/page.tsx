@@ -1,3 +1,4 @@
+import { Composition } from "@/components/composition";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -83,6 +84,12 @@ function ProductCard({ product }: { product: CatalogProduct }): React.ReactEleme
           {product.seller.displayName}
         </Link>
         <p className="line-clamp-3 text-sm leading-6 text-[#6A3F32]">{product.description}</p>
+        {product.label && (
+          <details>
+            <summary className="cursor-pointer text-sm font-bold">Состав и аллергены</summary>
+            <Composition label={product.label} />
+          </details>
+        )}
         {product.dietTags.length > 0 ? (
           <ul className="flex flex-wrap gap-2" aria-label="Заявленные особенности">
             {product.dietTags.map((tag) => (

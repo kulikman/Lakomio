@@ -61,3 +61,15 @@
   button, a { -webkit-tap-highlight-color: transparent; }
 }
 
+
+/* Printing a seller label must exclude private recipe fields. */
+@media print {
+  body:has(#product-label) :not(:has(#product-label), #product-label, #product-label *) {
+    display: none !important;
+  }
+  #product-label {
+    color: black;
+    border: 0;
+    break-inside: avoid;
+  }
+}

@@ -36,6 +36,7 @@ describe("закрытая рецептура", () => {
   it("рассчитывает стоимость партии и пищевую ценность на 100 г готового продукта", () => {
     const r = summarizeRecipe(recipeSchema.parse(raw));
     expect(r.cost).toBe(3201);
+    expect(r.cost100).toBe(1280);
     expect(r.label).toEqual({
       composition: "Мука, Молоко",
       allergens: "Молоко, пшеница",
@@ -63,6 +64,16 @@ describe("закрытая рецептура", () => {
     );
     expect(r.label.nutrition?.carbs).toBe(12.5);
     expect(r.cost).toBeNull();
+  });
+  it("не показывает цену за 100 г за пределами точности", () => {
+    const lines = Array.from({ length: 50 }, () => ({
+      ...milk,
+      grams: "1000000",
+      rubKg: "1000000",
+    }));
+    expect(
+      summarizeRecipe(recipeSchema.parse({ ...raw, lines, yieldGrams: "0,01" })).cost100
+    ).toBeNull();
   });
   it("отклоняет нулевой выход и частичную ручную запись", () => {
     for (const r of [

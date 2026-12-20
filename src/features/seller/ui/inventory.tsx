@@ -141,6 +141,12 @@ export async function Inventory({ page }: { page: number }) {
               {item.lead_time_hours} ч {item.weight_grams && " · " + item.weight_grams + " г"}{" "}
               {item.portions && " · порций " + item.portions}
             </p>
+            <Link
+              href={{ query: { tab: "items", recipe: item.id, page } }}
+              className="mt-4 inline-block text-sm font-bold text-[#9F3040] underline"
+            >
+              Рецептура и этикетка
+            </Link>
             {draft && (
               <details className="mt-4">
                 <summary className="cursor-pointer text-sm font-bold underline">

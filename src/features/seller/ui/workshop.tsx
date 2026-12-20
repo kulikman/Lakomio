@@ -1,3 +1,4 @@
+import { RecipePage } from "./recipe";
 import { Customers } from "./customers";
 import Link from "next/link";
 import { formatKopecks } from "@/domain/catalog/money";
@@ -357,7 +358,11 @@ export async function Workshop({
           }
         />
       ) : tab === "items" ? (
-        <Inventory page={page} />
+        params.recipe ? (
+          <RecipePage id={params.recipe} page={page} />
+        ) : (
+          <Inventory page={page} />
+        )
       ) : tab === "calendar" ? (
         <Calendar seller={seller} page={page} params={params} zone={zone} />
       ) : (

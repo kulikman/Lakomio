@@ -1,3 +1,4 @@
+import { Composition } from "@/components/composition";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import Image from "next/image";
@@ -50,8 +51,16 @@ export default async function Shop({ params }: { params: Promise<{ slug: string 
                       className="size-20 rounded-xl object-cover"
                     />
                   )}
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="font-bold">{item.title}</h3>
+                    {item.label && (
+                      <details>
+                        <summary className="cursor-pointer text-sm font-bold">
+                          Состав и аллергены
+                        </summary>
+                        <Composition label={item.label} />
+                      </details>
+                    )}
                     <p>
                       {formatKopecks(item.price)} · от {item.leadTimeHours} ч
                     </p>
