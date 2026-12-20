@@ -52,3 +52,40 @@ jobs:
           trap 'kill $!' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000/api/health
           node scripts/isolated-pilot.mjs
+  moderation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Competing decisions, role repair and a clean restore
+        run: |
+          export PATH="/usr/lib/postgresql/$(ls /usr/lib/postgresql | sort -V | tail -1)/bin:$PATH"
+          pg_config --version
+          set -euo pipefail
+          d=$(mktemp -d /tmp/lakomio-db.XXXXXXXX)
+          export PGHOST="$d" PGPORT=54983 PGDATABASE=lakomio_test PGUSER="$(id -un)"
+          initdb --locale=C --encoding=UTF8 --auth-local=trust --auth-host=reject -D "$d/data" >/dev/null
+          pg_ctl -D "$d/data" -o "-c listen_addresses='' -k $d -p 54983 -c wal_level=logical" -l "$d/run.log" -w start
+          trap 'pg_ctl -D "$d/data" -m fast -w stop' EXIT
+          createdb lakomio_test
+          psql -X -v ON_ERROR_STOP=1 -q -f tests/db/bootstrap.sql
+          for f in supabase/migrations/*.sql; do psql -X -v ON_ERROR_STOP=1 -q -1 -f "$f"; done
+          psql -X -v ON_ERROR_STOP=1 -q -f tests/db/sellers.sql
+          echo all_sql_passed
+          head -n5 tests/db/sellers.sql | sed '1d' | psql -X -v ON_ERROR_STOP=1 -q
+          actor="set role authenticated;set \"request.jwt.claim.sub\"='00000000-0000-4000-8000-000000000002';"
+          id=10000000-0000-4000-8000-000000000001
+          psql -X -v ON_ERROR_STOP=1 -qtA -c "begin;$actor select public.review_seller('$id','verify',null); select pg_sleep(1); commit;" &
+          job=$!
+          sleep 0.3
+          psql -X -v ON_ERROR_STOP=1 -qtA -c "$actor select public.review_seller('$id','reject','duplicate');"
+          wait "$job"
+          psql -X -v ON_ERROR_STOP=1 -qtA -c "select status,(select count(*) from public.user_roles where role='seller'),(select count(*) from public.audit_logs where action='seller.verification_reviewed') from public.sellers;" | grep -Fx 'verified|1|1'
+          psql -X -v ON_ERROR_STOP=1 -qtA -c "delete from public.user_roles where role='seller';$actor select public.review_seller('$id','verify',null);"
+          psql -X -v ON_ERROR_STOP=1 -qtA -c "select status,(select count(*) from public.user_roles where role='seller'),(select count(*) from public.audit_logs where action='seller.verification_reviewed') from public.sellers;" | grep -Fx 'verified|1|1'
+          pg_dump -Fc -f "$d/fixture.dump" lakomio_test
+          createdb isolated_restore
+          pg_restore --exit-on-error -d isolated_restore "$d/fixture.dump"
+          psql -X -d isolated_restore -qtA -c "select status,(select count(*) from public.user_roles where role='seller'),(select count(*) from public.audit_logs where action='seller.verification_reviewed') from public.sellers;" | grep -Fx 'verified|1|1'

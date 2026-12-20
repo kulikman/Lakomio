@@ -105,7 +105,8 @@ try {
   assert.equal(await status(buyer, "/seller/cabinet/customers"), 403);
   console.log("OK access checks");
   await open(owner, items);
-  await owner.getByText("＋ Добавить изделие", { exact: true }).click();
+  if (!(await input(owner, "title").first().isVisible()))
+    await owner.getByText("＋ Добавить изделие", { exact: true }).click();
   await input(owner, "title").first().fill("Торт Малина");
   await input(owner, "description").first().fill("Десерт с малиной для праздничного стола");
   await input(owner, "price").first().fill("1400,50");
@@ -172,7 +173,7 @@ try {
   await click(owner, "Подтвердить заказ");
   for (const step of ["Начать работу", "Готов к выдаче", "Отметить выдачу"])
     await click(owner, step);
-  await see(owner, "Выдан");
+  await owner.getByText("Выдан", { exact: true }).first().waitFor();
   const order = await server.from("inquiries").select("stage,price_kopecks").single();
   assert.deepEqual(order.data, { stage: "completed", price_kopecks: 170000 });
   console.log("OK inquiry quote confirmation production handover");
