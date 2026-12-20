@@ -34,7 +34,18 @@ export async function getCatalogPage(page: number, sellerId?: string): Promise<C
     logger.error("catalog query failed", cause, { page })
   );
 
-  return mapProductRows(rows, createPublicUrl());
+  const products = mapProductRows(rows, createPublicUrl());
+  if (!products.length) return products;
+  const labels = await supabase
+    .from("product_labels")
+    .select("product_id,composition,allergens,nutrition")
+    .in(
+      "product_id",
+      products.map((p) => p.id)
+    );
+  if (labels.error) throw new Error("Не удалось получить сведения о составе");
+  const byId = new Map(labels.data.map((l) => [l.product_id, l]));
+  return products.map((product) => ({ ...product, label: byId.get(product.id) }));
 }
 
 function createPublicUrl(): PublicUrl {

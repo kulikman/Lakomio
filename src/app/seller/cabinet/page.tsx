@@ -24,7 +24,14 @@ const STATUS_TONE: Record<SellerStatus, string> = {
 export default async function SellerCabinetPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; day?: string; month?: string; tab?: string }>;
+  searchParams: Promise<{
+    page?: string;
+    day?: string;
+    month?: string;
+    tab?: string;
+    client?: string;
+    recipe?: string;
+  }>;
 }): Promise<React.ReactElement> {
   const user = await getCurrentRoles();
   if (!user.id) redirect("/login?to=/seller/cabinet");

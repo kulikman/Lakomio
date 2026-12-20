@@ -23,7 +23,20 @@ const app = "http://127.0.0.1:34281";
 const month = new Date().getUTCFullYear() + 1 + "-12";
 const day = month + "-26";
 const calendar = "calendar&month=" + month + "&day=" + day;
+let saved = null;
+let audit = "";
 const data = {
+  "/rest/v1/rpc/my_customers": [
+    {
+      customer_id: user.id,
+      name: "Алёна",
+      preferences: "",
+      phone: "+70000000000",
+      requests: 1,
+      completed: 0,
+      last_seen: day,
+    },
+  ],
   "/auth/v1/user": user,
   "/rest/v1/user_roles": [{ role: "seller" }],
   "/rest/v1/user_consents": ["terms", "personal_data"].map((consent_type) => ({
@@ -55,6 +68,7 @@ const data = {
   "/rest/v1/inquiries": [
     {
       id: item,
+      customer_id: user.id,
       brief: "Торт с вишней",
       phone: "+70000000000",
       portions: 8,
@@ -74,6 +88,30 @@ const api = createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
   res.setHeader("Content-Type", "application/json");
+  const search = new URL(req.url, "http://localhost").searchParams;
+  if (path.endsWith("my_customers") && search.get("customer_id")?.startsWith("gt."))
+    return res.end("[]");
+  if (path.endsWith("save_customer")) {
+    const p = JSON.parse(body);
+    assert.equal(p.p_customer, user.id);
+    data["/rest/v1/rpc/my_customers"][0].preferences = p.p_preferences;
+    return res.end("true");
+  }
+  if (path.endsWith("my_recipe")) return res.end(JSON.stringify(saved));
+  if (path.endsWith("save_recipe")) {
+    const p = JSON.parse(body);
+    assert.equal(p.p_item, item);
+    assert.equal(p.p_actor, user.id);
+    assert.equal(p.p_composition, "Вишня");
+    assert.equal(p.p_allergens, "Молоко");
+    assert.equal(p.p_confirm, true);
+    saved = { ...p.p_data, confirmed: p.p_confirm };
+    return res.end("true");
+  }
+  if (path.endsWith("audit_logs")) {
+    audit = JSON.parse(body).action;
+    return res.end("[]");
+  }
   if (path.endsWith("change_item")) {
     const { p_action, p_item } = JSON.parse(body);
     const target = data["/rest/v1/rpc/my_items"].find((row) => row.id === p_item);
@@ -106,12 +144,15 @@ const api = createServer(async (req, res) => {
     res.end(JSON.stringify("ok"));
     return;
   }
-  const row = data[path] ?? [];
+  let row = data[path] ?? [];
+  if (path.endsWith("my_items") && search.has("id"))
+    row = row.filter((r) => search.get("id") === "eq." + r.id);
   res.end(JSON.stringify(req.headers.accept?.includes("vnd.pgrst.object") ? row[0] : row));
 });
 await new Promise((r) => api.listen(54321, "127.0.0.1", r));
 const env = {
   PATH: process.env.PATH,
+  SUPABASE_SERVICE_ROLE_KEY: "test-only",
   NEXT_TELEMETRY_DISABLED: "1",
   NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "local-demo",
@@ -136,6 +177,8 @@ try {
   for (const [tab, phrase] of [
     ["orders", "Торт с вишней"],
     ["items", "Вишнёвый торт"],
+    ["clients", "Алёна"],
+    ["items&recipe=" + item, "Закрытая рецептура"],
     [calendar, "Заказов в день"],
   ]) {
     const res = await fetch(route + tab, { headers: { cookie: key + "=" + cookie } });
@@ -149,7 +192,14 @@ try {
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log(e.message.slice(0, 200)));
   page.setDefaultTimeout(15000);
-  for (const tab of [calendar, "items", "orders"]) {
+  for (const tab of [
+    calendar,
+    "clients",
+    "clients&client=" + user.id,
+    "items&recipe=" + item,
+    "items",
+    "orders",
+  ]) {
     await page.goto(route + tab, { waitUntil: "networkidle" });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     console.log("mobile", tab, { overflow });
@@ -159,6 +209,45 @@ try {
       await page.getByText("Сохранить лимит").click();
       await page.getByText("Сохранено", { exact: true }).waitFor();
       assert.equal(data["/rest/v1/rpc/workshop_month"][25].slots, 3);
+    }
+    if (tab.startsWith("clients&")) {
+      await page.getByText("Торт с вишней", { exact: true }).waitFor();
+      await page.getByLabel("Предпочтения", { exact: true }).fill("Больше вишни");
+      await page.getByRole("button", { name: "Сохранить карточку" }).click();
+      await page.getByText("Сохранено", { exact: true }).waitFor();
+      assert.equal(data["/rest/v1/rpc/my_customers"][0].preferences, "Больше вишни");
+      const csv = await context.request.get(app + "/seller/cabinet/customers");
+      assert.equal(csv.status(), 200);
+      assert.match(await csv.text(), /Больше вишни/);
+      assert.equal(audit, "customers.exported");
+    }
+    if (tab.startsWith("items&")) {
+      await page.getByRole("button", { name: /Добавить ингредиент/ }).click();
+      for (const [label, value] of [
+        ["Название", "Вишня"],
+        ["Масса, г", "300"],
+        ["Цена, ₽/кг", "150,50"],
+        ["Выход готовой партии, г", "200"],
+        ["Способ приготовления", "Секрет"],
+        ["Дополнительные аллергены через запятую", "Молоко"],
+      ]) {
+        await page.getByLabel(label, { exact: true }).fill(value);
+      }
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.emulateMedia({ media: "print" });
+      assert.ok(await page.getByLabel("Способ приготовления").isHidden());
+      assert.equal(await page.locator("#product-label").count(), 0);
+      await page.emulateMedia({ media: "screen" });
+      await page.getByRole("checkbox", { name: /Я проверил/ }).check();
+      await page.getByRole("button", { name: "Сохранить рецептуру" }).click();
+      await page.getByRole("button", { name: "Печать этикетки" }).waitFor();
+      assert.equal(saved.method, "Секрет");
+      await page.emulateMedia({ media: "print" });
+      assert.ok(await page.locator("#product-label").isVisible());
+      assert.ok(await page.getByLabel("Способ приготовления").isHidden());
+      await page.emulateMedia({ media: "screen" });
+      await page.getByLabel("Масса, г", { exact: true }).fill("400");
+      assert.ok(!(await page.getByRole("checkbox", { name: /Я проверил/ }).isChecked()));
     }
     if (tab === "items") {
       await page.getByText("＋ Добавить изделие", { exact: true }).click();

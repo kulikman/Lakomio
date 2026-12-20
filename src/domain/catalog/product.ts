@@ -1,4 +1,4 @@
-import type { DietTag } from "@/types/database";
+import type { DietTag, ProductLabel } from "@/types/database";
 
 import type { Money } from "./money";
 import type { SellerSummary } from "./seller";
@@ -21,4 +21,5 @@ export interface CatalogProduct {
   dietTags: DietTag[];
   seller: SellerSummary;
   photos: ProductPhoto[];
+  label?: ProductLabel;
 }

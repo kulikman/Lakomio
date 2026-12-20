@@ -1,5 +1,6 @@
 "use server";
 
+import { recipeSchema, summarizeRecipe } from "./lib/recipe";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -84,6 +85,46 @@ export async function workshopAction(form: FormData) {
     return result(data ? "ok" : "missing");
   }
   if (!id.success) return result("invalid");
+  if (action === "recipe") {
+    const raw = form.get("payload");
+    if (typeof raw !== "string" || raw.length > 100000) return result("invalid");
+    let payload: unknown;
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      return result("invalid");
+    }
+    const parsed = recipeSchema.safeParse(payload);
+    if (!parsed.success) return result("invalid");
+    const { label } = summarizeRecipe(parsed.data);
+    if (label.composition.length > 5000 || label.allergens.length > 2000)
+      return {
+        ok: false,
+        message: "Сократите состав до 5000 знаков, а список аллергенов до 2000.",
+      };
+    const { data } = await createAdminClient().rpc("save_recipe", {
+      p_actor: actor.id,
+      p_item: id.data,
+      p_data: parsed.data,
+      p_composition: label.composition,
+      p_allergens: label.allergens,
+      p_nutrition: label.nutrition,
+      p_confirm: form.get("confirmed") === "on",
+    });
+    return result(data ? "ok" : "missing");
+  }
+  if (action === "customer") {
+    const input = z
+      .object({ name: z.string().trim().max(100), preferences: z.string().trim().max(1000) })
+      .safeParse(Object.fromEntries(form));
+    if (!input.success) return result("invalid");
+    const { data } = await db.rpc("save_customer", {
+      p_customer: id.data,
+      p_name: input.data.name,
+      p_preferences: input.data.preferences,
+    });
+    return result(data ? "ok" : "missing");
+  }
   if (action === "transition") {
     const from = stages.safeParse(form.get("from"));
     const to = stages.safeParse(form.get("to"));

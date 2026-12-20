@@ -8,3 +8,5 @@ export { getStorefront, getInbox } from "./lib/repository";
 export { InquiryForm } from "./ui/inquiry-form";
 
 export { Workshop } from "./ui/workshop";
+
+export { customerCsv } from "./lib/customers";
