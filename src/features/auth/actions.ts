@@ -2,11 +2,10 @@
 
 import { redirect } from "next/navigation";
 
-import { routes } from "@/config/routes";
 import { writeAuditLog } from "@/lib/audit";
 import { limit } from "@/lib/rate-limit";
 import { getRequestIp } from "@/lib/request-ip";
-import { missingConsents } from "@/lib/consent";
+import { missingConsents, returnPath } from "@/lib/consent";
 import { getAcceptedConsents } from "@/lib/consent-store";
 import { createClient } from "@/lib/supabase/server";
 import { otpSchema, phoneSchema } from "@/lib/validations";
@@ -72,11 +71,10 @@ export async function verifyOtp(_prev: LoginState, formData: FormData): Promise<
 
   if (!userId) return { step: "code", error: CODE_REJECTED };
 
-  // Consent is captured before the buyer reaches the catalog: the phone number
-  // is already personal data, so it must be accepted consciously, once.
-  if (missingConsents(await getAcceptedConsents(userId)).length > 0) redirect("/consent");
-
-  redirect(routes.catalog.href);
+  const to = returnPath(formData.get("to"));
+  if (missingConsents(await getAcceptedConsents(userId)).length)
+    redirect(`/consent?to=${encodeURIComponent(to)}`);
+  redirect(to);
 }
 
 /**

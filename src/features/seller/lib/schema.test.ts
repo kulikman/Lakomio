@@ -49,3 +49,32 @@ describe("sellerApplicationSchema", () => {
     expect(sellerApplicationSchema.parse({ ...valid, about: "  " }).about).toBeUndefined();
   });
 });
+
+describe("individual requests", () => {
+  it("rejects past dates, blank briefs, and invalid quantities", async () => {
+    const { requestSchema } = await import("./schema");
+    const sample = {
+      brief: "  Торт с вишней  ",
+      eventDate: "2027-01-02",
+      portions: "12",
+      budget: "3450",
+    };
+    const schema = requestSchema("2026-12-20");
+    expect(schema.parse(sample)).toEqual({
+      brief: "Торт с вишней",
+      eventDate: "2027-01-02",
+      portions: 12,
+      budget: 3450,
+    });
+    for (const change of [
+      { eventDate: "2026-12-19" },
+      { eventDate: "2027-02-29" },
+      { brief: "   " },
+      { portions: "0" },
+      { budget: "-10" },
+    ]) {
+      expect(schema.safeParse({ ...sample, ...change }).success).toBe(false);
+    }
+    expect(schema.parse({ ...sample, budget: "" }).budget).toBeNull();
+  });
+});

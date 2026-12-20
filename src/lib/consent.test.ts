@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CURRENT_LEGAL_VERSION, missingConsents } from "./consent";
+import { returnPath, CURRENT_LEGAL_VERSION, missingConsents } from "./consent";
 
 const accepted = (type: string, version: string) => ({
   consent_type: type,
@@ -40,4 +40,20 @@ describe("missingConsents", () => {
 
     expect(missingConsents(extra)).toEqual([]);
   });
+});
+
+it("разрешает возврат только в кабинет и на витрину", () => {
+  expect(returnPath("/seller/cabinet")).toBe("/seller/cabinet");
+  expect(returnPath("/catalog/shop-1")).toBe("/catalog/shop-1");
+  for (const bad of [
+    null,
+    ["/seller/cabinet"],
+    "//other.site",
+    "/admin",
+    "/catalog/../admin",
+    "/catalog/xxx?to=/admin",
+    "/catalog/---",
+    "/catalog/" + "a".repeat(61),
+  ])
+    expect(returnPath(bad)).toBe("/catalog");
 });

@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { CatalogProduct } from "@/domain/catalog/product";
-import { getServerEnv } from "@/lib/env";
+import { getClientEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,12 +16,12 @@ import { unwrapCatalogRows } from "./query-result";
  * the rule lives in two places and drifts. The join on `sellers` is inner so a
  * product without a seller can never reach the mapper.
  */
-export async function getCatalogPage(page: number): Promise<CatalogProduct[]> {
+export async function getCatalogPage(page: number, sellerId?: string): Promise<CatalogProduct[]> {
   const supabase = await createClient();
   const from = (page - 1) * CATALOG_PAGE_SIZE;
   const to = from + CATALOG_PAGE_SIZE - 1;
 
-  const { data, error } = await supabase
+  const query = supabase
     .from("products")
     .select(
       "id, seller_id, slug, title, description, price_kopecks, currency, weight_grams, portions, lead_time_hours, diet_tags, status, published_at, created_at, updated_at, sellers!inner(id, slug, display_name, status), product_photos(id, storage_path, alt, position)"
@@ -29,6 +29,7 @@ export async function getCatalogPage(page: number): Promise<CatalogProduct[]> {
     .order("published_at", { ascending: false })
     .range(from, to);
 
+  const { data, error } = await (sellerId ? query.eq("seller_id", sellerId) : query);
   const rows = unwrapCatalogRows({ data, error }, (cause) =>
     logger.error("catalog query failed", cause, { page })
   );
@@ -37,6 +38,6 @@ export async function getCatalogPage(page: number): Promise<CatalogProduct[]> {
 }
 
 function createPublicUrl(): PublicUrl {
-  const base = `${getServerEnv().NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/, "")}/storage/v1/object/public/product-photos/`;
+  const base = `${getClientEnv().NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/, "")}/storage/v1/object/public/product-photos/`;
   return (path) => `${base}${path}`;
 }

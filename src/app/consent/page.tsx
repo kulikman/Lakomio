@@ -1,9 +1,8 @@
 import { redirect } from "next/navigation";
 
-import { routes } from "@/config/routes";
 import { acceptConsents } from "@/features/consent";
 import { requireUser } from "@/lib/auth/roles";
-import { CONSENT_TYPES, CURRENT_LEGAL_VERSION, missingConsents } from "@/lib/consent";
+import { CONSENT_TYPES, CURRENT_LEGAL_VERSION, returnPath, missingConsents } from "@/lib/consent";
 import { getAcceptedConsents } from "@/lib/consent-store";
 
 const LABELS: Record<(typeof CONSENT_TYPES)[number], string> = {
@@ -17,7 +16,7 @@ const ERRORS: Record<string, string> = {
 };
 
 interface ConsentPageProps {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; to?: string }>;
 }
 
 export const metadata = { title: "Согласие" };
@@ -28,9 +27,9 @@ export default async function ConsentPage({
   const user = await requireUser();
   const stillMissing = missingConsents(await getAcceptedConsents(user.id));
 
-  if (stillMissing.length === 0) redirect(routes.catalog.href);
-
-  const { error } = await searchParams;
+  const { error, to } = await searchParams;
+  const destination = returnPath(to);
+  if (!stillMissing.length) redirect(destination);
 
   return (
     <section className="flex flex-1 items-center justify-center px-4 py-12">
@@ -42,11 +41,12 @@ export default async function ConsentPage({
           Нужно ваше согласие
         </h1>
         <p className="mt-3 leading-7 text-[#6A3F32]">
-          Мы обрабатываем номер телефона, чтобы вы могли войти и получать заказы. Без согласия
-          продолжить нельзя.
+          Тестовый режим. Используйте только тестовый номер и вымышленные данные. Документы ещё не
+          утверждены.
         </p>
 
         <form action={acceptConsents} className="mt-7 space-y-4">
+          <input type="hidden" name="to" value={destination} />
           {CONSENT_TYPES.map((type) => (
             <label
               key={type}

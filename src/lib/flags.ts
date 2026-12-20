@@ -2,7 +2,7 @@
  * Tiny env-driven feature flags.
  *
  * Solo-founder pattern: ship half-finished features behind a `false`
- * flag, flip via Vercel env in seconds without redeploying.
+ * flag. Rebuild and redeploy after changing public flags.
  *
  * Usage:
  *   import { flags } from "@/lib/flags"

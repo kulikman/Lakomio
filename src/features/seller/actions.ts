@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { writeAuditLog } from "@/lib/audit";
+import { requireConsents } from "@/lib/consent-store";
 import { requireUser } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 
@@ -13,9 +13,6 @@ import type { SellerApplicationState } from "./lib/state";
 /**
  * Submits or re-submits the confectioner's application.
  *
- * The write goes through the user's own client, so RLS decides: the row must
- * belong to `auth.uid()` and its status must end up `pending`. A user cannot
- * approve themselves here even if the request is forged.
  */
 export async function submitApplication(
   _prev: SellerApplicationState,
@@ -23,6 +20,7 @@ export async function submitApplication(
 ): Promise<SellerApplicationState> {
   const user = await requireUser();
 
+  await requireConsents(user.id);
   const parsed = sellerApplicationSchema.safeParse({
     display_name: formData.get("display_name"),
     slug: formData.get("slug"),
@@ -37,7 +35,7 @@ export async function submitApplication(
     };
   }
 
-  const existing = await getOwnApplication(user.id);
+  const existing = await getOwnApplication();
   if (existing?.status === "verified") {
     return { error: "Витрина уже подтверждена.", submitted: false };
   }
@@ -45,22 +43,13 @@ export async function submitApplication(
     return { error: "Заявка уже на проверке.", submitted: false };
   }
 
-  const values = {
-    profile_id: user.id,
-    display_name: parsed.data.display_name,
-    slug: parsed.data.slug,
-    about: parsed.data.about ?? null,
-    city_id: parsed.data.city_id,
-    status: "pending" as const,
-  };
-
   const supabase = await createClient();
-  const query = existing
-    ? supabase.from("sellers").update(values).eq("id", existing.id)
-    : supabase.from("sellers").insert(values);
-
-  const { data, error } = await query.select("id").single();
-
+  const { data, error } = await supabase.rpc("apply_seller", {
+    p_city: parsed.data.city_id,
+    p_name: parsed.data.display_name,
+    p_slug: parsed.data.slug,
+    p_about: parsed.data.about ?? null,
+  });
   if (error) {
     if (error.code === "23505") {
       return { error: "Такая ссылка уже занята, выберите другую.", submitted: false };
@@ -68,11 +57,7 @@ export async function submitApplication(
     return { error: "Не удалось отправить заявку. Попробуйте позже.", submitted: false };
   }
 
-  await writeAuditLog({
-    userId: user.id,
-    action: "seller.verification_submitted",
-    resource: `seller:${data.id}`,
-  });
+  if (!data) return { error: "Заявка уже рассмотрена или ожидает проверки.", submitted: false };
 
   revalidatePath("/seller/cabinet");
   return { error: null, submitted: true };

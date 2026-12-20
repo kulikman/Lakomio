@@ -16,7 +16,7 @@ export interface SiteConfig {
 
 export const siteConfig = {
   name: "Lakomio",
-  description: "Лучшие десерты рядом — от проверенных локальных кондитеров.",
+  description: "Витрины кондитеров и индивидуальные запросы на десерты.",
   url: "http://localhost:3000",
   ogImage: "/opengraph-image",
   links: { github: "https://github.com/kulikman/Lakomio" },
@@ -25,4 +25,3 @@ export const siteConfig = {
     { title: routes.seller.label, href: routes.seller.href },
   ],
 } as const satisfies SiteConfig;
-

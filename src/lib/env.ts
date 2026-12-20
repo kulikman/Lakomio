@@ -89,3 +89,15 @@ export function getPublicAnalyticsEnv(): z.infer<typeof analyticsSchema> {
   return result.data;
 }
 
+export function getRateLimitEnv() {
+  const env = serverSchema
+    .pick({ NODE_ENV: true, UPSTASH_REDIS_REST_TOKEN: true, UPSTASH_REDIS_REST_URL: true })
+    .parse(process.env);
+  if (
+    env.NODE_ENV === "production" &&
+    (!env.UPSTASH_REDIS_REST_TOKEN || !env.UPSTASH_REDIS_REST_URL)
+  ) {
+    throw new Error("A shared limiter is required in production");
+  }
+  return env;
+}

@@ -27,6 +27,22 @@ type Table<
 export type Database = {
   public: {
     Tables: {
+      inquiries: Table<
+        {
+          id: string;
+          seller_id: string;
+          customer_id: string;
+          submission_id: string;
+          phone: string;
+          event_date: string;
+          portions: number;
+          budget_rub: number | null;
+          brief: string;
+          created_at: string;
+        },
+        never,
+        never
+      >;
       cities: Table<{
         id: string;
         name: string;
@@ -92,24 +108,37 @@ export type Database = {
           created_at?: string;
         }
       >;
-      audit_logs: Table<{
-        id: number;
-        user_id: string | null;
-        action: string;
-        resource: string | null;
-        metadata: Json;
-        created_at: string;
-      }>;
-      notifications: Table<{
-        id: string;
-        user_id: string;
-        title: string;
-        body: string | null;
-        href: string | null;
-        read: boolean;
-        kind: string;
-        created_at: string;
-      }>;
+      audit_logs: Table<
+        {
+          id: number;
+          user_id: string | null;
+          action: string;
+          resource: string | null;
+          metadata: Json;
+          created_at: string;
+        },
+        { user_id?: string | null; action: string; resource?: string | null; metadata?: Json }
+      >;
+      notifications: Table<
+        {
+          id: string;
+          user_id: string;
+          title: string;
+          body: string | null;
+          href: string | null;
+          read: boolean;
+          kind: string;
+          created_at: string;
+        },
+        {
+          user_id: string;
+          title: string;
+          body?: string | null;
+          href?: string | null;
+          read?: boolean;
+          kind?: string;
+        }
+      >;
       sellers: Table<
         {
           id: string;
@@ -243,7 +272,44 @@ export type Database = {
       >;
     };
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: {
+      submit_inquiry: {
+        Args: {
+          p_slug: string;
+          p_user: string;
+          p_token: string;
+          p_phone: string;
+          p_date: string;
+          p_portions: number;
+          p_budget: number | null;
+          p_brief: string;
+        };
+        Returns: boolean;
+      };
+      my_application: {
+        Args: Record<never, never>;
+        Returns: Pick<
+          Database["public"]["Tables"]["sellers"]["Row"],
+          | "id"
+          | "city_id"
+          | "slug"
+          | "display_name"
+          | "about"
+          | "status"
+          | "verified_at"
+          | "applied_at"
+          | "moderator_comment"
+        >[];
+      };
+      apply_seller: {
+        Args: { p_city: string; p_slug: string; p_name: string; p_about: string | null };
+        Returns: string | null;
+      };
+      review_seller: {
+        Args: { p_id: string; p_decision: string; p_comment: string | null };
+        Returns: string;
+      };
+    };
     Enums: {
       app_role: AppRole;
       seller_status: SellerStatus;

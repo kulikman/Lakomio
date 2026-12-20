@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 
-import { getServerEnv } from "@/lib/env";
+import { getClientEnv } from "@/lib/env";
 import type { Database } from "@/types/database";
 
 /**
@@ -13,7 +13,7 @@ import type { Database } from "@/types/database";
  * revalidate the session against Supabase Auth.
  */
 export async function createClient(): Promise<SupabaseClient<Database>> {
-  const env = getServerEnv();
+  const env = getClientEnv();
   const cookieStore = await cookies();
 
   return createServerClient<Database>(

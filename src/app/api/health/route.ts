@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
  * and Vercel deployment smoke tests.
  *
  * Returns 200 + JSON payload. No auth required — this must stay public.
- * Excluded from proxy.ts matcher (matches api/cron pattern, no session needed).
+ * The proxy applies security headers but skips session refresh.
  *
  * Add deeper checks (DB ping, Redis ping) only if you have uptime SLAs that
  * depend on those services — otherwise keep it fast and stateless.

@@ -1,13 +1,16 @@
-import { ApplicationForm, getOwnApplication, listActiveCities } from "@/features/seller";
-import { requireUser } from "@/lib/auth/roles";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getInbox, ApplicationForm, getOwnApplication, listActiveCities } from "@/features/seller";
+import { requireConsents } from "@/lib/consent-store";
+import { getCurrentRoles } from "@/lib/auth/roles";
 import type { SellerStatus } from "@/types/database";
 
 export const metadata = { title: "Кабинет кондитера" };
 
 const STATUS_TEXT: Record<SellerStatus, string> = {
-  pending: "Заявка на проверке. Обычно это занимает до одного рабочего дня.",
+  pending: "Заявка на проверке.",
   rejected: "Заявку отклонили. Причину смотрите ниже — можно исправить и отправить снова.",
-  verified: "Витрина подтверждена. Управление изделиями появится в следующем шаге.",
+  verified: "Витрина подтверждена. Поделитесь ссылкой с клиентами.",
   suspended: "Доступ приостановлен. Напишите в поддержку, чтобы разобраться.",
 };
 
@@ -18,10 +21,21 @@ const STATUS_TONE: Record<SellerStatus, string> = {
   suspended: "bg-[#B93A4B]/10 text-[#8f2938]",
 };
 
-export default async function SellerCabinetPage(): Promise<React.ReactElement> {
-  const user = await requireUser();
-  const [application, cities] = await Promise.all([getOwnApplication(user.id), listActiveCities()]);
+export default async function SellerCabinetPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}): Promise<React.ReactElement> {
+  const user = await getCurrentRoles();
+  if (!user.id) redirect("/login?to=/seller/cabinet");
+  await requireConsents(user.id, "/seller/cabinet");
+  const [application, cities] = await Promise.all([getOwnApplication(), listActiveCities()]);
 
+  const page = Math.min(10000, Math.max(1, parseInt((await searchParams).page ?? "1", 10) || 1));
+  const inbox =
+    application?.status === "verified" && user.roles.includes("seller")
+      ? await getInbox(application.id, page)
+      : null;
   return (
     <section className="px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-2xl">
@@ -68,7 +82,15 @@ export default async function SellerCabinetPage(): Promise<React.ReactElement> {
           <dl className="mt-8 grid gap-4 rounded-2xl border border-[#3A211B]/10 bg-white/60 p-5 text-sm">
             <div>
               <dt className="font-bold text-[#3A211B]">Ссылка</dt>
-              <dd className="text-[#6A3F32]">/catalog/{application.slug}</dd>
+              <dd className="text-[#6A3F32]">
+                {application.status === "verified" ? (
+                  <Link className="underline" href={`/catalog/${application.slug}`}>
+                    /catalog/{application.slug}
+                  </Link>
+                ) : (
+                  "После подтверждения"
+                )}
+              </dd>
             </div>
             <div>
               <dt className="font-bold text-[#3A211B]">Отправлена</dt>
@@ -86,6 +108,36 @@ export default async function SellerCabinetPage(): Promise<React.ReactElement> {
             ) : null}
           </dl>
         ) : null}
+        {inbox && (
+          <section className="mt-10">
+            <h2 className="text-2xl font-extrabold">Входящие запросы</h2>
+            {!inbox.length && <p className="mt-3">На этой странице пока нет запросов.</p>}
+            <ul className="mt-4 space-y-4">
+              {inbox.slice(0, 20).map((item) => (
+                <li
+                  key={item.id}
+                  className="rounded-2xl border border-[#C8894B]/30 bg-white/70 p-5"
+                >
+                  <h3 className="font-bold">
+                    К {item.event_date.split("-").reverse().join(".")} · Порций — {item.portions}
+                  </h3>
+                  <p className="my-3 wrap-anywhere whitespace-pre-line">{item.brief}</p>
+                  {item.budget_rub && <p>Бюджет до {item.budget_rub.toLocaleString("ru-RU")} ₽</p>}
+                  <a
+                    className="mt-3 inline-block font-bold text-[#B93A4B] underline"
+                    href={"tel:" + item.phone}
+                  >
+                    Позвонить {item.phone}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <nav className="mt-4 flex gap-5">
+              {page > 1 && <Link href={{ query: { page: page - 1 } }}>Назад</Link>}
+              {inbox.length > 20 && <Link href={{ query: { page: page + 1 } }}>Далее</Link>}
+            </nav>
+          </section>
+        )}
       </div>
     </section>
   );

@@ -3,3 +3,6 @@ export { submitApplication } from "./actions";
 export type { SellerApplicationState } from "./lib/state";
 export { getOwnApplication, listActiveCities } from "./lib/repository";
 export { ApplicationForm } from "./ui/application-form";
+
+export { getStorefront, getInbox } from "./lib/repository";
+export { InquiryForm } from "./ui/inquiry-form";

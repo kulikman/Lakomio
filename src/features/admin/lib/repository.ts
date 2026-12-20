@@ -17,7 +17,7 @@ export interface ApplicationSummary {
  * Read with the service role on purpose: the moderator needs rows that RLS
  * would hide, and the caller is already checked by `requireRole`.
  */
-export async function listPendingApplications(): Promise<ApplicationSummary[]> {
+export async function listPendingApplications(): Promise<ApplicationSummary[] | null> {
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("sellers")
@@ -25,6 +25,6 @@ export async function listPendingApplications(): Promise<ApplicationSummary[]> {
     .eq("status", "pending")
     .order("applied_at", { ascending: true });
 
-  if (error) return [];
+  if (error) return null;
   return data;
 }

@@ -115,3 +115,17 @@ describe("getPublicAnalyticsEnv()", () => {
     expect(() => getPublicAnalyticsEnv()).toThrow("Invalid public analytics environment");
   });
 });
+
+describe("production limits", () => {
+  it("does not allow local quotas for real SMS", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", undefined);
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", undefined);
+    try {
+      const { getRateLimitEnv } = await import("./env");
+      expect(() => getRateLimitEnv()).toThrow(/shared limiter/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});

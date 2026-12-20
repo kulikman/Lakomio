@@ -1,0 +1,82 @@
+import { randomUUID } from "node:crypto";
+import Link from "next/link";
+import Image from "next/image";
+import { notFound } from "next/navigation";
+import { formatKopecks } from "@/domain/catalog/money";
+import { getCatalogPage } from "@/features/catalog";
+import { getStorefront, InquiryForm } from "@/features/seller";
+import { getCurrentRoles } from "@/lib/auth/roles";
+import { missingConsents, returnPath } from "@/lib/consent";
+import { getAcceptedConsents } from "@/lib/consent-store";
+
+export default async function Shop({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const path = "/catalog/" + slug;
+  if (returnPath(path) !== path) notFound();
+  const shop = await getStorefront(slug);
+  if (!shop) notFound();
+  const [items, user] = await Promise.all([getCatalogPage(1, shop.id), getCurrentRoles()]);
+  const next = !user.id
+    ? "/login"
+    : missingConsents(await getAcceptedConsents(user.id)).length
+      ? "/consent"
+      : null;
+  return (
+    <section className="mx-auto grid w-full max-w-6xl items-start gap-10 px-5 py-12 text-[#3A211B] lg:grid-cols-2">
+      <div className="min-w-0">
+        <Link href="/catalog" className="mb-6 inline-block underline">
+          Все десерты
+        </Link>
+        <p className="text-sm font-bold tracking-widest text-[#B93A4B] uppercase">
+          {shop.city} · Кондитер
+        </p>
+        <h1 className="mt-3 text-4xl font-extrabold tracking-tight wrap-anywhere">
+          {shop.display_name}
+        </h1>
+        <p className="mt-4 wrap-anywhere whitespace-pre-line text-[#6A3F32]">{shop.about}</p>
+        {items.length > 0 && (
+          <>
+            <h2 className="mt-9 text-xl font-bold">Примеры десертов</h2>
+            <ul className="mt-4 space-y-3">
+              {items.map((item) => (
+                <li key={item.id} className="flex items-center gap-4 rounded-2xl bg-white/70 p-3">
+                  {item.photos[0] && (
+                    <Image
+                      alt={item.photos[0].alt}
+                      src={item.photos[0].url}
+                      width={80}
+                      height={80}
+                      className="size-20 rounded-xl object-cover"
+                    />
+                  )}
+                  <div>
+                    <h3 className="font-bold">{item.title}</h3>
+                    <p>
+                      {formatKopecks(item.price)} · от {item.leadTimeHours} ч
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+      <div className="rounded-[2rem] border border-[#C8894B]/25 bg-[#FFF9F0] p-6 sm:p-8">
+        <h2 className="text-2xl font-extrabold">Индивидуальный запрос</h2>
+        <p className="mt-2 text-sm leading-6">
+          Обсудите стоимость и дату с кондитером. Предоплата сейчас не требуется.
+        </p>
+        {next ? (
+          <Link
+            className="mt-6 inline-block rounded-full bg-[#B93A4B] px-6 py-3 font-bold text-white"
+            href={{ pathname: next, query: { to: path } }}
+          >
+            {user.id ? "Открыть документы" : "Войти для отправки запроса"}
+          </Link>
+        ) : (
+          <InquiryForm slug={slug} today={shop.today} token={randomUUID()} />
+        )}
+      </div>
+    </section>
+  );
+}

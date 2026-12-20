@@ -29,3 +29,15 @@ export const sellerApplicationSchema = z.object({
 });
 
 export type SellerApplicationInput = z.infer<typeof sellerApplicationSchema>;
+
+export function requestSchema(today: string) {
+  return z.object({
+    brief: z.string().trim().min(3).max(1000),
+    eventDate: z.iso.date().refine((date) => date >= today),
+    portions: z.coerce.number().int().min(1).max(1000),
+    budget: z.union([
+      z.literal("").transform(() => null),
+      z.coerce.number().int().min(1).max(10000000),
+    ]),
+  });
+}
