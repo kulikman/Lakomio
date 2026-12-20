@@ -5,12 +5,14 @@ insert into public.inquiries(seller_id,customer_id,submission_id,phone,event_dat
 select seller_id,customer_id,gen_random_uuid(),phone,event_date,4,'Второй' from public.inquiries;
 set local role authenticated;
 do $$ declare item uuid; first_id uuid; second_id uuid; d date:=current_date+3; begin
-  item:=public.save_item(null,'Торт','Шоколадный торт с вишней',250050,24,950,8);
+  item:=public.save_item(null,'Торт','Шоколадный торт с вишней',250050,24,950,8,'80000000-0000-4000-8000-000000000001');
+  assert public.save_item(null,'Торт','Шоколадный торт с вишней',250050,24,950,8,'80000000-0000-4000-8000-000000000001')=item;
+  assert public.save_item(null,'Другой','Шоколадный торт с вишней',250050,24,950,8,'80000000-0000-4000-8000-000000000001') is null;
   assert item is not null;
   assert (select count(*) from public.my_items())=1;
   assert not exists(select from public.products);
   assert public.change_item(item,'publish',null)='photo_required';
-  assert public.save_item(item,'Торт','Шоколадный торт с вишней',250060,48,null,6)=item;
+  assert public.save_item(item,'Торт','Шоколадный торт с вишней',250060,48,null,6,null)=item;
   assert (select price_kopecks from public.my_items())=250060;
   assert not has_table_privilege('authenticated','public.day_limits','UPDATE');
   assert not has_table_privilege('authenticated','public.order_events','INSERT');
