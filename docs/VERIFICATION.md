@@ -22,12 +22,13 @@
 | Команда | Что делает |
 | --- | --- |
 | `pnpm install --offline --frozen-lockfile` | ставит зависимости; без них не работает ничего ниже |
-| `pnpm verify` | lint → typecheck → test → audit; единая точка «можно отдавать» |
+| `pnpm verify` | lint → typecheck → format:check → knip → test → audit; единая точка «можно отдавать» |
 | `pnpm verify:offline` | то же без `audit:prod` (нужно без доступа к сети) |
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` | точечные шаги, когда нужен быстрый цикл |
 | `pnpm format:check` | проверка форматирования |
+| `pnpm knip` | поиск неиспользуемых файлов, зависимостей и экспортов |
 
-`pnpm verify` — это `scripts/verify.mjs`: он сначала проверяет окружение (`node_modules`, локальные `eslint`/`tsc`/`vitest`) и падает с внятным сообщением, а не с `command not found` внутри линтера. Такой отказ означает «окружение не готово», а не «код плохой».
+`pnpm verify` — это `scripts/verify.mjs`: он сначала проверяет окружение (`node_modules`, локальные `eslint`/`prettier`/`knip`/`tsc`/`vitest`) и падает с внятным сообщением, а не с `command not found` внутри линтера. Такой отказ означает «окружение не готово», а не «код плохой».
 
 ## 3. Зависимости и аудит
 

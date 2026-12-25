@@ -44,8 +44,8 @@ on staged files automatically.
   file (see [`supabase/migrations/0001_init_profiles.sql`](supabase/migrations/0001_init_profiles.sql)).
 - New env vars: add to `src/lib/env.ts` schema **and** `.env.example`
   in the same commit.
-- New routes: add to `ROUTES` (`src/lib/constants.ts`) and to
-  `src/config/routes.ts` if nested, public, or linked from navigation.
+- New routes: add to `routes` in `src/config/routes.ts`; mark `public`
+  and `sitemap` when the page should be indexed.
 
 ## Forbidden in this repo
 

@@ -28,8 +28,6 @@ export const sellerApplicationSchema = z.object({
   city_id: z.string().uuid("Выберите город"),
 });
 
-export type SellerApplicationInput = z.infer<typeof sellerApplicationSchema>;
-
 export function requestSchema(today: string) {
   return z.object({
     brief: z.string().trim().min(3).max(1000),

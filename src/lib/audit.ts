@@ -22,7 +22,12 @@ interface AuditParams {
   metadata?: Json;
 }
 
-export async function writeAuditLog({ userId, action, resource, metadata = {} }: AuditParams): Promise<void> {
+export async function writeAuditLog({
+  userId,
+  action,
+  resource,
+  metadata = {},
+}: AuditParams): Promise<void> {
   try {
     const supabase = createAdminClient();
     const { error } = await supabase.from("audit_logs").insert({
@@ -36,4 +41,3 @@ export async function writeAuditLog({ userId, action, resource, metadata = {} }:
     logger.error("audit log write failed", error, { action, userId });
   }
 }
-
