@@ -106,14 +106,18 @@ export default async function SellerCabinetPage({
             <div>
               <dt className="font-bold text-[#3A211B]">Отправлена</dt>
               <dd className="text-[#6A3F32]">
-                {new Date(application.applied_at).toLocaleDateString("ru-RU")}
+                {new Date(application.applied_at).toLocaleDateString("ru-RU", {
+                  timeZone: "Europe/Moscow",
+                })}
               </dd>
             </div>
             {application.verified_at ? (
               <div>
                 <dt className="font-bold text-[#3A211B]">Подтверждена</dt>
                 <dd className="text-[#6A3F32]">
-                  {new Date(application.verified_at).toLocaleDateString("ru-RU")}
+                  {new Date(application.verified_at).toLocaleDateString("ru-RU", {
+                    timeZone: "Europe/Moscow",
+                  })}
                 </dd>
               </div>
             ) : null}

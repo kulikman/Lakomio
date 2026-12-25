@@ -255,9 +255,7 @@ try {
     redirect: "manual",
   });
   const loginBody = await loginRedirect.text();
-  assert.ok(
-    loginRedirect.headers.get("location") === "/account" || loginBody.includes("/account")
-  );
+  assert.ok(loginRedirect.headers.get("location") === "/account" || loginBody.includes("/account"));
 
   browser = await chromium.launch({ channel: "chrome" });
   const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
@@ -278,6 +276,17 @@ try {
     await page.evaluate(() => document.activeElement?.getAttribute("aria-label")),
     "Открыть меню"
   );
+  await page.getByRole("button", { name: "Открыть меню" }).click();
+  await page.getByRole("dialog", { name: "Меню сайта" }).waitFor();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("dialog", { name: "Меню сайта" }).waitFor({ state: "detached" });
+  assert.equal(await page.locator("#mobile-navigation").count(), 0);
+  assert.notEqual(
+    await page.evaluate(() => document.body.style.overflow),
+    "hidden",
+    "resize to desktop must release scroll lock"
+  );
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole("button", { name: "Открыть меню" }).click();
   await page.getByRole("link", { name: "Десерты" }).last().click();
   await page.waitForURL("**/catalog");

@@ -71,7 +71,7 @@ function ProductCard({ product }: { product: AdminProductDetail }): React.ReactE
         </span>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        {product.label ? (
+        {isPublished ? (
           <Link
             href={`/catalog/${product.seller_slug}`}
             className="border-border rounded-full border px-4 py-2 text-sm font-bold"

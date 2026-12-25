@@ -42,6 +42,11 @@ export function Header(): React.ReactElement {
     const panel = panelRef.current;
     const focusable = panel?.querySelector<HTMLElement>("a[href], button:not([disabled])");
     focusable?.focus();
+    const desktopQuery = window.matchMedia("(min-width: 768px)");
+    function onBreakpoint(event: MediaQueryListEvent): void {
+      if (event.matches) setOpen(false);
+    }
+    desktopQuery.addEventListener("change", onBreakpoint);
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -68,6 +73,7 @@ export function Header(): React.ReactElement {
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
+      desktopQuery.removeEventListener("change", onBreakpoint);
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [open]);

@@ -88,3 +88,13 @@ export function formatDateRu(value: string): string {
 export function shortId(id: string): string {
   return id.slice(0, 8);
 }
+
+export function safeExternalUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? value : null;
+  } catch {
+    return null;
+  }
+}
