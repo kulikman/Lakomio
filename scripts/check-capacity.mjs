@@ -14,7 +14,7 @@ const actor = "10000000-0000-4000-8000-000000000001";
 const client = "10000000-0000-4000-8000-000000000002";
 const seller = "10000000-0000-4000-8000-000000000003";
 await sql(`
- insert into auth.users values ('${actor}'),('${client}');
+ insert into auth.users(id) values ('${actor}'),('${client}');
  insert into public.user_roles(user_id,role) values('${actor}','seller');
  insert into public.user_consents(user_id,consent_type,document_version) values
  ('${actor}','terms','2026-12-13'),('${actor}','personal_data','2026-12-13'),

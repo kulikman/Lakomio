@@ -43,8 +43,9 @@ export function returnPath(
   | "/account/notifications"
   | "/account/settings"
   | "/account/consents"
-  | `/account/requests/${string}` {
-  if (value === "/seller/cabinet") return value;
+  | `/account/requests/${string}`
+  | "/admin" {
+  if (value === "/seller/cabinet" || value === "/admin") return value;
   if (
     value === "/account" ||
     value === "/account/requests" ||

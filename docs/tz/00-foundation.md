@@ -83,7 +83,7 @@ Lakomio развивается по модели **seller-first**: сначал�
 
 **Правила проверки доступа** (`src/lib/auth/roles.ts:36-59`):
 
-- нет сессии → редирект на `/login` (в кабинете кондитера — `/login?to=/seller/cabinet`, на витрине ссылка ведёт на `/login?to=/catalog/<slug>`; `/account`, `/account/requests`, `/account/requests/<uuid>`, `/account/notifications`, `/account/settings`, `/account/consents` уже разрешены в `returnPath`; `/admin` добавляется этапом 4);
+- нет сессии → редирект на `/login` (в кабинете кондитера — `/login?to=/seller/cabinet`, на витрине ссылка ведёт на `/login?to=/catalog/<slug>`; `/account`, `/account/requests`, `/account/requests/<uuid>`, `/account/notifications`, `/account/settings`, `/account/consents`, `/admin` уже разрешены в `returnPath`);
 - роль не подходит → `notFound()` (страница не подтверждает своё существование);
 - `admin`/`moderator` не может подтвердить собственную заявку (`0011_seller_boundaries.sql:52`);
 - административные действия пишут `audit_logs`; изменяющие административные действия требуют
@@ -162,12 +162,12 @@ Lakomio развивается по модели **seller-first**: сначал�
 | ID | Маршрут | Экран | Статус |
 |---|---|---|---|
 | ADM-01 | `/admin` | Очередь заявок кондитеров | есть |
-| ADM-02 | `/admin/sellers` (+ `/admin/sellers/[id]`) | Реестр кондитеров | новое |
-| ADM-03 | `/admin/users` | Пользователи и роли | новое |
-| ADM-04 | `/admin/inquiries` (+ `/admin/inquiries/[id]`) | Запросы и заказы (поддержка) | новое |
-| ADM-05 | `/admin/audit` | Журнал аудита | новое |
-| ADM-06 | `/admin/content` | Модерация контента | новое |
-| ADM-07 | `/admin/finance` | Финансы и возвраты | новое, после платежей |
+| ADM-02 | `/admin/sellers` (+ `/admin/sellers/[id]`) | Реестр кондитеров | есть |
+| ADM-03 | `/admin/users` | Пользователи и роли | есть |
+| ADM-04 | `/admin/inquiries` (+ `/admin/inquiries/[id]`) | Запросы и заказы (поддержка) | есть |
+| ADM-05 | `/admin/audit` | Журнал аудита | есть |
+| ADM-06 | `/admin/content` | Модерация контента | есть |
+| ADM-07 | `/admin/finance` | Финансы и возвраты | есть (заглушка до платежей) |
 
 ### Мобильное приложение — [05-mobile-app.md](./05-mobile-app.md)
 
@@ -442,11 +442,11 @@ Caramel, Vanilla, Cherry; Manrope (локальные файлы `public/fonts/m
 4. **Partial** — пагинация/догрузка, счётчик «N из M» или «Далее».
 5. **Success** — явное подтверждение (статус, сообщение, переход), без лишних модалок.
 6. **Auth-gate** — редирект на `/login?to=…`, затем `/consent?to=…`, возврат на исходный
-   экран. Whitelist адресов возврата — `returnPath` (`src/lib/consent.ts:35-71`): сейчас он
+   экран. Whitelist адресов возврата — `returnPath` (`src/lib/consent.ts:35-72`): сейчас он
    допускает `/catalog`, `/catalog/<slug>`, `/seller/cabinet`, `/account`,
    `/account/requests`, `/account/requests/<uuid>`, `/account/notifications`,
-   `/account/settings`, `/account/consents`. Этап 4 добавит `/admin` — вместе с тестами;
-   произвольные пути и внешние URL запрещены.
+   `/account/settings`, `/account/consents`, `/admin`. Произвольные пути и внешние URL
+   запрещены.
 7. **Forbidden** — чужая роль/чужой объект: 404 или безопасный отказ без раскрытия данных.
 
 ### 6.7 Тон и тексты
@@ -474,8 +474,8 @@ Orders + история переходов; платежи — Payments (поз�
 |---|---|---|---|
 | Identity & Access; Profiles & Roles | `auth.users`, `profiles`, `user_roles` | Auth/триггер; `profiles` — владелец по RLS; `user_roles` — только сервер (`ADM-03`, bootstrap) | BUY-01/05, SEL-01, ADM-03 |
 | Consents & Devices | `user_consents`, `devices` | `acceptConsents` (`/consent`); устройство — пользователь (этап 5) | WEB-06, BUY-06, APP-03/11 |
-| Seller Verification | `sellers.status`, `reviewed_by`, `reviewed_at`, `moderator_comment` | `apply_seller`, `review_seller`; `admin_set_seller_status` (этап 4) | SEL-01, ADM-01/02 |
-| Catalog & Media | `sellers` (публичные поля), `products`, `product_photos`, бакеты Storage | seller RPC + upload (server); модерация — admin (этап 4) | WEB-02/03, SEL-04, ADM-06, APP-04/05 |
+| Seller Verification | `sellers.status`, `reviewed_by`, `reviewed_at`, `moderator_comment` | `apply_seller`, `review_seller`; `admin_set_seller_status` (`0019`) | SEL-01, ADM-01/02 |
+| Catalog & Media | `sellers` (публичные поля), `products`, `product_photos`, бакеты Storage | seller RPC + upload (server); модерация — `admin_moderate_product` (`0019`) | WEB-02/03, SEL-04, ADM-06, APP-04/05 |
 | Custom Order Intake | `inquiries` | `submit_inquiry` (`service_role`) | WEB-03, BUY-02/03, SEL-02, ADM-04 |
 | Quotes (Quote snapshot) | текущее предложение — `inquiries.price_kopecks`/`terms`; история — `order_events` (`quoted`) | `move_order` (кондитер) | SEL-02, BUY-03, ADM-04 |
 | Calendar & Capacity | `day_limits`, `workshop_month` | `set_day_limit` | SEL-03, APP-24 |
@@ -483,7 +483,7 @@ Orders + история переходов; платежи — Payments (поз�
 | Order State Machine | `inquiries.stage`, `order_events` | `move_order` (пилот — кондитер; будущее — покупатель/провайдер платежей) | SEL-02, BUY-03, ADM-04, APP-08/23 |
 | Recipe & Costing; Composition & Labels | `private_recipes`, `product_labels` | `save_recipe` (`service_role`), `my_recipe` | SEL-05, WEB-02/03, ADM-06 |
 | Notifications | `notifications` | только сервер; пользователь отмечает прочитанное | BUY-04, APP-09; кондитер — бейдж «Заказы» |
-| Admin & Audit | `audit_logs`, функции `admin_*` (этап 4) | сервер после проверки роли; `audit_logs` не редактируется | ADM-01–ADM-06 |
+| Admin & Audit | `audit_logs`, функции `admin_*` (`0019_admin_console.sql`) | сервер после проверки роли; `audit_logs` не редактируется | ADM-01–ADM-06 |
 | Deposits & Payments; Refunds; Ledger | ещё нет (будущие таблицы и события провайдера) | будущий этап платежей | ADM-07 (заглушка), 00 §5.3 |
 
 ### 7.2 Существующие таблицы и RPC
@@ -491,19 +491,20 @@ Orders + история переходов; платежи — Payments (поз�
 | Область | Таблицы / RPC | Миграция | Кто читает/пишет |
 |---|---|---|---|
 | Identity | `profiles`, `user_roles`, `user_consents`, `devices`, `cities`; trigger `private.handle_new_user` | 0001 | Чтение/правка своего профиля и устройств — RLS; роли выдаёт сервер |
-| Аудит | `audit_logs`, `writeAuditLog` | 0003 | Запись только сервер (`service_role`); чтение своего — RLS; админский просмотр — этап 4 |
+| Аудит | `audit_logs`, `writeAuditLog` | 0003 | Запись только сервер (`service_role` / security definer); чтение своего — RLS; админский просмотр — серверный доступ после проверки роли |
 | Уведомления | `notifications` (RLS: чтение/отметка своих; вставка только сервер) | 0006 | Сервер создаёт, пользователь читает/помечает |
 | Кабинет покупателя | RPC `my_inquiries()`, `my_inquiry_events(uuid)`, индекс `inquiries_customer_recent`, триггеры уведомлений `inquiries_notify_seller`/`order_events_notify_buyer` | 0017 | Чтение своих запросов/событий через `security definer` (`auth.uid()`); уведомления пишет только сервер; `anon` без прав |
 | Каталог | `sellers`, `products`, `product_photos`, bucket `product-photos` | 0007 | Публичное чтение только опубликованного и подтверждённого; запись — сервер |
 | Витрина/границы | проекция `sellers` для public, bucket `product-drafts`, RPC `my_application`, `apply_seller`, `review_seller` | 0008, 0009, 0011 | Заявка — authenticated с согласиями; проверка — `admin`/`moderator`; `sellers` служебные поля не читаются клиентом |
 | Настройки витрины | RPC `update_seller_profile(uuid,text,text,text)` — публичные поля `sellers` с проверками, уникальностью `slug` и аудитом `seller.profile_updated` | 0018 | Только verified-кондитер (`workshop_id`: роль + город + согласия); идемпотентно; `anon` без прав |
+| Админка | RPC `admin_find_users`, `admin_user_card`, `admin_reveal_phone`, `admin_reveal_inquiry_phone`, `admin_inquiry`, `admin_set_seller_status`, `admin_set_role`, `admin_moderate_product`; индекс `sellers_status_idx` | 0019 | Проверка роли в `user_roles` внутри функций; причина + аудит в той же транзакции; `anon` без прав; фото архивных изделий — `/admin/content/photo/[id]` после проверки роли |
 | Запросы | `inquiries`; RPC `submit_inquiry` (service_role), RLS-select для подтверждённого кондитера | 0012 | Приём — только сервер после проверки сессии, согласий и лимита; чтение — кондитер |
 | Кабинет: изделия | `my_items`, `my_photos`, `save_item`, `change_item`, `attach_photo` (service_role), RPC `workshop_id` | 0013 | Функции только для владельца (`workshop_id`); фото — до 10 на изделие |
 | Календарь/заказы | `day_limits`, `order_events`, RPC `workshop_month`, `set_day_limit`, `move_order`, trigger `check_available_day` | 0014 | Только кондитер (`workshop_id`); переходы с историей и блокировкой |
 | Клиенты | `customer_notes`, RPC `my_customers`, `save_customer` | 0015 | Только кондитер; заметки недоступны напрямую (RLS `using(false)`) |
 | Рецептуры/этикетки | `private_recipes`, `product_labels`, RPC `my_recipe`, `save_recipe` (service_role) | 0016 | Рецепт — только владелец; этикетка публична только у `published` изделия |
 
-Полный список RPC — `src/types/database.ts:327-449`. Правила миграций: новая таблица — RLS
+Полный список RPC — `src/types/database.ts:327-509`. Правила миграций: новая таблица — RLS
 и политики в том же файле; `security definer` с `set search_path`; `using (true)` и
 клиентские пишущие политики запрещены (`src/lib/supabase/migrations.test.ts`).
 
@@ -519,7 +520,7 @@ Orders + история переходов; платежи — Payments (поз�
 - индекс `inquiries_customer_recent (customer_id, created_at desc, id)` для списка;
 - уведомления о стадиях (вставка сервером триггерами при переходах: `quoted`, `confirmed`,
   `ready`, `completed`, `declined`, `cancelled`; кондитеру — на новый запрос);
-- расширение `returnPath` (`src/lib/consent.ts:35-71`) для `/account`, `/account/requests`,
+- расширение `returnPath` (`src/lib/consent.ts:35-72`) для `/account`, `/account/requests`,
   `/account/requests/<uuid>`, `/account/notifications`, `/account/settings`,
   `/account/consents` с тестами (`src/lib/consent.test.ts`).
 
@@ -535,21 +536,22 @@ Orders + история переходов; платежи — Payments (поз�
 - при необходимости — отдельные RPC для «повторить заявку» без потери истории (аудит уже
   пишется).
 
-Этап 4 (админка):
+Этап 4 (админка) — **реализовано в `0019_admin_console.sql`**, SQL-тест `tests/db/admin.sql`:
 
-- приостановка/возобновление кондитера (`suspended` ↔ `verified`) с причиной и аудитом;
-- реестр кондитеров, поиск пользователей по телефону/имени (маскирование телефона),
-  выдача/отзыв ролей через серверные функции с причиной и аудитом; защита от самовыдачи и
-  снятия последнего администратора;
-- чтение заявок/заказов для поддержки (read-only) и запись причины просмотра контактов;
-- доступ к `audit_logs` только через серверную функцию/действие с проверкой роли;
-- модерация контента (скрытие опубликованного изделия/фото) — отдельной миграцией;
-  черновики в модерацию не входят, а для просмотра фото/этикеток архивных изделий нужен
-  серверный доступ с проверкой роли (`admin_product_detail`/`admin_product_photo` или
-  аналог): текущие RLS и `/api/photos/[id]` не отдают их администратору;
-- раскрытие телефона из запроса (не только телефона пользователя) — отдельной операцией с
-  причиной и аудитом (`admin_reveal_inquiry_phone`);
-- расширение `returnPath` на `/admin` с тестами.
+- пользователи: `admin_find_users(q)`, `admin_user_card(id)` (маскированный телефон),
+  `admin_reveal_phone(id, reason)` с аудитом `admin.contact_revealed`;
+- роли: `admin_set_role(user, role, action, reason)` — только `admin`, защита себя и
+  последнего администратора, идемпотентность, аудит `role.granted`/`role.revoked`;
+- кондитеры: `admin_set_seller_status(id, status, reason)` — `verified ↔ suspended`,
+  причина, аудит `seller.suspended`/`seller.restored`, индекс `sellers_status_idx`;
+- поддержка: `admin_inquiry(id)` (read-only проекция без `submission_id` и полного
+  телефона) и `admin_reveal_inquiry_phone(id, reason)` с аудитом;
+- контент: `admin_moderate_product(id, action, reason)` — `published → archived` и
+  возврат в `draft` с причиной и аудитом; фото и этикетка архивных изделий отдаются через
+  `/admin/content/photo/[id]` после серверной проверки роли `moderator`/`admin`;
+- список/фильтры/журнал читаются серверными компонентами через `service_role` после
+  `requireRole` (RLS-обход не попадает в клиент); причины и записи аудита — в SQL-функциях;
+- `returnPath` расширен на `/admin` с тестом; `robots.txt` и metadata закрывают `/admin`.
 
 Этап 5 (мобильное приложение):
 
@@ -732,7 +734,7 @@ Next.js (App Router): RSC-страницы, Server Actions, Route Handlers /api/
   скрытием кнопок; чужие объекты — 404/отказ без утечки существования.
 - Проверка доступа к управляемым фото по владельцу/публикации (`src/app/api/photos/[id]/route.ts`).
 - Защита от open redirect: `returnPath` принимает только известные пути
-  (`src/lib/consent.ts:35-71`); новые маршруты добавляются в whitelist явно и с тестами.
+  (`src/lib/consent.ts:35-72`); новые маршруты добавляются в whitelist явно и с тестами.
 - CSRF/состояние: Server Actions Next.js + проверка `sec-fetch-site` для GET-экспортов;
   cookie сессии — `HttpOnly`, `Secure`, `SameSite` (через Supabase SSR).
 - Секреты: только серверные переменные из `src/lib/env.ts`; никакого `process.env` в
@@ -787,9 +789,11 @@ Next.js (App Router): RSC-страницы, Server Actions, Route Handlers /api/
 - `pnpm verify` — lint → typecheck → format:check → knip → test → audit:prod; код
   возврата `0` и вывод в отчёте.
 - `pnpm build` с env как в CI и `pnpm test:smoke`.
-- `node scripts/smoke-workshop.mjs` (Chrome-сценарий на сборке с локальной имитацией API).
-- SQL-тесты в CI: `tests/db/sellers.sql`, `workshop.sql`, `customers_recipes.sql` на чистом
-  PostgreSQL 17; миграции применяются по порядку.
+- `node scripts/smoke-workshop.mjs`, `node scripts/smoke-buyer.mjs`,
+  `node scripts/smoke-admin.mjs` (Chrome-сценарии на сборке с локальной имитацией API).
+- SQL-тесты в CI: `tests/db/sellers.sql` (включает `workshop.sql`, `customers_recipes.sql`,
+  `buyer.sql`, `seller_settings.sql`, `admin.sql`) на чистом PostgreSQL 17; миграции
+  применяются по порядку.
 - `src/lib/supabase/migrations.test.ts` — инварианты RLS.
 - Для изменений поведения — тест, который падал до правки (`docs/VERIFICATION.md:16`).
 - Приёмочные сценарии пилота: `docs/PILOT_SPEC.md:46-51`, `docs/RU_DEPLOYMENT.md:54-61`.

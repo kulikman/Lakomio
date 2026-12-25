@@ -1,7 +1,7 @@
 import { listPendingApplications, rejectSeller, verifySeller } from "@/features/admin";
 import { requireRole } from "@/lib/auth/roles";
 
-export const metadata = { title: "Администрирование" };
+export const metadata = { title: "Заявки кондитеров" };
 
 const OK_TEXT: Record<string, string> = {
   verified: "Заявка подтверждена, роль продавца выдана.",
@@ -20,99 +20,107 @@ export default async function AdminPage({
   const [applications, params] = await Promise.all([listPendingApplications(), searchParams]);
 
   return (
-    <section className="px-4 py-12 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-5xl">
-        <p className="font-extrabold text-[#B93A4B]">Lakomio Admin</p>
-        <h1 className="mt-2 text-4xl font-extrabold tracking-[-0.04em] text-[#3A211B]">
-          Заявки кондитеров
-        </h1>
-        <p className="mt-3 max-w-2xl leading-7 text-[#6A3F32]">
-          Подтверждение открывает витрину в каталоге и выдаёт роль продавца. Отказ требует
-          комментария — его увидит кондитер в кабинете.
+    <section>
+      <h1 className="text-4xl font-extrabold tracking-[-0.04em]">Заявки кондитеров</h1>
+      <p className="text-muted-foreground mt-3 max-w-2xl leading-7">
+        Подтверждение открывает витрину в каталоге и выдаёт роль продавца. Для подтверждения и
+        отказа нужна причина — её увидит кондитер в кабинете.
+      </p>
+      {applications !== null ? (
+        <p className="text-muted-foreground mt-2 text-sm font-bold">
+          В очереди: {applications.length}
         </p>
+      ) : null}
 
-        {params.ok && OK_TEXT[params.ok] ? (
-          <p
-            role="status"
-            className="mt-6 rounded-2xl bg-[#C8894B]/12 px-4 py-3 text-sm font-bold text-[#6A3F32]"
-          >
-            {OK_TEXT[params.ok]}
-          </p>
-        ) : null}
+      {params.ok && OK_TEXT[params.ok] ? (
+        <p
+          role="status"
+          className="bg-success/10 text-success mt-6 rounded-2xl px-4 py-3 text-sm font-bold"
+        >
+          {OK_TEXT[params.ok]}
+        </p>
+      ) : null}
+      {params.error ? (
+        <p
+          role="alert"
+          className="bg-destructive/10 text-destructive mt-6 rounded-2xl px-4 py-3 text-sm"
+        >
+          {params.error}
+        </p>
+      ) : null}
 
-        {params.error ? (
-          <p
-            role="alert"
-            className="mt-6 rounded-2xl bg-[#B93A4B]/10 px-4 py-3 text-sm text-[#8f2938]"
-          >
-            {params.error}
+      {applications === null ? (
+        <p role="alert" className="border-border bg-card mt-8 rounded-3xl border p-6">
+          Не удалось загрузить заявки. Обновите страницу.
+        </p>
+      ) : applications.length === 0 ? (
+        <div className="border-border bg-card mt-8 rounded-3xl border border-dashed px-6 py-14 text-center">
+          <h2 className="text-xl font-extrabold">Заявок нет</h2>
+          <p className="text-muted-foreground mx-auto mt-2 max-w-lg">
+            Как только кондитер отправит заявку из кабинета, она появится здесь.
           </p>
-        ) : null}
-
-        {applications === null ? (
-          <p role="alert" className="mt-8">
-            Не удалось загрузить заявки. Обновите страницу.
-          </p>
-        ) : applications.length === 0 ? (
-          <div className="mt-10 rounded-[2rem] border border-dashed border-[#C8894B]/50 bg-[#C8894B]/8 px-6 py-14 text-center">
-            <h2 className="text-xl font-extrabold text-[#3A211B]">Заявок нет</h2>
-            <p className="mx-auto mt-2 max-w-lg text-[#6A3F32]">
-              Как только кондитер отправит заявку из кабинета, она появится здесь.
-            </p>
-          </div>
-        ) : (
-          <ul className="mt-10 space-y-4">
-            {applications.map((application) => (
-              <li
-                key={application.id}
-                className="rounded-[2rem] border border-[#3A211B]/10 bg-white/70 p-6"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="text-xl font-extrabold text-[#3A211B]">
-                    {application.display_name}
-                  </h2>
-                  <span className="text-xs font-bold tracking-wider text-[#6A3F32] uppercase">
-                    /catalog/{application.slug}
-                  </span>
-                </div>
-                {application.about ? (
-                  <p className="mt-2 max-w-2xl leading-7 text-[#6A3F32]">{application.about}</p>
-                ) : null}
-                <p className="mt-2 text-xs font-bold text-[#6A3F32]">
-                  Отправлена {new Date(application.applied_at).toLocaleString("ru-RU")}
+        </div>
+      ) : (
+        <ul className="mt-8 space-y-4">
+          {applications.map((application) => (
+            <li key={application.id} className="border-border bg-card rounded-3xl border p-6">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-xl font-extrabold">{application.display_name}</h2>
+                <span className="text-muted-foreground text-xs font-bold tracking-wider uppercase">
+                  /catalog/{application.slug}
+                </span>
+              </div>
+              <p className="text-muted-foreground mt-1 text-sm font-bold">
+                {application.city ?? "Город не указан"} ·{" "}
+                <a href={`/admin/sellers/${application.id}`} className="text-primary underline">
+                  Открыть карточку
+                </a>
+              </p>
+              {application.about ? (
+                <p className="text-muted-foreground mt-2 max-w-2xl leading-7">
+                  {application.about}
                 </p>
+              ) : null}
+              <p className="text-muted-foreground mt-2 text-xs font-bold">
+                Отправлена{" "}
+                {new Date(application.applied_at).toLocaleString("ru-RU", {
+                  timeZone: "Europe/Moscow",
+                })}
+              </p>
 
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <form action={verifySeller} className="space-y-2">
-                    <input type="hidden" name="seller_id" value={application.id} />
-                    <input
-                      name="comment"
-                      placeholder="Комментарий (необязательно)"
-                      className="h-11 w-full rounded-2xl border border-[#3A211B]/15 bg-[#FFF9F0] px-4 text-sm text-[#3A211B] outline-none focus:border-[#B93A4B]"
-                    />
-                    <button className="h-11 w-full rounded-2xl bg-[#3A211B] text-sm font-extrabold text-[#FFF4E4]">
-                      Подтвердить
-                    </button>
-                  </form>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <form action={verifySeller} className="space-y-2">
+                  <input type="hidden" name="seller_id" value={application.id} />
+                  <input
+                    name="comment"
+                    required
+                    maxLength={1000}
+                    placeholder="Причина подтверждения"
+                    className="border-input bg-background focus:border-primary h-11 w-full rounded-2xl border px-4 text-sm outline-none"
+                  />
+                  <button className="bg-primary text-primary-foreground h-11 w-full rounded-2xl text-sm font-extrabold">
+                    Подтвердить
+                  </button>
+                </form>
 
-                  <form action={rejectSeller} className="space-y-2">
-                    <input type="hidden" name="seller_id" value={application.id} />
-                    <input
-                      name="comment"
-                      required
-                      placeholder="Причина отказа"
-                      className="h-11 w-full rounded-2xl border border-[#3A211B]/15 bg-[#FFF9F0] px-4 text-sm text-[#3A211B] outline-none focus:border-[#B93A4B]"
-                    />
-                    <button className="h-11 w-full rounded-2xl border border-[#B93A4B] text-sm font-extrabold text-[#B93A4B]">
-                      Отклонить
-                    </button>
-                  </form>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+                <form action={rejectSeller} className="space-y-2">
+                  <input type="hidden" name="seller_id" value={application.id} />
+                  <input
+                    name="comment"
+                    required
+                    maxLength={1000}
+                    placeholder="Причина отказа"
+                    className="border-input bg-background focus:border-primary h-11 w-full rounded-2xl border px-4 text-sm outline-none"
+                  />
+                  <button className="border-destructive/50 text-destructive h-11 w-full rounded-2xl border text-sm font-extrabold">
+                    Отклонить
+                  </button>
+                </form>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

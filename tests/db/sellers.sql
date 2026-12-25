@@ -1,5 +1,5 @@
 begin;
-insert into auth.users values ('00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000002'),('00000000-0000-4000-8000-000000000003');
+insert into auth.users(id, phone) values ('00000000-0000-4000-8000-000000000001','+79990000001'),('00000000-0000-4000-8000-000000000002','+79990000002'),('00000000-0000-4000-8000-000000000003','+79990000003');
 insert into public.user_roles(user_id,role) values ('00000000-0000-4000-8000-000000000002','moderator');
 insert into public.sellers(id,profile_id,city_id,slug,display_name)
 select '10000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001',id,'test-shop','Тест' from public.cities where name='Волгоград';
@@ -85,6 +85,7 @@ reset role;
 \ir customers_recipes.sql
 \ir buyer.sql
 \ir seller_settings.sql
+\ir admin.sql
 update public.sellers set status='suspended' where slug='test-shop';
 set local role authenticated;
 do $$ begin assert not exists(select from public.inquiries); end $$;
