@@ -1,6 +1,7 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 
+import { formatKopecks } from "@/domain/catalog/money";
 import { stageLabels } from "@/domain/orders/status";
 import {
   CopyTextButton,
@@ -42,7 +43,11 @@ export default async function AdminInquiriesPage({
 }: {
   searchParams: SearchParams;
 }): Promise<React.ReactElement> {
-  await requireRole(["support", "moderator", "finance", "admin"]);
+  const actor = await requireRole(["support", "moderator", "finance", "admin"]);
+  const canSeeSeller =
+    actor.roles.includes("support") ||
+    actor.roles.includes("moderator") ||
+    actor.roles.includes("admin");
   const params = await searchParams;
   const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
   const id = first(params.id) ?? "";
@@ -162,13 +167,20 @@ export default async function AdminInquiriesPage({
                 <div>
                   <p className="text-muted-foreground text-xs">Запрос {shortId(row.id)}</p>
                   <h2 className="text-lg font-extrabold">
-                    <Link href={`/admin/sellers/${row.seller_id}`} className="underline">
-                      {row.seller_display_name}
-                    </Link>
+                    {canSeeSeller ? (
+                      <Link href={`/admin/sellers/${row.seller_id}`} className="underline">
+                        {row.seller_display_name}
+                      </Link>
+                    ) : (
+                      row.seller_display_name
+                    )}
                   </h2>
                   <p className="text-muted-foreground mt-1 text-sm">
                     Создан {formatMoscow(row.created_at)} · выдача {formatDateRu(row.event_date)} ·
                     порций {row.portions}
+                    {row.price_kopecks !== null
+                      ? ` · ${formatKopecks({ amountKopecks: row.price_kopecks, currency: "RUB" })}`
+                      : ""}
                   </p>
                 </div>
                 <StageBadge stage={row.stage} />
