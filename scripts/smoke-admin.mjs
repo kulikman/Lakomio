@@ -306,7 +306,7 @@ const api = createServer(async (req, res) => {
   if (path === "/rest/v1/product_labels") {
     return sendRows(filterRows(labels, search));
   }
-  console.log("unexpected", req.method, url.pathname, url.search);
+  console.log("unexpected request");
   return send({ message: "unexpected" }, 404);
 });
 
