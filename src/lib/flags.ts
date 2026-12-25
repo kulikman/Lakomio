@@ -15,9 +15,6 @@
  *
  * `"true"` or `"1"` enables the flag; anything else (including unset)
  * disables it.
- *
- * For complex rollouts (% gates, user-targeted) swap to GrowthBook
- * or Vercel Edge Config / Flags.
  */
 function isOn(value: string | undefined): boolean {
   return value === "true" || value === "1";
@@ -26,7 +23,6 @@ function isOn(value: string | undefined): boolean {
 export const flags = {
   billing: isOn(process.env.NEXT_PUBLIC_FF_BILLING),
   ai: isOn(process.env.NEXT_PUBLIC_FF_AI),
-  analytics: isOn(process.env.NEXT_PUBLIC_FF_ANALYTICS),
   onboarding: isOn(process.env.NEXT_PUBLIC_FF_ONBOARDING),
   notifications: isOn(process.env.NEXT_PUBLIC_FF_NOTIFICATIONS),
   apiKeys: isOn(process.env.NEXT_PUBLIC_FF_API_KEYS),
