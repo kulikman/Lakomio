@@ -25,4 +25,3 @@ export const routes = {
   seller: { href: "/seller", label: "Кондитерам", title: "Lakomio Seller", public: true },
   admin: { href: "/admin", label: "Администрирование", title: "Lakomio Admin" },
 } as const satisfies RouteTree;
-

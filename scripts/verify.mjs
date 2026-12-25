@@ -9,7 +9,7 @@
  * gate in order and prints a pass/fail summary.
  *
  * Usage:
- *   pnpm verify               # lint + types + tests + dependency audit
+ *   pnpm verify               # lint + types + format + dead code + tests + audit
  *   pnpm verify:offline       # same, without the network-dependent audit
  */
 
@@ -23,7 +23,7 @@ const MIN_NODE_MAJOR = 20;
 const skipAudit = process.argv.includes("--skip-audit");
 
 /** Required local binaries — a missing one means dependencies were never installed. */
-const REQUIRED_BINARIES = ["eslint", "tsc", "vitest"];
+const REQUIRED_BINARIES = ["eslint", "prettier", "knip", "tsc", "vitest"];
 
 function fail(title, hint) {
   console.error(`\n✗ ${title}`);
@@ -74,7 +74,14 @@ function runStep(script) {
   return { script, seconds, code: result.status ?? 1 };
 }
 
-const steps = ["lint", "typecheck", "test", ...(skipAudit ? [] : ["audit:prod"])];
+const steps = [
+  "lint",
+  "typecheck",
+  "format:check",
+  "knip",
+  "test",
+  ...(skipAudit ? [] : ["audit:prod"]),
+];
 
 assertEnvironment();
 
@@ -96,6 +103,6 @@ for (const script of steps) {
 
 console.log("\nИтог:");
 for (const { script, seconds } of results) {
-  console.log(`  ✓ ${script.padEnd(11)} ${seconds.toFixed(1)}s`);
+  console.log(`  ✓ ${script.padEnd(13)} ${seconds.toFixed(1)}s`);
 }
 console.log("\nВсё зелёное.\n");

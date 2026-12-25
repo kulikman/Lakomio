@@ -15,4 +15,3 @@ describe("Lakomio route contract", () => {
     expect(publicRoutes).toEqual(["/", "/catalog"]);
   });
 });
-
