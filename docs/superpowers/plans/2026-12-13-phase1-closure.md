@@ -1,5 +1,11 @@
 # Закрытие Phase 1 — план реализации
 
+> **Исторический документ (13.12.2026).** План/дизайн сохранён для прослеживаемости; часть
+> утверждений о состоянии репозитория устарела (например, «локального стека нет»,
+> «supabase/config.toml отсутствует», объём этапа). Актуальное состояние — [README.md](../../../README.md)
+> и [docs/tz/README.md](../../tz/README.md); миграции — `0001`–`0019`.
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Появляются роли в продукте: кондитер подаёт заявку, модератор её подтверждает и выдаёт роль `seller`; админка закрыта; согласие фиксируется при первом входе.

@@ -83,7 +83,7 @@ Lakomio остаётся **модульным монолитом**:
 
 ## 5. Доменные модули
 
-### Уже существующий фундамент
+### Фундамент (Phase 1)
 
 - Identity & Access;
 - Profiles & Roles;
@@ -93,7 +93,7 @@ Lakomio остаётся **модульным монолитом**:
 - Notifications;
 - Admin & Audit.
 
-### Следующая фаза
+### Реализовано в пилоте (этапы 2–4)
 
 - Seller Public Page;
 - Custom Order Intake;
@@ -101,15 +101,18 @@ Lakomio остаётся **модульным монолитом**:
 - Calendar & Capacity;
 - Customer CRM;
 - Order State Machine;
-- Deposits & Payments;
-- Refunds;
 - Recipe & Costing;
 - Composition & Labels.
 
-Статус на 25.12.2026: Seller Public Page, Custom Order Intake, Quotes, Calendar & Capacity,
-Customer CRM, Order State Machine, Recipe & Costing и Composition & Labels уже реализованы
-в объёме пилота (миграции 0011–0016; ТЗ и приёмка — [docs/tz/](./tz/README.md)).
-Не начаты Deposits & Payments и Refunds — они вне пилота ([PILOT_SPEC.md](./PILOT_SPEC.md)).
+Статус на 25.12.2026: перечисленные модули реализованы в объёме пилота (миграции
+0011–0019; ТЗ и открытые вопросы — [docs/tz/](./tz/README.md)). Публичный сайт, кабинет
+покупателя, кабинет кондитера и админка реализованы в коде; приёмка на staging и задачи
+T-03/T-05/T-06/T-08/T-09/T-10/T-26 ещё открыты.
+
+### Не начато (вне пилота)
+
+- Deposits & Payments;
+- Refunds.
 
 ### Позднее
 
@@ -144,7 +147,10 @@ request_submitted → clarification → quoted → awaiting_deposit → confirme
 
 Альтернативные ветви: declined, expired, cancelled, refund_pending, refunded, disputed.
 
-Каждый переход проверяется на сервере, записывает инициатора и причину, а финансовые команды требуют idempotency key.
+В пилоте реализованы переходы запроса/заказа без платежей (`0012`–`0014`, словарь стадий —
+`src/domain/orders/status.ts`); статусы `awaiting_deposit`, `expired`, `refund_pending`,
+`refunded` и `disputed` появятся вместе с Payments/Refunds. Каждый переход проверяется на
+сервере, записывает инициатора и причину, а финансовые команды требуют idempotency key.
 
 ## 8. Интеграции
 
@@ -155,7 +161,11 @@ request_submitted → clarification → quoted → awaiting_deposit → confirme
 - AiProvider;
 - DeliveryProvider — позднее, если сценарий подтверждён.
 
-Внешний SDK не вызывается напрямую из доменной логики. Входящие события сохраняются, проверяются и дедуплицируются.
+Целевые интерфейсы провайдеров пока не выделены в коде: в пилоте Auth/SMS и Storage
+используются напрямую через self-hosted Supabase, а уведомления пишутся в `notifications`
+серверными триггерами. Это зафиксированный долг: новые интеграции (push этапа 5, платежи)
+вводятся только через адаптеры. Внешний SDK не вызывается напрямую из доменной логики.
+Входящие события сохраняются, проверяются и дедуплицируются.
 
 ## 9. Безопасность
 

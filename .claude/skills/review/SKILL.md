@@ -24,7 +24,7 @@ defined in CLAUDE.md and `.claude/instincts.md`.
 
 ### React
 - [ ] No class components
-- [ ] Named exports only (no default exports)
+- [ ] Named exports only (Next.js pages/layouts/error boundaries are the allowed defaults; feature `index.ts` is the public API exception)
 - [ ] Components under 150 lines
 - [ ] `"use client"` only where actually needed
 - [ ] No data fetching in useEffect (use Server Components)
@@ -65,6 +65,6 @@ defined in CLAUDE.md and `.claude/instincts.md`.
 ```
 
 ## Quick Commands
-- `/review src/app/api/route.ts` — review specific file
+- `/review src/features/admin/lib/repository.ts` — review specific file
 - `/review auth` — review auth feature
 - `/review` — review currently open/discussed code

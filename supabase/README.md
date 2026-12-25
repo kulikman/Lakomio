@@ -1,83 +1,84 @@
 # Supabase
 
-Database migrations, RLS policies, and seed data for this project.
+Database migrations, RLS policies and SQL test bootstrap for Lakomio. Production uses a
+self-hosted Supabase stack (PostgreSQL, Auth, PostgREST, Storage) in the Russian region; the
+repository does not contain remote project credentials.
 
 ## Layout
 
 ```
 supabase/
-├── migrations/        # SQL migrations — one numbered file per change
+├── migrations/        # numbered SQL migrations: 0001_init_profiles.sql … 0019_admin_console.sql
+├── config.toml        # local Supabase CLI configuration (dev/test only)
 └── README.md          # this file
 ```
 
-`supabase/migrations/0001_init_profiles.sql` is the canonical example: a
-user-owned table with RLS enabled in the same migration. Copy its
-structure for every new table you create.
+`supabase/migrations/0001_init_profiles.sql` is the canonical example of a user-owned table:
+same-migration RLS, explicit policies, `set search_path = ''` for `security definer`
+functions, and explicit `revoke`/`grant`. Copy that structure for every new table.
 
 ## Workflow
 
 ### Local development
 
 ```bash
-# 1. Install the Supabase CLI (one-time)
-brew install supabase/tap/supabase
-
-# 2. Start the local stack
+# one-time: install Supabase CLI and start the local stack
 supabase start
-
-# 3. Apply migrations
 supabase db reset    # wipes + re-applies all migrations from scratch
 ```
 
-### Template QA
-
-This repository is a starter template. Do not link it to, or push migrations
-into, a shared remote Supabase project just to validate template changes.
-
-Validate migrations against a local Supabase stack:
+For CI-style verification without a local stack, the database job uses a disposable
+PostgreSQL 17:
 
 ```bash
-supabase start
-supabase db reset
+psql -X -v ON_ERROR_STOP=1 -f tests/db/bootstrap.sql
+for migration in supabase/migrations/*.sql; do
+  psql -X -v ON_ERROR_STOP=1 -1 -f "$migration"
+done
+psql -X -v ON_ERROR_STOP=1 -f tests/db/sellers.sql
+node scripts/check-capacity.mjs
 ```
 
-Only apply migrations to a remote project after a real project has been created
-from the template and the target project ref is known.
+`tests/db/sellers.sql` includes the workshop, customers/recipes, buyer, seller settings and
+admin suites. Do not push migrations to a shared remote project for validation.
 
 ### Creating a new migration
 
-```bash
-supabase migration new <descriptive_name>
-# → creates supabase/migrations/<timestamp>_<name>.sql
-```
+Use the next four-digit number and a descriptive snake_case name, for example
+`0020_next_change.sql` (the numbering is enforced by the repository convention, not by a
+timestamp). Edit the file so that schema **and** RLS policies live in the same migration —
+never ship a table without its policies.
 
-Edit the file. Both schema **and** RLS policies must live in the same
-migration — never ship a table without its policies.
-
-### Applying to a remote project
+### Applying to a self-hosted / remote project
 
 ```bash
-supabase link --project-ref <your-project-id>
+supabase link --project-ref <project-ref>
 supabase db push
 ```
+
+Before applying to staging or production, confirm migration history (T-26 in
+`docs/PILOT_SPEC.md`) and take a restorable backup. In production `supabase db push` is
+performed from the trusted Russian environment, not from CI logs or PRs.
 
 ### Regenerating TypeScript types
 
 After every schema change:
 
 ```bash
-SUPABASE_PROJECT_ID=<your-project-id> pnpm supabase:types
+pnpm supabase:types
 ```
 
-This rewrites `src/types/database.ts` — commit the diff together with
-the migration.
+This rewrites `src/types/database.ts` — commit the diff together with the migration.
 
 ## Rules
 
-1. **One table → one owning module.** Other modules call the owner's
-   public functions, never raw SQL against foreign tables.
-2. **RLS in the same migration** as the table. Never `alter table … enable
-   row level security` in a separate file later.
-3. **`security definer` functions** must `set search_path = public` to
-   defeat search_path injection attacks.
+1. **One table → one owning module.** Other modules call the owner's public functions, never
+   raw SQL against foreign tables.
+2. **RLS in the same migration** as the table. Never `alter table … enable row level
+   security` in a separate file later.
+3. **`security definer` functions** must use `set search_path = ''`, explicit
+   `revoke all on function … from public, anon` and an explicit grant only to the roles that
+   need it. Role checks (`requireRole`, `auth.uid()`) live in SQL/server code.
 4. **Never modify a shipped migration.** Fix-forward with a new file.
+5. **Idempotency and audit.** Privileged mutations are idempotent and record critical actions
+   in `audit_logs`; tests for platform invariants ship with the same change.

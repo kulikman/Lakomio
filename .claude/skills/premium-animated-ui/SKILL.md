@@ -5,7 +5,7 @@
 
 ## Purpose
 Create polished product UI that still respects the architecture and component
-boundaries of this template.
+boundaries of this repository and semantic tokens (`src/app/globals.css`).
 
 ## Use when
 
@@ -19,7 +19,7 @@ boundaries of this template.
 1. Read `.claude/rules/architecture.md`
 2. Read `.claude/rules/code-style.md`
 3. Check whether the work belongs in `src/components/ui/`, `src/components/`,
-   or a feature folder
+   or `src/features/<name>/ui/`; use semantic tokens, not raw hex
 4. Keep data flow separate from presentation
 5. Prefer intentional motion and hierarchy over generic styling
 

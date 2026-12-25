@@ -4,7 +4,8 @@ This repository contains Lakomio product code only.
 
 Before changing behavior:
 
-1. Read `docs/PHASE_1.md` and `docs/ARCHITECTURE.md`.
+1. Read `docs/ARCHITECTURE.md`, `docs/tz/README.md` and the relevant `docs/tz/*.md`
+   (`docs/PHASE_1.md` is the historical foundation scope).
 2. Keep buyer, seller and admin boundaries explicit.
 3. Add RLS in the same migration as every exposed table.
 4. Do not bind domain logic directly to a payment, SMS or delivery vendor.

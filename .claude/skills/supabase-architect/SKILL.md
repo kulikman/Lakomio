@@ -1,63 +1,60 @@
 # Skill: /db
 
 ## Trigger
-`/db [schema, migration, RLS, Supabase, Edge Function task]`
+`/db [schema, migration, RLS, Supabase, RPC, Storage task]`
 
 ## Purpose
-Design and implement the database/security layer for a Supabase-backed product.
-This skill is the highest-leverage default for schema work in this template.
+Проектирование и проверка слоя данных Lakomio: self-hosted Supabase (PostgreSQL 17, RLS,
+PostgREST, Auth, Storage). В проекте нет Supabase Edge Functions и внешних интеграций без
+адаптера.
 
 ## Use when
 
-- designing new tables or relationships
-- writing migrations
-- adding or reviewing RLS policies
-- designing multi-tenant data models
-- creating Edge Functions or storage flows
+- проектирование новых таблиц/связей/индексов;
+- миграции и политики RLS;
+- RPC (`security definer`, `set search_path = ''`, явные `revoke`/`grant`);
+- доступ к Storage (`product-drafts`/`product-photos`) и серверные чтения;
+- обновление `src/types/database.ts` и SQL-тестов `tests/db/`.
 
 ## Process
 
-1. Read `.claude/rules/architecture.md`
-2. Read `.claude/rules/data-patterns.md`
-3. Read `.claude/rules/security.md`
-4. Check current DB types in `src/types/database.ts`
-5. Design schema before UI or API
+1. Прочитай `docs/tz/00-foundation.md` §7–§8 и `.claude/rules/security.md`,
+   `.claude/rules/data-patterns.md`.
+2. Проверь текущую схему в `supabase/migrations/` и `src/types/database.ts`.
+3. Спроектируй таблицы/индексы и RLS в той же миграции; опиши серверные действия/RPC,
+   которым нужны привилегии, и записи `audit_logs`.
+4. Опиши тесты: `tests/db/*.sql`, при необходимости `src/lib/supabase/migrations.test.ts`.
+5. Проверки: `pnpm verify`, `pnpm build`, SQL-прогон CI-порядком (`tests/db/bootstrap.sql` →
+   миграции → `tests/db/sellers.sql` → `node scripts/check-capacity.mjs`).
 
 ## Output
 
-```
+```markdown
 ## Database Task: [name]
 
 ### Schema
-- tables
-- columns
-- relationships
-- indexes
+- tables, columns, constraints, indexes
 
-### RLS
-- select policy
-- insert policy
-- update policy
-- delete policy
+### RLS & RPC
+- policies, grants/revokes, `set search_path = ''`, role checks
 
-### API / action impact
-- server actions
-- route handlers
-- edge functions
+### Server impact
+- server actions / route handlers / RPC, audit events
 
 ### Files to change
-- migration file
+- supabase/migrations/NNNN_name.sql
 - src/types/database.ts
-- affected server code
+- tests/db/... and affected code
 
 ### Risks
-- tenancy / auth edge cases
-- backfill / existing data risks
+- миграции в staging (T-26), существующие данные, производительность
 ```
 
 ## Guardrails
 
-- never suggest a table without RLS in the same change
-- never trust client-provided `user_id`
-- prefer smallest-unit money values for finance/billing
-- keep schema changes reversible where possible
+- Никогда не предлагай таблицу без RLS и политик в той же миграции.
+- Не доверяй клиентскому `user_id`; проверяй `auth.uid()` и роль на сервере/в SQL.
+- Не редактируй применённые миграции; только fix-forward.
+- Деньги — в копейках; никаких float/money.
+- Не используй Resend/Edge Functions/браузерный Supabase; внешние провайдеры — только через
+  адаптер после решения владельца.

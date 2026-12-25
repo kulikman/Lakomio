@@ -5,7 +5,7 @@ Do not write code.
 Before deciding:
 
 1. Read `CLAUDE.md`
-2. Read `.claude/memory/decisions.md`
+2. Read `docs/tz/00-foundation.md` §14 and `docs/tz/README.md` (open decisions)
 3. Read relevant project docs if the decision touches architecture, scope, security, billing, auth, or data
 
 Task:
@@ -14,7 +14,7 @@ Task:
 2. List 2-4 realistic options.
 3. Compare tradeoffs: speed, risk, complexity, reversibility, and business impact.
 4. Recommend one option.
-5. Write the exact decision-log entry that should be added to `.claude/memory/decisions.md`.
+5. Write the exact entry to add to the relevant `docs/tz/*` or `docs/PILOT_SPEC.md` (not `.claude/memory/`).
 
 Output:
 

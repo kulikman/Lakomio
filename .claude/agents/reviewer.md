@@ -24,16 +24,18 @@
 ### Security
 - [ ] Нет захардкоженных секретов
 - [ ] Нет `service_role` ключа в client компонентах
-- [ ] Все API routes проверяют auth перед операциями
-- [ ] Все новые таблицы имеют RLS + политики
+- [ ] Все API routes/actions проверяют auth/роль перед операциями
+- [ ] Все новые таблицы имеют RLS + политики в той же миграции; SQL-тест обновлён
 - [ ] Env vars через `getServerEnv()` / `getClientEnv()`
+- [ ] Нет внешних запросов, PII/секретов в логах; `service_role` только на сервере
 
 ### React
 - [ ] Нет class компонентов
-- [ ] Только named exports
+- [ ] Named exports (кроме Next.js page/layout/error/not-found; `index.ts` фичи — public API)
 - [ ] Компоненты < 150 строк
 - [ ] `"use client"` только там где реально нужен
-- [ ] Нет фетчинга данных в `useEffect`
+- [ ] Нет фетчинга данных в `useEffect` там, где хватает Server Component
+- [ ] Новые/изменённые UI-элементы на семантических токенах, без внешних запросов
 
 ### Supabase
 - [ ] RLS включён на всех новых таблицах
@@ -42,10 +44,10 @@
 - [ ] Admin client не используется на client side
 
 ### URL & UX
-- [ ] Breadcrumbs есть на вложенных routes
-- [ ] Каждый URL сегмент имеет свою index-страницу
-- [ ] Error states обработаны (loading, error, empty)
-- [ ] Mobile responsiveness проверена
+- [ ] Маршруты добавлены в `src/config/routes.ts` и `routes.test.ts`, если публичные/sitemap
+- [ ] Защищённые поверхности проверяют сессию/роль на сервере (`requireUser`/`requireRole`)
+- [ ] Error states обработаны (loading, error, empty), ошибка не маскируется пустым списком
+- [ ] Mobile responsiveness проверена (360–375 px, без горизонтального скролла)
 
 ### Code Quality
 - [ ] Нет дублированной логики (DRY)

@@ -5,7 +5,7 @@
 
 ## Purpose
 Quality gate before committing or opening a PR. Checks against the rules
-defined in AGENTS.md and `.Codex/instincts.md`.
+defined in `AGENTS.md`, `CLAUDE.md` and `.claude/instincts.md`.
 
 ## Review Checklist
 
@@ -24,7 +24,7 @@ defined in AGENTS.md and `.Codex/instincts.md`.
 
 ### React
 - [ ] No class components
-- [ ] Named exports only (no default exports)
+- [ ] Named exports only (Next.js pages/layouts/error boundaries are the allowed defaults; feature `index.ts` is the public API exception)
 - [ ] Components under 150 lines
 - [ ] `"use client"` only where actually needed
 - [ ] No data fetching in useEffect (use Server Components)

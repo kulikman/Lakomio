@@ -5,7 +5,7 @@ Do not patch symptoms. Find the smallest root-cause fix.
 Before fixing:
 
 1. Read `CLAUDE.md`
-2. Read `.claude/memory/mistakes.md`
+2. Read `docs/VERIFICATION.md` and relevant `docs/tz` sections
 3. Read `.claude/skills/systematic-debugging/SKILL.md`
 4. Inspect the failing code and nearby tests
 

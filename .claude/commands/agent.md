@@ -7,12 +7,12 @@
 ```
 /project:agent [имя агента] "[задача]"
 
-/project:agent orchestrator "добавь модуль инвойсов с CRUD и RLS"
-/project:agent coder "реализуй фильтрацию по дате в таблице транзакций"
-/project:agent reviewer "проверь src/features/invoices/"
-/project:agent architect "спроектируй схему для multi-tenant billing"
-/project:agent tester "напиши тесты для src/lib/calculations.ts"
-/project:agent security "аудит API routes в src/app/api/"
+/project:agent orchestrator "добавь фильтр по дате в модерацию контента"
+/project:agent coder "реализуй RPC и форму по docs/tz/04-admin.md"
+/project:agent reviewer "проверь src/features/admin/"
+/project:agent architect "спроектируй RPC и RLS для нового раздела"
+/project:agent tester "напиши SQL-тест для нового RPC"
+/project:agent security "аудит RLS и доступа в /admin"
 ```
 
 ## Агенты
@@ -31,4 +31,4 @@
 1. Агент читает свой файл из `.claude/agents/[name].md`
 2. Читает нужные rules из `.claude/rules/`
 3. Выполняет задачу согласно своей роли
-4. Обновляет `.claude/memory/` если нужно
+4. При необходимости фиксирует подтверждённые изменения в `docs/tz/*`/`README.md` (без `.claude/memory/`)
