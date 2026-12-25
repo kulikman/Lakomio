@@ -42,14 +42,28 @@ describe("missingConsents", () => {
   });
 });
 
-it("разрешает возврат только в кабинет и на витрину", () => {
+it("разрешает возврат только в кабинет покупателя, кабинет кондитера и на витрину", () => {
   expect(returnPath("/seller/cabinet")).toBe("/seller/cabinet");
   expect(returnPath("/catalog/shop-1")).toBe("/catalog/shop-1");
+  for (const path of [
+    "/account",
+    "/account/requests",
+    "/account/notifications",
+    "/account/settings",
+    "/account/consents",
+    "/account/requests/00000000-0000-4000-8000-000000000001",
+  ])
+    expect(returnPath(path)).toBe(path);
   for (const bad of [
     null,
     ["/seller/cabinet"],
     "//other.site",
     "/admin",
+    "/account/",
+    "/account/unknown",
+    "/account/requests/not-a-uuid",
+    "/account/requests/00000000-0000-4000-8000-000000000001/extra",
+    "/account/requests/00000000-0000-4000-8000-000000000001?to=/admin",
     "/catalog/../admin",
     "/catalog/xxx?to=/admin",
     "/catalog/---",

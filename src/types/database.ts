@@ -325,6 +325,32 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      my_inquiries: {
+        Args: Record<never, never>;
+        Returns: {
+          id: string;
+          seller_slug: string;
+          seller_display_name: string;
+          event_date: string;
+          portions: number;
+          budget_rub: number | null;
+          brief: string;
+          stage: WorkStatus;
+          price_kopecks: number | null;
+          terms: string | null;
+          created_at: string;
+        }[];
+      };
+      my_inquiry_events: {
+        Args: { p_id: string };
+        Returns: {
+          id: number;
+          stage: WorkStatus;
+          price_kopecks: number | null;
+          note: string | null;
+          created_at: string;
+        }[];
+      };
       my_customers: { Args: Record<never, never>; Returns: Customer[] };
       save_customer: {
         Args: { p_customer: string; p_name: string; p_preferences: string };
