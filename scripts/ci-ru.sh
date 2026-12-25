@@ -19,7 +19,7 @@ case "${1:-}" in
     pnpm install --offline --frozen-lockfile
     case "$1" in
       quality) pnpm verify:offline ;;
-      dependency-audit) pnpm audit:prod ;;
+      dependency-audit) pnpm audit:ru ;;
       build)
         pnpm build
         pnpm test:smoke

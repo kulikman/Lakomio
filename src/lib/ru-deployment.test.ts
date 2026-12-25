@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getServerEnv, getClientEnv, getRateLimitEnv } from "./env";
 import { buildSecurityHeaders } from "./security-headers";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
 afterEach(() => vi.unstubAllEnvs());
 function configure(url: string) {
@@ -52,8 +52,8 @@ describe("Размещение Lakomio", () => {
     expect(csp).toContain("connect-src 'self';");
     expect(csp).not.toMatch(/https:|wss:|unsafe-eval/);
   });
-  it("не отправляет список пакетов в публичный реестр", () => {
-    const script = JSON.parse(readFileSync("package.json", "utf8")).scripts["audit:prod"];
+  it("аудит для российского CI не отправляет список пакетов в публичный реестр", () => {
+    const script = JSON.parse(readFileSync("package.json", "utf8")).scripts["audit:ru"];
     expect(script).toBe("node scripts/audit-ru.mjs");
     for (const origin of ["", "https://registry.npmjs.org"]) {
       const result = spawnSync(process.execPath, ["scripts/audit-ru.mjs"], {
@@ -64,10 +64,7 @@ describe("Размещение Lakomio", () => {
       expect(result.stderr).toContain("LAKOMIO_RU_NPM_ORIGIN");
     }
   });
-  it("не запускает сборки на GitHub и Vercel", () => {
-    const dir = ".github/workflows";
-    if (existsSync(dir))
-      expect(readdirSync(dir).filter((name) => /\.ya?ml$/.test(name))).toEqual([]);
+  it("не разворачивает сборки на Vercel", () => {
     expect(JSON.parse(readFileSync("vercel.json", "utf8")).git.deploymentEnabled).toBe(false);
   });
   it("не подключает внешние сборщики и Google Fonts", () => {

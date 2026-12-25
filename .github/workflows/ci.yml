@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [main, dev]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      # Same command as local `pnpm verify` minus the network-dependent audit,
+      # so CI and a developer machine cannot drift apart.
+      - run: pnpm verify:offline
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      # Blocking: high/critical advisories in production dependencies must be fixed
+      # or consciously overridden in `pnpm.overrides` (see docs/VERIFICATION.md).
+      - run: pnpm audit:prod
+
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build:
+    runs-on: ubuntu-latest
+    needs: [quality]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          NEXT_PUBLIC_APP_URL: https://placeholder.example.com
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder_anon_key
+      - run: pnpm test:smoke
+      - name: Seller cabinet in Chrome with a local API fixture
+        run: node scripts/smoke-workshop.mjs
+
+  database:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: lakomio_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: local_ci_only
+      PGDATABASE: lakomio_test
+    steps:
+      - uses: actions/checkout@v6
+      - name: Apply migrations and check seller workflows
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f tests/db/bootstrap.sql
+          for migration in supabase/migrations/*.sql
+          do
+            psql -X -v ON_ERROR_STOP=1 -1 -f "$migration"
+          done
+          psql -X -v ON_ERROR_STOP=1 -f tests/db/sellers.sql
+          node scripts/check-capacity.mjs
