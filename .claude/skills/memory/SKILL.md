@@ -1,63 +1,39 @@
 # Skill: /memory
 
 ## Trigger
-`/memory update` — save current session state
-`/memory show`   — display current project context
+`/memory update` — зафиксировать подтверждённое состояние проекта
+`/memory show` — показать текущее состояние
 
----
+## Назначение
 
-## /memory update
-
-Save current session state to memory files.
-
-### Steps
-
-1. Ask (or infer from context):
-   - What feature was worked on?
-   - What was completed?
-   - What's next?
-   - Any open questions or blockers?
-
-2. Update `.claude/memory/project-state.md`:
-   - Set "Last Updated" to today's date
-   - Fill in Current Feature, Status, What Was Done, Next Steps
-   - Add entry to Session History
-
-3. Update `.claude/memory/decisions.md` if any architectural decisions were made
-
-4. Update `.claude/memory/patterns.md` if any new patterns were discovered or anti-patterns hit
-
-### Output
-Confirm: "Memory updated. Next session will resume from: [current state summary]"
-
----
+Отдельной директории `.claude/memory/` в этом репозитории нет: состояние проекта хранится
+в документации, чтобы не расходиться с кодом.
 
 ## /memory show
 
-Display current project context in a readable summary.
+Прочитай и кратко перескажи:
 
-### Steps
+1. `docs/tz/README.md` — что уже есть в репозитории и состав ТЗ.
+2. `docs/tz/00-foundation.md` §3, §14 — статусы экранов и открытые вопросы.
+3. `docs/PILOT_SPEC.md` — открытые пункты приёмки/выпуска.
+4. `docs/VERIFICATION.md` — актуальные проверки и что не покрыто.
+5. `git log --oneline -10` — последние изменения.
 
-1. Read `.claude/memory/project-state.md`
-2. Read `.claude/memory/decisions.md` (last 3 entries)
-3. Read `.claude/memory/patterns.md` (established patterns list)
+## /memory update
 
-### Output Format
-```
+1. Обнови только те `.md`-файлы, которые действительно изменились по факту работы:
+   статусы в `docs/tz/*`, `README.md`, `docs/VERIFICATION.md` или `docs/PILOT_SPEC.md`.
+2. Не создавай `.claude/memory/*`, не выдумывай выполненную работу и не дублируй правила из
+   `CLAUDE.md`.
+3. Изменения документации проверяй `git diff --check` и не смешивай с кодовыми правками без
+   необходимости.
+
+## Output
+
+```markdown
 ## Project Context
 
-**Feature in Progress:** [name]
-**Status:** [status]
-**Next Steps:**
-  1. [step]
-  2. [step]
-
-**Recent Decisions:**
-  - [decision]
-
-**Established Patterns:**
-  - [pattern name]
-
-**Open Questions:**
-  - [question]
+**Состояние:** [подтверждённые факты из docs/tz/README.md и git log]
+**Открытые вопросы:** [из docs/tz и docs/PILOT_SPEC.md]
+**Что обновлено в документации:** [файлы или «без изменений»]
 ```

@@ -440,8 +440,9 @@
      без `actor`; попытка чужого `p_id` → пустой результат/ошибка.
    - функции `security definer set search_path=''`, `revoke all … from public, anon`,
      `grant execute … to authenticated`; тесты в `tests/db/` и инварианты миграций.
-2. Индекс `inquiries_customer_recent (customer_id, created_at desc, id)` для списка и пагинации (сейчас
-   `inquiries_customer_history` — с ведущим `seller_id`, `0015_customers.sql:2`).
+2. Индекс `inquiries_customer_recent (customer_id, created_at desc, id)` для списка и
+   пагинации добавлен в `0017_buyer_account.sql`; `inquiries_customer_history` с ведущим
+   `seller_id` (`0015_customers.sql:2`) остаётся для истории кондитера.
 3. Триггеры `inquiries_notify_seller` и `order_events_notify_buyer` пишут уведомления при переходах стадий (таблица `notifications`,
    вставка только сервером; см. события в `BUY-04`): покупателю — `quoted`, `confirmed`,
    `ready`, `completed`, `declined`/`cancelled`; кондитеру — новый запрос (`request_submitted`).

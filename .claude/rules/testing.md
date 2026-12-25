@@ -1,55 +1,37 @@
 # Rule: Testing
 
-> Читается агентами tester и coder при написании тестов.
+> Читается агентами при написании тестов. Полный протокол — `docs/VERIFICATION.md`.
 
-## Стек
+## Стек и уровни
 
-- **Vitest** — unit и integration тесты
-- **Playwright** — E2E когда нужно (auth flows, критичные user journeys)
-- **ai-evals** — тесты качества AI-агентов и бизнес-логики (в `tests/ai-evals/`)
+- **Vitest** — unit-тесты рядом с исходниками (`*.test.ts`): доменные правила, схемы,
+  презентация, утилиты, инварианты миграций (`src/lib/supabase/migrations.test.ts`).
+- **SQL-тесты** — `tests/db/*.sql` на одноразовом PostgreSQL 17 в CI: `bootstrap.sql` → все
+  миграции → `tests/db/sellers.sql` (включает `workshop.sql`, `customers_recipes.sql`,
+  `buyer.sql`, `seller_settings.sql`, `admin.sql`) → `node scripts/check-capacity.mjs`.
+- **Chrome-smoke** — `scripts/smoke-*.mjs` с локальной имитацией Supabase API (порт 54321,
+  Chrome через Playwright `channel: "chrome"`): `smoke.mjs` (public routes/CSP),
+  `smoke-workshop.mjs` (в CI), `smoke-buyer.mjs`, `smoke-admin.mjs`, `smoke-site.mjs`
+  (локально, не в CI workflow). Скрипты используют один порт мока — запускай последовательно.
+- `tests/ai-evals/` в проекте нет; не выдумывай eval-инфраструктуру.
 
 ## Правила
 
-- Тест-файлы коллоцируются с исходником: `utils.ts` → `utils.test.ts`
-- Каждая новая utility function получает тест
-- Тесты пиши для: utility functions, API routes, сложной бизнес-логики, Zod schemas
-- Минимум 1 happy path + 1 edge case + 1 error case на каждую функцию
+- Изменение поведения начинается с теста, который падает до правки; платформенные
+  инварианты (RLS, роли, аудит, лимиты) — в том же изменении.
+- Колокейшн: `presentation.ts` → `presentation.test.ts`; SQL-сценарий — в подключаемом
+  файле `tests/db/`; для UI-сценария — шаг в соответствующем `smoke-*.mjs`.
+- Минимум: happy path + edge case + error case для новой функции/правила.
+- Не мокируй то, что можно проверить напрямую; не проверяй реализацию вместо поведения.
+- Не оставляй `skip`/`todo` без причины; тесты не должны зависеть от реального Supabase.
 
-## Структура теста
+## CI и локальная проверка
 
-```ts
-import { describe, it, expect } from "vitest"
-
-describe("functionName()", () => {
-  it("does the thing correctly", () => {
-    expect(fn(input)).toBe(expected)
-  })
-
-  it("handles edge case X", () => {
-    expect(fn(edgeInput)).toEqual(edgeExpected)
-  })
-
-  it("throws when invalid input", () => {
-    expect(() => fn(badInput)).toThrow("Expected error message")
-  })
-})
-```
-
-## AI Evals (`tests/ai-evals/`)
-
-Тесты не кода, а логики агентов и промптов:
-
-- Агент reviewer всегда находит отсутствующий RLS
-- Агент architect предлагает правильную схему для multi-tenant
-- Агент security не пропускает захардкоженные секреты
-- Критичные бизнес-сценарии: расчёт инвойса, обработка платежа, auth flow
-
-## CI
-
-- `pnpm test` запускается в CI до build
-- Build не запускается если тесты не прошли
-- Production dependency audit is a blocking CI gate: `pnpm audit:prod`
-- Local verification must include every blocking CI gate, not only unit tests
-  and type checks.
-- After pushing, watch GitHub Actions until required checks are successful.
-- Coverage не обязателен, но важна полнота покрытия критичных путей
+- `pnpm verify` (lint → typecheck → format:check → knip → test → audit:prod) — обязательный
+  локальный гейт; в CI `quality` запускает `pnpm verify:offline`.
+- `pnpm build` с env из CI и `pnpm test:smoke`; `node scripts/smoke-workshop.mjs`.
+- Другие smoke-скрипты запускай вручную после изменений соответствующих поверхностей.
+- После push смотри GitHub Actions до успеха всех обязательных проверок; красную проверку
+  не игнорируй.
+- Coverage не обязателен, но критичные пути (роли, RLS, запросы, лимиты, фото, аудит,
+  согласия) должны иметь проверки.

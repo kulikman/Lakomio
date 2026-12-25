@@ -18,9 +18,9 @@ what matters next, and what should be removed or deferred.
 
 ## Process
 
-1. Read `docs/09_CURRENT_STATUS.md`
-2. Read `docs/08_BACKLOG.md`
-3. Read `.claude/memory/project-state.md`
+1. Read `docs/tz/README.md`
+2. Read `docs/PILOT_SPEC.md`
+3. Read `docs/VERIFICATION.md`
 4. Inspect recent git history when relevant
 5. Separate confirmed progress from assumptions
 
@@ -52,4 +52,4 @@ what matters next, and what should be removed or deferred.
 - never invent completed work
 - keep the next tasks concrete and small
 - prefer deleting or deferring low-value work over carrying it forever
-- update memory only with confirmed facts
+- update docs only with confirmed facts (no `.claude/memory/`)

@@ -5,18 +5,18 @@
 ## Использование
 
 ```
-/project:fix-issue "инвойс не сохраняется при нулевой сумме"
-/project:fix-issue "TypeScript ошибка в src/lib/calculations.ts:42"
-/project:fix-issue "RLS не работает для admin роли"
+/project:fix-issue "фильтр по дате не применяется в /admin/content"
+/project:fix-issue "TypeScript ошибка в src/lib/consent.ts:42"
+/project:fix-issue "RLS не работает для роли продавца"
 ```
 
 ## Процесс
 
 1. Воспроизведи проблему (найди код где она возникает)
-2. Прочитай `.claude/memory/mistakes.md` — может уже фиксили похожее
+2. Прочитай `docs/VERIFICATION.md` и релевантный `docs/tz` — проверь известные ограничения
 3. Примени агента `coder` для исправления
 4. Напиши тест который воспроизводит баг (red → green)
-5. Зафикси в `.claude/memory/mistakes.md` что сломалось и как починили
+5. Зафикси подтверждённую причину/ограничение в документации, если это важно для будущих правок
 
 ## Output
 

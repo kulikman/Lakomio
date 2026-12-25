@@ -1,127 +1,49 @@
 # Rule: Performance
 
-> Applied by: coder, reviewer agents. Required before any PR touching data fetching, rendering, or bundle size.
+> Читается перед изменениями data fetching, рендеринга и размера бандла. Проект — Next.js
+> 16 App Router + self-hosted Supabase; внешняя аналитика/телеметрия запрещена.
 
----
+## 1. Убирай водопады запросов
 
-## 1. Eliminate request waterfalls (CRITICAL)
+Независимые `await` объединяй в `Promise.all` (пример — `src/app/page.tsx`). Сначала
+параллельноfetch нужные данные, затем зависимые запросы.
 
-```ts
-// ❌ Sequential — each awaits the previous
-const user = await getUser(id)
-const posts = await getPosts(user.id)
-const stats = await getStats(user.id)
+## 2. Бандл и клиентские компоненты
 
-// ✅ Parallel — all fire at once
-const [user, posts, stats] = await Promise.all([
-  getUser(id),
-  getPosts(id),
-  getStats(id),
-])
-```
+- Клиентские компоненты только там, где нужны браузерные API/интерактивность
+  (`"use client"`), остальное — Server Components.
+- Тяжёлые компоненты — через `next/dynamic`; прямые импорты без лишних barrel-пакетов
+  (публичный `index.ts` фичи допустим).
+- Не добавляй библиотеки без необходимости; проверяй `pnpm build` и размер изменений.
 
-Rule: any two `await` calls that don't depend on each other's result → wrap in `Promise.all`.
+## 3. Рендеринг и кэширование
 
----
+- Персональные данные — только Server Components с проверкой сессии; не кэшируй их в общем
+  кэше. Приватные поверхности — dynamic/no-store.
+- Мутации инвалидируют пути через `revalidatePath(...)`.
+- Директива `"use cache"`/`cacheLife`/`cacheTag` в пилоте не применяется; если вводишь
+  кэш публичных страниц — делай opt-in, с тегами и проверкой инвалидации. Не используй
+  `next: { revalidate }` для Supabase-запросов.
+- Не используй `useEffect` для загрузки данных, которые можно получить на сервере.
 
-## 2. Bundle size
+## 4. Изображения и шрифты
 
-- **Direct imports only** — never barrel imports for heavy libs:
-  ```ts
-  // ❌
-  import { format } from "date-fns"   // pulls entire library
-  // ✅
-  import format from "date-fns/format" // tree-shaken
-  ```
-- Heavy client components (charts, editors, maps, PDF) → `next/dynamic` with `ssr: false`:
-  ```ts
-  const Chart = dynamic(() => import("./Chart"), { ssr: false })
-  ```
-- Run `pnpm build` and check the bundle analyser output before merging large additions.
+- Всегда `next/image` с `width`/`height` или `fill` + `sizes`/`alt`; для управляемых фото
+  из `/api/photos/...` — `unoptimized` (см. `ProductCard`).
+- Шрифты — только локальные (`next/font/local` / файлы в `public/fonts`), без внешних
+  доменов; шрифты с чужих CDN запрещены.
+- LCP-изображения выше сгиба — с `priority`.
 
----
+## 5. Ре-рендеры и формы
 
-## 3. Rendering strategy
+- Состояние, выводимое из props, не храни в `useState`; мемоизация — только после
+  профилирования.
+- Фильтры/поиск, вызывающие навигацию, — через `<form method="get">`/`useTransition` по
+  необходимости; не блокируй UI тяжёлой работой.
 
-| Data freshness | Strategy |
-|---|---|
-| Static (docs, pricing) | Server Component, no fetch = build-time |
-| Personalised per user | Server Component + `"use cache"` with user tag |
-| Real-time (live counts, notifications) | Client Component + Supabase Realtime |
-| Slow upstream | `<Suspense>` + streaming |
+## 6. Core Web Vitals
 
-Never use `useEffect` to fetch data that could be fetched in a Server Component.
-
----
-
-## 4. Images
-
-Always use `next/image`. Never `<img>` for user-facing content.
-
-```tsx
-import Image from "next/image"
-<Image src={url} alt="..." width={800} height={600} />
-```
-
-- Add `priority` for LCP images (hero, avatars above the fold).
-- Use `sizes` prop for responsive images to avoid over-fetching.
-
----
-
-## 5. React re-renders
-
-```ts
-// ❌ Object in dependency array — new ref every render
-useEffect(() => { … }, [user])
-
-// ✅ Primitives only
-const { id, email } = user
-useEffect(() => { … }, [id, email])
-
-// ❌ State that can be derived
-const [isAdmin, setIsAdmin] = useState(false)
-useEffect(() => setIsAdmin(user.role === "admin"), [user.role])
-
-// ✅ Derive during render
-const isAdmin = user.role === "admin"
-```
-
-- Non-urgent updates (filter, search) → `useTransition` to avoid blocking the UI.
-- Memoize only when profiling proves a problem; don't pre-optimise.
-
----
-
-## 6. Caching (Next 16 — explicit opt-in)
-
-```ts
-// Cache a slow function for 60 seconds
-export async function getProducts() {
-  "use cache"
-  cacheLife("minutes")           // built-in profile: 60s client / 300s server
-  return supabase.from("products").select("*")
-}
-
-// Cache per user
-export async function getUserDashboard(userId: string) {
-  "use cache"
-  cacheTag(`user-${userId}`)
-  return fetchDashboardData(userId)
-}
-
-// Invalidate from a Server Action
-revalidateTag(`user-${userId}`)
-```
-
-Do NOT use `fetch` cache options (`next: { revalidate }`) for Supabase calls —
-those don't pass through the fetch layer. Use `"use cache"` instead.
-
----
-
-## 7. Core Web Vitals checklist
-
-Before marking a PR as ready:
-- [ ] No waterfalls (Promise.all for independent fetches)
-- [ ] LCP image has `priority`
-- [ ] No layout shift (explicit width/height on media)
-- [ ] Heavy components are dynamically imported
-- [ ] No `useEffect` data fetch that could move to Server Component
+- [ ] Нет лишних водопадов (`Promise.all` для независимых запросов)
+- [ ] LCP-изображение с `priority`, явные размеры/`sizes` — нет CLS
+- [ ] Нет внешних запросов/шрифтов/аналитики
+- [ ] Нет клиентского фетчинга там, где хватает Server Component

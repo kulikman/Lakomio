@@ -9,8 +9,8 @@ Copy the relevant prompt into your Claude Code session.
 
 ```text
 Read the following files before doing anything:
-- docs/09_CURRENT_STATUS.md
-- docs/08_BACKLOG.md
+- docs/tz/README.md
+- docs/PILOT_SPEC.md
 - CLAUDE.md
 
 Do not write code yet.
@@ -24,27 +24,23 @@ Tell me:
 
 ---
 
-## 2. Start New Project (from template)
+## 2. Actualize Repository Context
 
 ```text
-You are a senior full-stack architect.
-
-I am building a new product using this Next.js SaaS template.
+You are working in the Lakomio repository (stages 1–4 implemented, stage 5 mobile deferred).
 
 Read:
-- docs/00_PROJECT_OVERVIEW.md (fill this in first)
+- README.md
 - CLAUDE.md
+- docs/tz/README.md
+- docs/tz/00-foundation.md
+- docs/ARCHITECTURE.md
+- docs/VERIFICATION.md
 
-My product:
-[DESCRIBE YOUR PRODUCT IN 2-3 SENTENCES]
-
-Your task:
-1. Help me fill in docs/01_PRODUCT_BRIEF.md
-2. Help me fill in docs/02_MVP_SCOPE.md
-3. Propose the first 5 backlog tasks for docs/08_BACKLOG.md
-4. Identify what template features I need to configure first
-
-Do not write code. Output the filled doc sections.
+Task:
+1. Summarize what is implemented and what open product/infra questions remain.
+2. Point out any contradictions between docs and code.
+3. Do not write code or invent features; propose documentation corrections only.
 ```
 
 ---
@@ -55,9 +51,9 @@ Do not write code. Output the filled doc sections.
 You are a senior developer working in this repository.
 
 Before coding, read:
-- docs/09_CURRENT_STATUS.md
-- docs/08_BACKLOG.md
-- docs/04_ARCHITECTURE.md
+- docs/tz/README.md
+- docs/PILOT_SPEC.md
+- docs/ARCHITECTURE.md
 - CLAUDE.md
 
 Task to implement:
@@ -84,7 +80,7 @@ You are a strict senior code reviewer.
 Review the recent changes (run `git diff main` to see them).
 
 Check:
-1. Does the code match the task in docs/08_BACKLOG.md?
+1. Does the code match the task in docs/PILOT_SPEC.md?
 2. TypeScript: no `any`, no `@ts-ignore`, explicit return types?
 3. Security: auth checked, inputs validated with Zod, no secrets?
 4. Supabase: `getUser()` not `getSession()`, RLS policies written?
@@ -93,7 +89,7 @@ Check:
 7. Error handling: no silent catches?
 8. Tests: are new utilities tested?
 9. Naming: follows conventions in CLAUDE.md?
-10. Breadcrumbs: present on nested routes?
+10. Docs: do this change contradict README/docs/tz/VERIFICATION?
 
 Output:
 - Summary (1-2 sentences)
@@ -146,7 +142,7 @@ Goal: improve readability, structure, or maintainability — without changing be
 
 Rules:
 - Do not change product behavior
-- Do not change API contracts (docs/06_API_CONTRACTS.md)
+- Do not change API contracts (docs/tz/00-foundation.md §8)
 - Do not change database schema
 - Do not remove features
 - Keep changes small and reviewable
@@ -200,7 +196,7 @@ Output:
 ## 8. Update Project Memory
 
 ```text
-Update docs/09_CURRENT_STATUS.md based on the current state of the codebase.
+Update docs/tz/README.md based on the current state of the codebase.
 
 Do not invent progress. Only write what is confirmed from actual files.
 
@@ -211,7 +207,7 @@ Include:
 - The next recommended task
 - Any areas that should not be touched
 
-Then verify docs/08_BACKLOG.md task statuses are accurate.
+Then verify docs/tz statuses and docs/PILOT_SPEC.md open items are accurate.
 ```
 
 ---
@@ -224,9 +220,9 @@ You are a senior full-stack developer.
 I want to add: [FEATURE DESCRIPTION]
 
 Read:
-- docs/04_ARCHITECTURE.md
-- docs/05_DATABASE_SCHEMA.md
-- docs/06_API_CONTRACTS.md
+- docs/ARCHITECTURE.md
+- docs/tz/00-foundation.md §7
+- docs/tz/00-foundation.md §8
 - CLAUDE.md
 
 Plan the full implementation:

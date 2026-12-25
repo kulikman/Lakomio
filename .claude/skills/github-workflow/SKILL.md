@@ -5,7 +5,7 @@
 
 ## Purpose
 Design or update CI/CD and repository automation in a way that matches the
-existing scripts and guardrails of this template.
+existing scripts and guardrails of this repository.
 
 ## Use when
 
@@ -19,7 +19,7 @@ existing scripts and guardrails of this template.
 1. Read `package.json` and existing `.github/workflows/*`
 2. Use only commands that actually exist in the repo
 3. Prefer simple pipelines over wide matrix complexity
-4. Keep required checks aligned with `pnpm check`, `pnpm verify`, and `pnpm build`
+4. Keep required checks aligned with `quality`, `dependency-audit`, `secrets-scan`, `build`, `database`, `Analyze (javascript-typescript)` and local `pnpm verify`/`pnpm build`
 
 ## Output
 

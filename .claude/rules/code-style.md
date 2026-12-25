@@ -44,12 +44,12 @@
 
 ```ts
 try {
-  const { data, error } = await supabase.from("users").select("id, email")
+  const { data, error } = await supabase.from("products").select("id, title")
   if (error) throw error
   return data
 } catch (error) {
-  console.error("Failed to fetch users:", error)
-  throw new Error("Unable to load users. Please try again.")
+  logger.error("failed to fetch products", error)
+  throw new Error("Unable to load products. Please try again.")
 }
 ```
 
@@ -62,9 +62,10 @@ try {
 ## Запреты
 
 1. Никаких `any` — используй `unknown` и сужай тип.
-2. Никаких `console.log` в production путях.
+2. Никаких `console.log` в production путях; логируй через `@/lib/logger` без PII.
 3. Никаких захардкоженных секретов — только через `getServerEnv()` / `getClientEnv()`.
-4. Никаких barrel files (`index.ts` re-exports) — ломают tree-shaking.
+4. Никаких barrel files (`index.ts` re-exports), кроме публичного API фичи
+   `src/features/<name>/index.ts` — он разрешён и используется для внешних импортов.
 5. Никаких default exports (кроме Next.js pages/layouts/error boundaries и `proxy.ts`).
 6. Никаких данных в `useEffect` — используй Server Components или SWR/React Query.
 7. Никаких `middleware.ts` — используй `src/proxy.ts` (Next 16).

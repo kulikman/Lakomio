@@ -2,6 +2,11 @@
 
 Справочник всех скиллов: что делает, когда использовать, примеры вызовов.
 
+> **Для Lakomio:** примеры промптов ниже иллюстративны; приоритет у `CLAUDE.md`,
+> `.claude/rules/*` и `docs/tz/*`. В проекте не используются Resend/email, Supabase Edge
+> Functions, Vercel, браузерный Supabase и внешняя аналитика; размещение — РФ, self-hosted
+> Supabase + Redis HTTP.
+
 Локально реализованы в этом репозитории:
 
 - `/db` → `.claude/skills/supabase-architect/SKILL.md`
@@ -36,10 +41,10 @@
 ## `/db` — Supabase Architect
 
 **Скилл:** `supabase-architect`
-**Роль:** Старший DBA. Проектирует схемы, пишет RLS, миграции, Edge Functions.
+**Роль:** Старший DBA. Проектирует схемы, пишет RLS, миграции, RPC и Storage-доступ.
 **Выдаёт:** SQL + TypeScript, готовый к копированию.
 
-**Ключевые слова-триггеры:** Supabase, PostgreSQL, RLS, таблица, схема, миграция, Edge Function, хранимые процедуры, auth, storage, realtime
+**Ключевые слова-триггеры:** Supabase, PostgreSQL, RLS, таблица, схема, миграция, RPC, хранимые процедуры, auth, storage
 
 **Примеры вызовов:**
 
@@ -48,7 +53,7 @@
 
 /db создай таблицу invoices с RLS: пользователь видит только свои, admin видит всё
 
-/db напиши Edge Function отправки email через Resend при создании заказа
+/db добавь RPC и таблицу уведомлений с RLS и записью в audit_logs
 
 /db добавь soft delete ко всем таблицам через deleted_at + trigger
 
@@ -106,7 +111,7 @@
 
 /security аудит: какие данные могут утечь через client components в нашем стеке?
 
-/security настрой Vercel Edge Middleware для блокировки по IP / геолокации
+/security проверь rate limiting OTP через Redis HTTP и заголовки в src/proxy.ts
 
 /security MFA через TOTP: схема реализации с Supabase Auth
 
@@ -128,7 +133,7 @@
 ```
 /ci создай базовый workflow: lint + typecheck + build при каждом push и PR
 
-/ci настрой автодеплой на Vercel при merge в main, preview при PR
+/ci проверь обязательные проверки GitHub Actions и сборку без внешних запросов
 
 /ci добавь Supabase миграции в pipeline: auto-migrate staging при PR, production при merge
 

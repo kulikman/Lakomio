@@ -1,5 +1,13 @@
 # Phase 1 — Platform Foundation
 
+> **Статус (25.12.2026):** Phase 1 завершена как фундамент. Этапы 2–4 (публичный сайт,
+> кабинет покупателя, кабинет кондитера, админка) реализованы в объёме пилота по
+> [docs/tz/](./tz/README.md); актуальное состояние кода — [README.md](../README.md) и
+> [ARCHITECTURE.md](./ARCHITECTURE.md). Документ сохраняет исходные границы фазы.
+> Интерфейсы провайдеров (`SmsProvider`, `PaymentProvider`, `StorageProvider`,
+> `NotificationProvider`, `AiProvider`) пока не выделены в коде — это открытый долг
+> (см. [tz/00-foundation.md](./tz/00-foundation.md) §8.1 и [VERIFICATION.md](./VERIFICATION.md)).
+
 ## Цель
 
 Создать безопасный фундамент, на котором параллельно развиваются покупательский сервис, кабинет кондитера и административная панель.

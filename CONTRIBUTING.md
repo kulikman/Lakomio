@@ -3,12 +3,13 @@
 Quick reference for outside contributors and freelancers picking up
 work on this repo. The full stack rules live in [`CLAUDE.md`](CLAUDE.md);
 the architecture / module-isolation rules live in
-[`ARCHITECTURE.md`](ARCHITECTURE.md). Read both before opening a PR.
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and `eslint.config.mjs`. Read
+them before opening a PR.
 
 ## One-time setup
 
 ```bash
-nvm use                # pins Node 20 from .nvmrc
+nvm use                # pins Node 24 from .nvmrc
 corepack enable        # uses the pnpm version pinned in package.json
 pnpm install
 cp .env.example .env.local && fill in Supabase keys
@@ -35,7 +36,7 @@ on staged files automatically.
 ## Pull request expectations
 
 - One logical change per PR. If your branch touches more than one
-  feature module, split it (see ARCHITECTURE.md §6).
+  feature module, split it (see `docs/ARCHITECTURE.md` and `eslint.config.mjs`).
 - All six required checks must pass: `quality` (runs `pnpm verify:offline`),
   `dependency-audit`, `secrets-scan`, `build`, `database`, and `Analyze (javascript-typescript)`.
 - Conventional Commits in commit messages (`feat:`, `fix:`, `chore:`,
@@ -45,7 +46,12 @@ on staged files automatically.
 - New env vars: add to `src/lib/env.ts` schema **and** `.env.example`
   in the same commit.
 - New routes: add to `routes` in `src/config/routes.ts`; mark `public`
-  and `sitemap` when the page should be indexed.
+  and `sitemap` when the page should be indexed, and update
+  `src/config/routes.test.ts`.
+- Schema changes: add a migration, RLS/policies in the same file, extend
+  `tests/db/sellers.sql` (or a file included from it), update
+  `src/types/database.ts`, and run the SQL checks described in
+  `docs/VERIFICATION.md`.
 
 ## Forbidden in this repo
 

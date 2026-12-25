@@ -1,209 +1,68 @@
 # Rule: Data Patterns
 
-> Applied by: coder, architect agents. Read before writing any data fetching, mutations, or pagination.
+> Читается перед изменением запросов, мутаций, пагинации и работы с Storage. Проект —
+> Next.js App Router + self-hosted Supabase (PostgreSQL/RLS/RPC/Storage).
 
----
-
-## 1. Server Actions (mutations)
-
-All mutations go through Server Actions — never raw `fetch` to your own API from client components.
+## 1. Server Actions (мутации)
 
 ```ts
-// src/features/[domain]/api/actions.ts
-"use server"
-
-import { revalidateTag } from "next/cache"
-import { redirect } from "next/navigation"
-import { createServerClient } from "@/lib/supabase/server"
-import { z } from "zod"
-
-const schema = z.object({ name: z.string().min(1).max(64) })
-
-export async function createItem(rawData: unknown) {
-  // 1. Auth check
-  const supabase = await createServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect("/login")
-
-  // 2. Validate
-  const { name } = schema.parse(rawData)
-
-  // 3. Mutate
-  const { error } = await supabase.from("items").insert({ name, user_id: user.id })
-  if (error) throw new Error(error.message)
-
-  // 4. Invalidate
-  revalidateTag(`items:${user.id}`)
-}
+"use server";
+// 1) requireUser()/requireRole(...)
+// 2) Zod-валидация FormData/входа
+// 3) RPC или репозиторий (мутация)
+// 4) revalidatePath(...)
 ```
 
-Rules:
-- Always validate with Zod before writing to the DB
-- Always call `supabase.auth.getUser()` — never trust client-passed user IDs
-- Throw on error (the calling component handles it with try/catch + toast)
-- Invalidate relevant cache tags after mutation
+- Все мутации — через Server Actions/тонкие route handlers; не делай raw `fetch` к своему
+  API из клиентских компонентов.
+- Серверные действия возвращают состояние формы (`useActionState`), а не бросают
+  необработанные ошибки в UI; ошибки БД логируй через `logger` без PII.
+- Идемпотентность: используй RPC с проверками и уникальные ограничения (например,
+  `(customer_id, submission_id)` у запросов, `submission` у фото/изделий).
+- После изменения каталога/витрины/кабинетов вызывай `revalidatePath` (см.
+  `src/features/seller/workshop-actions.ts`, `src/features/admin/actions.ts`).
 
----
+## 2. Клиент Supabase
 
-## 2. Optimistic updates (React 19)
+- `createClient()` из `src/lib/supabase/server.ts` — пользовательская сессия + RLS.
+- `createAdminClient()` из `src/lib/supabase/admin.ts` — только на сервере, только там,
+  где операция требует `service_role` (админка после `requireRole`, приём запроса, запись
+  рецепта/аудита/экспорта).
+- Браузерного Supabase-клиента и Realtime в проекте нет: CSP `'self'`, данные в браузер
+  приходят через RSC/Server Actions; не добавляй `createBrowserClient` без отдельного
+  решения владельца.
 
-Use `useOptimistic` for instant feedback on lists:
+## 3. Пагинация
 
-```tsx
-"use client"
-import { useOptimistic, useTransition } from "react"
-import { deleteItem } from "./actions"
+- В пилоте используется offset-пагинация Supabase `.range(from, to)` с фиксированным
+  размером (20 для каталога/кабинетов, 50 для аудита) и выборкой `+1` строки для `hasMore`
+  (см. `src/features/catalog/lib/repository.ts`).
+- Offset считается от размера страницы (`CATALOG_PAGE_SIZE`), а не от размера выборки с
+  `+1`; при переполнении/некорректном `page` — нормализация и понятное пустое состояние.
+- Для больших таблиц в будущем (L2) допустим cursor-подход, но не меняй контракт `?page=`
+  без обновления ТЗ и тестов.
 
-export function ItemList({ items }: { items: Item[] }) {
-  const [optimisticItems, removeOptimistic] = useOptimistic(
-    items,
-    (state, idToRemove: string) => state.filter(i => i.id !== idToRemove)
-  )
-  const [, startTransition] = useTransition()
+## 4. Storage и фото
 
-  function handleDelete(id: string) {
-    startTransition(async () => {
-      removeOptimistic(id)           // instant UI update
-      await deleteItem(id)           // actual server call
-      // On error: React automatically rolls back to `items` prop
-    })
-  }
+- Бакеты: `product-photos` (публичные legacy-URL) и `product-drafts` (закрытые файлы).
+- Управляемые фото отдаются через `/api/photos/[id]` с проверкой доступа/публикации;
+  админские фото — через `/api/photos/[id]`/`/admin/content/photo/[id]` после проверки роли.
+- Никогда не храни файлы в БД; ограничивай тип/размер (JPEG/PNG/WebP, лимиты из ТЗ),
+  конвертируй в WebP через `sharp` и не логируй содержимое/метаданные.
+- Не делай бакеты публичными по умолчанию; старые публичные URL нельзя отозвать —
+  учитывай это при удалении/архивации.
 
-  return optimisticItems.map(item => (
-    <div key={item.id}>
-      {item.name}
-      <button onClick={() => handleDelete(item.id)}>Delete</button>
-    </div>
-  ))
-}
-```
+## 5. Ошибки и состояния
 
----
+- Различай «пусто» и «ошибка загрузки»: ошибка запроса должна доходить до error boundary/
+  error-состояния с повтором (см. `src/app/catalog/error.tsx`), а не рендериться пустым
+  списком.
+- В ошибках UI не раскрывай SQL/стеки/секреты; `logger` пишет JSON без контактов и тел
+  запросов.
 
-## 3. Cursor-based pagination (scales; use instead of OFFSET)
+## 6. SQL и типы
 
-```ts
-// Server Component or Server Action
-export async function getItems(cursor?: string, limit = 20) {
-  const supabase = await createServerClient()
-
-  let query = supabase
-    .from("items")
-    .select("*")
-    .order("created_at", { ascending: false })
-    .limit(limit + 1)   // +1 to detect if there's a next page
-
-  if (cursor) {
-    query = query.lt("created_at", cursor)
-  }
-
-  const { data } = await query
-  const hasMore = (data?.length ?? 0) > limit
-  const items = hasMore ? data!.slice(0, limit) : (data ?? [])
-  const nextCursor = hasMore ? items[items.length - 1].created_at : null
-
-  return { items, nextCursor, hasMore }
-}
-```
-
-Never use OFFSET pagination for user-facing lists — it's slow and produces
-duplicate/missing rows when data is inserted between page loads.
-
----
-
-## 4. Real-time subscriptions
-
-```tsx
-"use client"
-import { useEffect, useState } from "react"
-import { createBrowserClient } from "@/lib/supabase/client"
-
-export function LiveList({ initial }: { initial: Item[] }) {
-  const [items, setItems] = useState(initial)
-
-  useEffect(() => {
-    const supabase = createBrowserClient()
-    const channel = supabase
-      .channel("items-live")
-      .on("postgres_changes", {
-        event: "*",
-        schema: "public",
-        table: "items",
-      }, (payload) => {
-        if (payload.eventType === "INSERT") {
-          setItems(prev => [payload.new as Item, ...prev])
-        }
-        if (payload.eventType === "DELETE") {
-          setItems(prev => prev.filter(i => i.id !== payload.old.id))
-        }
-      })
-      .subscribe()
-
-    return () => { void supabase.removeChannel(channel) }
-  }, [])
-
-  return items.map(item => <div key={item.id}>{item.name}</div>)
-}
-```
-
-Rules:
-- Always clean up channels in the `useEffect` return function
-- Seed `useState` with server-fetched initial data to avoid flash of empty state
-- Add `filter: "user_id=eq.${userId}"` to channels where data is user-scoped
-
----
-
-## 5. Error handling in Server Actions
-
-```ts
-// In the Server Action — throw typed errors
-export async function createItem(data: unknown) {
-  // ...
-  if (error) throw new Error(error.message)
-}
-
-// In the client component — catch and show toast
-"use client"
-import { toast } from "sonner"
-
-function handleSubmit() {
-  startTransition(async () => {
-    try {
-      await createItem(formData)
-      toast.success("Item created!")
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Something went wrong.")
-    }
-  })
-}
-```
-
----
-
-## 6. File uploads
-
-Always use Supabase Storage, never store files in the DB.
-
-```ts
-// Server Action
-export async function uploadFile(formData: FormData) {
-  const supabase = await createServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error("Unauthorized")
-
-  const file = formData.get("file") as File
-  if (!file) throw new Error("No file provided")
-
-  // Validate type and size
-  const ALLOWED = ["image/jpeg", "image/png", "image/webp"]
-  if (!ALLOWED.includes(file.type)) throw new Error("Invalid file type")
-  if (file.size > 5 * 1024 * 1024) throw new Error("File too large (max 5 MB)")
-
-  const path = `${user.id}/${crypto.randomUUID()}.${file.name.split(".").pop()}`
-  const { error } = await supabase.storage.from("uploads").upload(path, file)
-  if (error) throw new Error(error.message)
-
-  const { data: { publicUrl } } = supabase.storage.from("uploads").getPublicUrl(path)
-  return publicUrl
-}
-```
+- Таблица + RLS + политики — в одной миграции; `security definer` — `set search_path = ''`,
+  явные `revoke`/`grant`, проверка роли/`auth.uid()` в SQL.
+- После изменения схемы обновляй `src/types/database.ts` (`pnpm supabase:types`) и
+  SQL-тесты `tests/db/*.sql`.
