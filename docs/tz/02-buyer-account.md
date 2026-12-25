@@ -88,7 +88,7 @@
 - **Приватность:** все страницы `/account/*` — `noindex` и `Disallow` в `robots.txt`;
   `Cache-Control: private, no-store`; ответы не кэшируются прокси.
 - **Вход и возврат:** гость → `/login?to=<текущий путь>`; после входа и согласий —
-  возврат на исходный экран кабинета. `returnPath` (`src/lib/consent.ts:35-71`)
+  возврат на исходный экран кабинета. `returnPath` (`src/lib/consent.ts:35-72`)
   расширяется на `/account`, `/account/requests/<uuid>`, `/account/notifications`,
   `/account/settings`, `/account/consents`; произвольные пути и внешние URL запрещены.
 - **Согласия:** просмотр кабинета разрешён и без действующих согласий, но показывается
@@ -445,7 +445,7 @@
 3. Триггеры `inquiries_notify_seller` и `order_events_notify_buyer` пишут уведомления при переходах стадий (таблица `notifications`,
    вставка только сервером; см. события в `BUY-04`): покупателю — `quoted`, `confirmed`,
    `ready`, `completed`, `declined`/`cancelled`; кондитеру — новый запрос (`request_submitted`).
-4. `returnPath` (`src/lib/consent.ts:35-71`) расширен на `/account`, `/account/requests`,
+4. `returnPath` (`src/lib/consent.ts:35-72`) расширен на `/account`, `/account/requests`,
    `/account/requests/<uuid>`, `/account/notifications`, `/account/settings`,
    `/account/consents`; произвольные строки отклоняются; тесты в `src/lib/consent.test.ts`.
 5. Инвалидация/обновление счётчиков: после отметки уведомлений и сохранения профиля

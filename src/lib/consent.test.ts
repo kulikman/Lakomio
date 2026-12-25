@@ -52,13 +52,14 @@ it("разрешает возврат только в кабинет покуп�
     "/account/settings",
     "/account/consents",
     "/account/requests/00000000-0000-4000-8000-000000000001",
+    "/admin",
   ])
     expect(returnPath(path)).toBe(path);
   for (const bad of [
     null,
     ["/seller/cabinet"],
     "//other.site",
-    "/admin",
+    "/admin/users",
     "/account/",
     "/account/unknown",
     "/account/requests/not-a-uuid",

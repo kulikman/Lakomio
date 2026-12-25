@@ -56,12 +56,12 @@
 - Кабинет покупателя: `/account`, `/account/requests`, `/account/requests/[id]`,
   `/account/notifications`, `/account/settings`, `/account/consents` (этап 2).
 - Кабинет кондитера: `/seller/cabinet` (заказы, календарь, изделия, клиенты, рецептура, настройки витрины).
-- Админка: `/admin` — очередь заявок кондитеров.
-- Миграции `0001`–`0018`, RPC кондитера и покупателя, общий словарь стадий в
+- Админка: очередь заявок (`/admin`), реестр кондитеров, пользователи и роли, запросы поддержки, журнал аудита, модерация контента, заглушка финансов (`/admin/finance`).
+- Миграции `0001`–`0019`, RPC кондитера, покупателя и админки, общий словарь стадий в
   `src/domain/orders/status.ts`, инварианты RLS в `src/lib/supabase/migrations.test.ts`.
 - Проверки: `pnpm verify` (lint → typecheck → format:check → knip → test → audit:prod),
   `pnpm build`, `pnpm test:smoke`, `node scripts/smoke-workshop.mjs`,
-  `node scripts/smoke-buyer.mjs`, SQL-тесты в CI.
+  `node scripts/smoke-buyer.mjs`, `node scripts/smoke-admin.mjs`, SQL-тесты в CI.
 - Мобильное приложение — новая поверхность (этап 5, отложен до завершения этапов 1–4).
 
 ## Общие ограничения (действуют на все этапы)

@@ -447,6 +447,66 @@ export type Database = {
         Args: { p_city: string; p_slug: string; p_name: string; p_about: string | null };
         Returns: string;
       };
+      admin_find_users: {
+        Args: { p_query: string };
+        Returns: {
+          id: string;
+          display_name: string | null;
+          masked_phone: string | null;
+          created_at: string;
+        }[];
+      };
+      admin_user_card: {
+        Args: { p_user: string };
+        Returns: {
+          id: string;
+          display_name: string | null;
+          masked_phone: string | null;
+          avatar_url: string | null;
+          city_name: string | null;
+          created_at: string;
+          seller_id: string | null;
+          seller_status: SellerStatus | null;
+          seller_slug: string | null;
+        }[];
+      };
+      admin_reveal_phone: { Args: { p_user: string; p_reason: string }; Returns: string | null };
+      admin_reveal_inquiry_phone: {
+        Args: { p_inquiry: string; p_reason: string };
+        Returns: string | null;
+      };
+      admin_inquiry: {
+        Args: { p_id: string };
+        Returns: {
+          id: string;
+          customer_id: string;
+          seller_id: string;
+          seller_profile_id: string;
+          seller_display_name: string;
+          seller_slug: string;
+          brief: string;
+          event_date: string;
+          portions: number;
+          budget_rub: number | null;
+          stage: WorkStatus;
+          price_kopecks: number | null;
+          terms: string | null;
+          masked_phone: string | null;
+          created_at: string;
+        }[];
+      };
+      admin_set_seller_status: {
+        Args: { p_id: string; p_status: SellerStatus; p_reason: string };
+        Returns: string;
+      };
+      admin_set_role: {
+        Args: { p_user: string; p_role: AppRole; p_action: string; p_reason: string };
+        Returns: string;
+      };
+      admin_moderate_product: {
+        Args: { p_id: string; p_action: string; p_reason: string };
+        Returns: string;
+      };
     };
     Enums: {
       work_status: WorkStatus;
