@@ -8,10 +8,5 @@ export type { CatalogProduct, ProductPhoto } from "@/domain/catalog/product";
 export type { SellerSummary } from "@/domain/catalog/seller";
 
 export { dietTagLabel } from "./lib/diet-tags";
-export {
-  CATALOG_MAX_LIMIT,
-  CATALOG_MAX_PAGE,
-  CATALOG_PAGE_SIZE,
-  parsePageParam,
-} from "./lib/pagination";
+export { CATALOG_MAX_PAGE, CATALOG_PAGE_SIZE, parsePageParam } from "./lib/pagination";
 export { getCatalogPage } from "./lib/repository";
