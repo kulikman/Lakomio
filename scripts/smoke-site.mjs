@@ -1,0 +1,308 @@
+import { createServer } from "node:http";
+import { spawn } from "node:child_process";
+import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
+import { chromium } from "@playwright/test";
+
+const sellerId = "10000000-0000-4000-8000-000000000002";
+const cityId = "44444444-4444-4444-8444-444444444444";
+const buyerId = "00000000-0000-4000-8000-000000000003";
+const app = "http://127.0.0.1:34297";
+const key = "sb-127-auth-token";
+const buyerAuth = {
+  user: { id: buyerId, aud: "authenticated", role: "authenticated", phone: "+79990000003" },
+  access_token: "buyer-test",
+  refresh_token: "buyer-test",
+  expires_at: Math.floor(Date.now() / 1000) + 3600,
+  token_type: "bearer",
+};
+const buyerCookie = "base64-" + Buffer.from(JSON.stringify(buyerAuth)).toString("base64url");
+
+const seller = {
+  id: sellerId,
+  slug: "anna",
+  city_id: cityId,
+  display_name: "Пирожные Анны",
+  about: "Торты ручной работы на заказ",
+  status: "verified",
+};
+const city = { id: cityId, name: "Волгоград", timezone: "Europe/Volgograd", active: true };
+const products = Array.from({ length: 21 }, (_, index) => {
+  const id = `66666666-6666-4666-8666-${String(index + 1).padStart(12, "0")}`;
+  const photoId = `77777777-7777-4777-8777-${String(index + 1).padStart(12, "0")}`;
+  return {
+    id,
+    seller_id: sellerId,
+    slug: `cake-${index + 1}`,
+    title: `Вишнёвый торт ${index + 1}`,
+    description: "Торт с вишней, шоколадом и сливками ручной работы",
+    price_kopecks: 250050,
+    currency: "RUB",
+    weight_grams: 1200,
+    portions: 8,
+    lead_time_hours: 24,
+    diet_tags: index === 0 ? ["vegan"] : [],
+    status: "published",
+    published_at: "2026-12-21T10:00:00Z",
+    created_at: "2026-12-21T09:00:00Z",
+    updated_at: "2026-12-21T09:00:00Z",
+    sellers: {
+      id: sellerId,
+      slug: seller.slug,
+      display_name: seller.display_name,
+      status: "verified",
+    },
+    product_photos: [
+      {
+        id: photoId,
+        managed: false,
+        storage_path: `products/${id}/${photoId}.webp`,
+        alt: "Торт с вишней",
+        position: 0,
+      },
+    ],
+  };
+});
+const labels = [
+  {
+    product_id: products[0].id,
+    composition: "Вишня, сливки",
+    allergens: "Молоко",
+    nutrition: { kcal: 320, protein: 5, fat: 14, carbs: 40 },
+  },
+];
+
+function parseList(value) {
+  if (!value) return null;
+  if (value.startsWith("in.(")) {
+    return value
+      .slice(4, -1)
+      .split(",")
+      .map((item) => item.replace(/^"|"$/g, ""));
+  }
+  if (value.startsWith("eq.")) return [value.slice(3)];
+  return null;
+}
+
+function filterRows(rows, search) {
+  let result = [...rows];
+  for (const [field, value] of search.entries()) {
+    if (["select", "order", "offset", "limit", "columns"].includes(field)) continue;
+    if (value.startsWith("eq.")) {
+      result = result.filter((row) => String(row[field]) === value.slice(3));
+    } else if (value.startsWith("in.")) {
+      const allowed = parseList(value) ?? [];
+      result = result.filter((row) => allowed.includes(String(row[field])));
+    }
+  }
+  return result;
+}
+
+function paginate(rows, search) {
+  const offset = Number.parseInt(search.get("offset") ?? "0", 10) || 0;
+  const limit = Number.parseInt(search.get("limit") ?? "100", 10) || 100;
+  return rows.slice(offset, offset + limit);
+}
+
+assert.equal(
+  process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321",
+  "http://127.0.0.1:54321"
+);
+
+const api = createServer(async (req, res) => {
+  const url = new URL(req.url, "http://localhost");
+  const path = url.pathname;
+  const search = url.searchParams;
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  const send = (value, status = 200) => {
+    res.statusCode = status;
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify(value));
+  };
+  const sendRows = (rows) => {
+    if (req.headers.accept?.includes("vnd.pgrst.object+json")) {
+      return send(rows[0] ?? null, rows[0] ? 200 : 406);
+    }
+    return send(rows);
+  };
+
+  if (path.startsWith("/storage/v1/object/")) {
+    res.setHeader("Content-Type", "image/webp");
+    return res.end(
+      Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/vuUAAA=", "base64")
+    );
+  }
+  if (path === "/auth/v1/user") {
+    if (req.headers.authorization === "Bearer buyer-test") {
+      return send({
+        id: buyerId,
+        aud: "authenticated",
+        role: "authenticated",
+        phone: "+79990000003",
+      });
+    }
+    return send({ message: "no session" }, 401);
+  }
+  if (path === "/rest/v1/user_roles") return send([{ role: "buyer" }]);
+  if (path === "/rest/v1/user_consents") {
+    return send(
+      ["terms", "personal_data"].map((consent_type) => ({
+        consent_type,
+        document_version: "2026-12-13",
+      }))
+    );
+  }
+  if (path === "/rest/v1/products") {
+    return sendRows(paginate(filterRows(products, search), search));
+  }
+  if (path === "/rest/v1/product_labels") return sendRows(filterRows(labels, search));
+  if (path === "/rest/v1/sellers") return sendRows(filterRows([seller], search));
+  if (path === "/rest/v1/cities") return sendRows(filterRows([city], search));
+  if (path === "/rest/v1/profiles")
+    return sendRows(filterRows([{ id: buyerId, display_name: "Алёна" }], search));
+  console.log("unexpected request");
+  return send({ message: "unexpected" }, 404);
+});
+
+await new Promise((resolve) => api.listen(54321, "127.0.0.1", resolve));
+const env = {
+  PATH: process.env.PATH,
+  SUPABASE_SERVICE_ROLE_KEY: "test-only",
+  NEXT_TELEMETRY_DISABLED: "1",
+  NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: "local-demo",
+};
+const child = spawn(
+  process.execPath,
+  ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "34297"],
+  { env, stdio: "inherit" }
+);
+
+let browser;
+try {
+  for (let n = 0; n < 80; n++) {
+    try {
+      await fetch(app + "/api/health");
+      break;
+    } catch {
+      await delay(200);
+    }
+  }
+  for (const [path, phrases] of [
+    [
+      "/",
+      [
+        "Десерты на заказ",
+        "Как это работает",
+        "Новые работы",
+        "Откройте свою витрину",
+        "© 2026 Lakomio",
+      ],
+    ],
+    [
+      "/catalog",
+      ["Какой десерт вы ищете?", "Вишнёвый торт 1", "Заявлено кондитером", "/catalog?page=2"],
+    ],
+    ["/catalog?page=abc", ["Вишнёвый торт 1"]],
+    ["/catalog?page=2&tag=vegan", ["Вишнёвый торт 21", "tag=vegan"]],
+    [
+      "/catalog/anna",
+      [
+        "Пирожные Анны",
+        "Индивидуальный запрос",
+        "Войти для отправки запроса",
+        "Пирожные Анны — кондитер · Волгоград",
+      ],
+    ],
+    [
+      "/seller",
+      ["Что в кабинете", "Кому подходит и правила", "Как проходит проверка?", "/seller/cabinet"],
+    ],
+    [
+      "/legal/terms",
+      ["Пользовательское соглашение", "2026-12-13", "Статус документа", "/legal/personal-data"],
+    ],
+    [
+      "/legal/personal-data",
+      ["Какие данные обрабатываются", "Передача телефона кондитеру", "согласию"],
+    ],
+    ["/login", ["Вход по телефону", "/legal/terms", "/legal/personal-data"]],
+  ]) {
+    const res = await fetch(app + path);
+    const html = await res.text();
+    console.log(path, res.status);
+    assert.equal(res.status, 200, path);
+    for (const phrase of phrases) assert.ok(html.includes(phrase), path + " missing " + phrase);
+    assert.ok(html.includes("© 2026 Lakomio"), path + " missing footer");
+  }
+
+  const missing = await fetch(app + "/no-such-page");
+  const missingBody = await missing.text();
+  assert.ok(missing.status === 404 || missingBody.includes("Страница не найдена"));
+  assert.ok(missingBody.includes("Страница не найдена"));
+  const hiddenShop = await fetch(app + "/catalog/unknown-shop");
+  const hiddenBody = await hiddenShop.text();
+  assert.ok(hiddenShop.status === 404 || hiddenBody.includes("Страница не найдена"));
+
+  const sitemap = await (await fetch(app + "/sitemap.xml")).text();
+  assert.ok(sitemap.includes("/legal/terms"));
+  assert.ok(sitemap.includes("/legal/personal-data"));
+
+  const buyerHeaders = { cookie: key + "=" + buyerCookie };
+  const loginRedirect = await fetch(app + "/login?to=/catalog", {
+    headers: buyerHeaders,
+    redirect: "manual",
+  });
+  const loginBody = await loginRedirect.text();
+  assert.ok(
+    loginRedirect.headers.get("location") === "/account" || loginBody.includes("/account")
+  );
+
+  browser = await chromium.launch({ channel: "chrome" });
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => console.log("PAGEERROR", error.message.slice(0, 200)));
+  page.setDefaultTimeout(15000);
+
+  await page.goto(app + "/", { waitUntil: "networkidle" });
+  assert.ok(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
+  const menuToggle = page.locator('button[aria-controls="mobile-navigation"]');
+  await page.getByRole("button", { name: "Открыть меню" }).click();
+  await page.getByRole("dialog", { name: "Меню сайта" }).waitFor();
+  assert.equal(await menuToggle.getAttribute("aria-expanded"), "true");
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog", { name: "Меню сайта" }).waitFor({ state: "detached" });
+  assert.equal(await menuToggle.getAttribute("aria-expanded"), "false");
+  assert.equal(
+    await page.evaluate(() => document.activeElement?.getAttribute("aria-label")),
+    "Открыть меню"
+  );
+  await page.getByRole("button", { name: "Открыть меню" }).click();
+  await page.getByRole("link", { name: "Десерты" }).last().click();
+  await page.waitForURL("**/catalog");
+
+  for (const path of [
+    "/",
+    "/catalog",
+    "/catalog/anna",
+    "/seller",
+    "/legal/terms",
+    "/legal/personal-data",
+    "/login",
+  ]) {
+    await page.goto(app + path, { waitUntil: "networkidle" });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+    console.log("mobile", path, { overflow });
+    assert.ok(!overflow, path + " horizontal overflow");
+    assert.ok((await page.locator("footer").innerText()).includes("© 2026 Lakomio"));
+  }
+  await page.goto(app + "/seller", { waitUntil: "networkidle" });
+  await page.getByText("Как проходит проверка?").click();
+  await page.getByText("модератор проверяет данные витрины").waitFor();
+  console.log("site browser passed");
+} finally {
+  await browser?.close();
+  child.kill();
+  api.close();
+}

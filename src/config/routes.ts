@@ -23,5 +23,19 @@ export const routes = {
   },
   login: { href: "/login", label: "Войти", title: "Вход по телефону", public: true },
   seller: { href: "/seller", label: "Кондитерам", title: "Lakomio Seller", public: true },
+  terms: {
+    href: "/legal/terms",
+    label: "Пользовательское соглашение",
+    title: "Пользовательское соглашение",
+    public: true,
+    sitemap: true,
+  },
+  personalData: {
+    href: "/legal/personal-data",
+    label: "Согласие на обработку персональных данных",
+    title: "Согласие на обработку персональных данных",
+    public: true,
+    sitemap: true,
+  },
   admin: { href: "/admin", label: "Администрирование", title: "Lakomio Admin" },
 } as const satisfies RouteTree;

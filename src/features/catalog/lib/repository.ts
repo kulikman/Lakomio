@@ -16,10 +16,14 @@ import { unwrapCatalogRows } from "./query-result";
  * the rule lives in two places and drifts. The join on `sellers` is inner so a
  * product without a seller can never reach the mapper.
  */
-export async function getCatalogPage(page: number, sellerId?: string): Promise<CatalogProduct[]> {
+async function getCatalogProducts(
+  page: number,
+  sellerId: string | undefined,
+  size: number
+): Promise<CatalogProduct[]> {
   const supabase = await createClient();
   const from = (page - 1) * CATALOG_PAGE_SIZE;
-  const to = from + CATALOG_PAGE_SIZE - 1;
+  const to = from + size - 1;
 
   const query = supabase
     .from("products")
@@ -46,6 +50,21 @@ export async function getCatalogPage(page: number, sellerId?: string): Promise<C
   if (labels.error) throw new Error("Не удалось получить сведения о составе");
   const byId = new Map(labels.data.map((l) => [l.product_id, l]));
   return products.map((product) => ({ ...product, label: byId.get(product.id) }));
+}
+
+export async function getCatalogPage(page: number, sellerId?: string): Promise<CatalogProduct[]> {
+  return getCatalogProducts(page, sellerId, CATALOG_PAGE_SIZE);
+}
+
+export async function getCatalogPageWithMore(
+  page: number,
+  sellerId?: string
+): Promise<{ products: CatalogProduct[]; hasMore: boolean }> {
+  const products = await getCatalogProducts(page, sellerId, CATALOG_PAGE_SIZE + 1);
+  return {
+    products: products.slice(0, CATALOG_PAGE_SIZE),
+    hasMore: products.length > CATALOG_PAGE_SIZE,
+  };
 }
 
 function createPublicUrl(): PublicUrl {

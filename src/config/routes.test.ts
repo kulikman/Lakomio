@@ -12,6 +12,6 @@ describe("Lakomio route contract", () => {
     const publicRoutes = Object.values(routes)
       .filter((route) => "sitemap" in route && route.sitemap)
       .map((route) => route.href);
-    expect(publicRoutes).toEqual(["/", "/catalog"]);
+    expect(publicRoutes).toEqual(["/", "/catalog", "/legal/terms", "/legal/personal-data"]);
   });
 });

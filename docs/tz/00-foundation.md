@@ -123,15 +123,15 @@ Lakomio развивается по модели **seller-first**: сначал�
 
 | ID | Маршрут | Экран | Статус |
 |---|---|---|---|
-| WEB-01 | `/` | Главная (лендинг) | частично |
-| WEB-02 | `/catalog` | Каталог | частично |
-| WEB-03 | `/catalog/[slug]` | Витрина кондитера и форма запроса | частично |
-| WEB-04 | `/seller` | Лендинг «Кондитерам» | частично |
+| WEB-01 | `/` | Главная (лендинг) | есть |
+| WEB-02 | `/catalog` | Каталог | есть |
+| WEB-03 | `/catalog/[slug]` | Витрина кондитера и форма запроса | есть |
+| WEB-04 | `/seller` | Лендинг «Кондитерам» | есть |
 | WEB-05 | `/login` | Вход по телефону (OTP) | есть |
 | WEB-06 | `/consent` | Согласия | есть (тексты документов не утверждены) |
-| WEB-07 | `not-found`, `error`, `global-error`, `loading`, `/robots.txt`, `/sitemap.xml`, `/opengraph-image` | Системные и SEO-страницы | частично |
-| WEB-08 | `/legal/terms` | Пользовательское соглашение (публичный текст) | частично (заглушка до утверждения текста) |
-| WEB-09 | `/legal/personal-data` | Согласие на обработку персональных данных (публичный текст) | частично (заглушка до утверждения текста) |
+| WEB-07 | `not-found`, `error`, `global-error`, `loading`, `/robots.txt`, `/sitemap.xml`, `/opengraph-image` | Системные и SEO-страницы | есть |
+| WEB-08 | `/legal/terms` | Пользовательское соглашение (публичный текст) | есть (черновик на согласовании) |
+| WEB-09 | `/legal/personal-data` | Согласие на обработку персональных данных (публичный текст) | есть (черновик на согласовании) |
 
 ### Кабинет покупателя — [02-buyer-account.md](./02-buyer-account.md)
 
@@ -426,10 +426,10 @@ Caramel, Vanilla, Cherry; Manrope (локальные файлы `public/fonts/m
 | `Skeleton`/`StateView` в приложении | Все состояния экранов | Loading / Empty / Error / Offline / Success / Partial — см. 05 |
 
 Часть компонентов таблицы — целевой набор для внедрения. Из общих UI-примитивов в
-`src/components/ui` сейчас есть только `Button` (`src/components/ui/button.tsx`); `Header`
-уже есть (`src/components/layout/header.tsx`), а остальные компоненты таблицы (Footer, поля,
-шиты, скелетоны, `StatusBadge` и т.д.) реализованы точечно в фичах и на страницах и
-подлежат выносу в общий набор по мере касания экранов.
+`src/components/ui` сейчас есть только `Button` (`src/components/ui/button.tsx`); `Header` и `Footer` уже есть (`src/components/layout/header.tsx`,
+`src/components/layout/footer.tsx`), а остальные компоненты таблицы (поля, шиты, скелетоны,
+`StatusBadge` и т.д.) реализованы точечно в фичах и на страницах и подлежат выносу в общий
+набор по мере касания экранов.
 
 ### 6.6 Обязательный контракт состояний экрана
 
@@ -790,7 +790,8 @@ Next.js (App Router): RSC-страницы, Server Actions, Route Handlers /api/
   возврата `0` и вывод в отчёте.
 - `pnpm build` с env как в CI и `pnpm test:smoke`.
 - `node scripts/smoke-workshop.mjs`, `node scripts/smoke-buyer.mjs`,
-  `node scripts/smoke-admin.mjs` (Chrome-сценарии на сборке с локальной имитацией API).
+  `node scripts/smoke-admin.mjs`, `node scripts/smoke-site.mjs` (Chrome-сценарии на
+  сборке с локальной имитацией API).
 - SQL-тесты в CI: `tests/db/sellers.sql` (включает `workshop.sql`, `customers_recipes.sql`,
   `buyer.sql`, `seller_settings.sql`, `admin.sql`) на чистом PostgreSQL 17; миграции
   применяются по порядку.

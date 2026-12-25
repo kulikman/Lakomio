@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 
 import { LakomioLogo } from "@/components/brand/lakomio-logo";
@@ -13,12 +14,12 @@ export default function LoginForm({ destination }: { destination: string }): Rea
 
   return (
     <section className="flex flex-1 items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md rounded-[2rem] border border-[#3A211B]/10 bg-white/70 p-7 shadow-[0_24px_70px_rgba(58,33,27,0.12)] sm:p-9">
+      <div className="border-border bg-card w-full max-w-md rounded-3xl border p-7 shadow-xl sm:p-9">
         <LakomioLogo className="mb-8" />
-        <h1 className="text-3xl font-extrabold tracking-[-0.04em] text-[#3A211B]">
+        <h1 className="text-foreground text-3xl font-extrabold tracking-[-0.04em]">
           Вход по телефону
         </h1>
-        <p className="mt-2 text-[#6A3F32]">
+        <p className="text-muted-foreground mt-2">
           Тестовый режим. Используйте только тестовый номер телефона.
         </p>
 
@@ -28,7 +29,7 @@ export default function LoginForm({ destination }: { destination: string }): Rea
             <input type="hidden" name="intent" value="verify" />
             <input type="hidden" name="phone" value={phone} />
             <label className="block">
-              <span className="mb-2 block text-sm font-bold text-[#3A211B]">Код из SMS</span>
+              <span className="text-foreground mb-2 block text-sm font-bold">Код из SMS</span>
               <input
                 name="code"
                 value={code}
@@ -38,12 +39,12 @@ export default function LoginForm({ destination }: { destination: string }): Rea
                 minLength={6}
                 maxLength={6}
                 required
-                className="h-13 w-full rounded-2xl border border-[#3A211B]/15 bg-[#FFF9F0] px-4 text-center text-2xl tracking-[0.35em] text-[#3A211B] outline-none focus:border-[#B93A4B]"
+                className="border-border bg-background text-foreground focus:border-primary h-13 w-full rounded-2xl border px-4 text-center text-2xl tracking-[0.35em] outline-none"
               />
             </label>
             <button
               disabled={pending}
-              className="h-13 w-full rounded-2xl bg-[#B93A4B] font-extrabold text-white disabled:opacity-60"
+              className="bg-primary text-primary-foreground h-13 w-full rounded-2xl font-extrabold disabled:opacity-60"
             >
               {pending ? "Проверяем…" : "Войти"}
             </button>
@@ -53,7 +54,7 @@ export default function LoginForm({ destination }: { destination: string }): Rea
             <input type="hidden" name="to" value={destination} />
             <input type="hidden" name="intent" value="request" />
             <label className="block">
-              <span className="mb-2 block text-sm font-bold text-[#3A211B]">Номер телефона</span>
+              <span className="text-foreground mb-2 block text-sm font-bold">Номер телефона</span>
               <input
                 name="phone"
                 value={phone}
@@ -61,12 +62,12 @@ export default function LoginForm({ destination }: { destination: string }): Rea
                 inputMode="tel"
                 autoComplete="tel"
                 required
-                className="h-13 w-full rounded-2xl border border-[#3A211B]/15 bg-[#FFF9F0] px-4 text-lg text-[#3A211B] outline-none focus:border-[#B93A4B]"
+                className="border-border bg-background text-foreground focus:border-primary h-13 w-full rounded-2xl border px-4 text-lg outline-none"
               />
             </label>
             <button
               disabled={pending}
-              className="h-13 w-full rounded-2xl bg-[#B93A4B] font-extrabold text-white disabled:opacity-60"
+              className="bg-primary text-primary-foreground h-13 w-full rounded-2xl font-extrabold disabled:opacity-60"
             >
               {pending ? "Отправляем…" : "Получить код"}
             </button>
@@ -79,7 +80,7 @@ export default function LoginForm({ destination }: { destination: string }): Rea
             <input type="hidden" name="intent" value="restart" />
             <button
               type="submit"
-              className="w-full text-sm font-bold text-[#6A3F32]"
+              className="text-muted-foreground w-full text-sm font-bold"
               onClick={() => setCode("")}
             >
               Изменить номер
@@ -88,13 +89,24 @@ export default function LoginForm({ destination }: { destination: string }): Rea
         ) : null}
 
         {state.error ? (
-          <p role="alert" className="mt-4 rounded-xl bg-[#B93A4B]/10 p-3 text-sm text-[#8f2938]">
+          <p
+            role="alert"
+            className="bg-destructive/10 text-destructive mt-4 rounded-xl p-3 text-sm"
+          >
             {state.error}
           </p>
         ) : null}
 
-        <p className="mt-6 text-xs leading-5 text-[#6A3F32]">
-          Продолжая, вы соглашаетесь с условиями сервиса и обработкой персональных данных.
+        <p className="text-muted-foreground mt-6 text-xs leading-5">
+          Продолжая, вы соглашаетесь с{" "}
+          <Link href="/legal/terms" className="text-primary font-bold underline">
+            условиями сервиса
+          </Link>{" "}
+          и{" "}
+          <Link href="/legal/personal-data" className="text-primary font-bold underline">
+            обработкой персональных данных
+          </Link>
+          .
         </p>
       </div>
     </section>

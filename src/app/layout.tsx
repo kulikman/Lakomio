@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import "./manrope.css";
 import "./globals.css";
 
+import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
+import { PublicFooter } from "@/components/layout/public-footer";
 import { Providers } from "@/components/providers";
 import { siteConfig } from "@/config/site";
 import { getPublicMetadataEnv } from "@/lib/env";
@@ -38,6 +40,9 @@ export default function RootLayout({
         <Providers>
           <Header />
           <main className="flex flex-1 flex-col">{children}</main>
+          <PublicFooter>
+            <Footer />
+          </PublicFooter>
         </Providers>
       </body>
     </html>
