@@ -32,8 +32,34 @@ export function missingConsents(
 }
 
 /** Accept only known in-app destinations after authentication. */
-export function returnPath(value: unknown): "/catalog" | "/seller/cabinet" | `/catalog/${string}` {
+export function returnPath(
+  value: unknown
+):
+  | "/catalog"
+  | "/seller/cabinet"
+  | `/catalog/${string}`
+  | "/account"
+  | "/account/requests"
+  | "/account/notifications"
+  | "/account/settings"
+  | "/account/consents"
+  | `/account/requests/${string}` {
   if (value === "/seller/cabinet") return value;
+  if (
+    value === "/account" ||
+    value === "/account/requests" ||
+    value === "/account/notifications" ||
+    value === "/account/settings" ||
+    value === "/account/consents"
+  )
+    return value;
+  if (
+    typeof value === "string" &&
+    /^\/account\/requests\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      value
+    )
+  )
+    return value as `/account/requests/${string}`;
   if (
     typeof value === "string" &&
     value.length >= 12 &&

@@ -83,7 +83,7 @@ Lakomio развивается по модели **seller-first**: сначал�
 
 **Правила проверки доступа** (`src/lib/auth/roles.ts:36-59`):
 
-- нет сессии → редирект на `/login` (в кабинете кондитера — `/login?to=/seller/cabinet`, на витрине ссылка ведёт на `/login?to=/catalog/<slug>`; возврат в `/account/*` и `/admin` добавляется этапами 2 и 4 через `returnPath`);
+- нет сессии → редирект на `/login` (в кабинете кондитера — `/login?to=/seller/cabinet`, на витрине ссылка ведёт на `/login?to=/catalog/<slug>`; `/account`, `/account/requests`, `/account/requests/<uuid>`, `/account/notifications`, `/account/settings`, `/account/consents` уже разрешены в `returnPath`; `/admin` добавляется этапом 4);
 - роль не подходит → `notFound()` (страница не подтверждает своё существование);
 - `admin`/`moderator` не может подтвердить собственную заявку (`0011_seller_boundaries.sql:52`);
 - административные действия пишут `audit_logs`; изменяющие административные действия требуют
@@ -130,19 +130,19 @@ Lakomio развивается по модели **seller-first**: сначал�
 | WEB-05 | `/login` | Вход по телефону (OTP) | есть |
 | WEB-06 | `/consent` | Согласия | есть (тексты документов не утверждены) |
 | WEB-07 | `not-found`, `error`, `global-error`, `loading`, `/robots.txt`, `/sitemap.xml`, `/opengraph-image` | Системные и SEO-страницы | частично |
-| WEB-08 | `/legal/terms` | Пользовательское соглашение (публичный текст) | новое |
-| WEB-09 | `/legal/personal-data` | Согласие на обработку персональных данных (публичный текст) | новое |
+| WEB-08 | `/legal/terms` | Пользовательское соглашение (публичный текст) | частично (заглушка до утверждения текста) |
+| WEB-09 | `/legal/personal-data` | Согласие на обработку персональных данных (публичный текст) | частично (заглушка до утверждения текста) |
 
 ### Кабинет покупателя — [02-buyer-account.md](./02-buyer-account.md)
 
 | ID | Маршрут | Экран | Статус |
 |---|---|---|---|
-| BUY-01 | `/account` | Обзор кабинета | новое |
-| BUY-02 | `/account/requests` | Мои запросы | новое |
-| BUY-03 | `/account/requests/[id]` | Карточка запроса/заказа | новое |
-| BUY-04 | `/account/notifications` | Уведомления | новое |
-| BUY-05 | `/account/settings` | Профиль и настройки | новое |
-| BUY-06 | `/account/consents` | Согласия и документы | новое |
+| BUY-01 | `/account` | Обзор кабинета | есть |
+| BUY-02 | `/account/requests` | Мои запросы | есть |
+| BUY-03 | `/account/requests/[id]` | Карточка запроса/заказа | есть |
+| BUY-04 | `/account/notifications` | Уведомления | есть |
+| BUY-05 | `/account/settings` | Профиль и настройки | есть |
+| BUY-06 | `/account/consents` | Согласия и документы | есть (тексты документов не утверждены) |
 
 ### Кабинет кондитера — [03-seller-cabinet.md](./03-seller-cabinet.md)
 
@@ -238,13 +238,13 @@ Lakomio развивается по модели **seller-first**: сначал�
 
 ### 5.3 Стадия запроса/заказа (`work_status`)
 
-Подписи сейчас живут в `stageLabels` (`src/features/seller/lib/workshop.ts:29-39`), переходы —
-в `nextSteps` (`workshop.ts:40-50`) и RPC `move_order` (`0014_workshop_orders.sql:79-86`).
-**Граница модулей:** словарь нужен продавцу, покупателю, админке и приложению, а ESLint
-запрещает зависимость одной фичи от другой (`eslint.config.mjs:70-95`). Поэтому этап 2
-выносит `Stage`, `stageLabels` и `nextSteps` в `src/domain/orders/status.ts` (чистый домен
-без внешних зависимостей, доступный всем слоям); seller-модуль, кабинеты, админка и API
-импортируют словарь оттуда, а не из `features/seller`.
+Подписи — `stageLabels` (`src/domain/orders/status.ts:6-16`), переходы — `nextSteps`
+(`src/domain/orders/status.ts:18-28`) и RPC `move_order` (`0014_workshop_orders.sql:79-86`).
+**Граница модулей:** словарь вынесен в `src/domain/orders/status.ts` (этап 2), потому что
+он нужен продавцу, покупателю, админке и приложению, а ESLint запрещает зависимость одной
+фичи от другой (`eslint.config.mjs:70-95`). Seller-модуль реэкспортирует его
+(`src/features/seller/lib/workshop.ts:2-4`), покупатель использует `StageBadge` поверх него;
+кабинеты, админка и API импортируют словарь из домена, а не из `features/seller`.
 
 | Значение | Подпись | Смысл для покупателя | Переходы кондитера |
 |---|---|---|---|
@@ -442,11 +442,11 @@ Caramel, Vanilla, Cherry; Manrope (локальные файлы `public/fonts/m
 4. **Partial** — пагинация/догрузка, счётчик «N из M» или «Далее».
 5. **Success** — явное подтверждение (статус, сообщение, переход), без лишних модалок.
 6. **Auth-gate** — редирект на `/login?to=…`, затем `/consent?to=…`, возврат на исходный
-   экран. Whitelist адресов возврата — `returnPath` (`src/lib/consent.ts:35-44`); сейчас он
-   допускает только `/catalog`, `/catalog/<slug>` и `/seller/cabinet`. Этапы 2 и 4
-   расширяют его на `/account`, `/account/requests/<uuid>`, `/account/notifications`,
-   `/account/settings`, `/account/consents` и `/admin` — вместе с тестами; произвольные
-   пути и внешние URL запрещены.
+   экран. Whitelist адресов возврата — `returnPath` (`src/lib/consent.ts:35-71`): сейчас он
+   допускает `/catalog`, `/catalog/<slug>`, `/seller/cabinet`, `/account`,
+   `/account/requests`, `/account/requests/<uuid>`, `/account/notifications`,
+   `/account/settings`, `/account/consents`. Этап 4 добавит `/admin` — вместе с тестами;
+   произвольные пути и внешние URL запрещены.
 7. **Forbidden** — чужая роль/чужой объект: 404 или безопасный отказ без раскрытия данных.
 
 ### 6.7 Тон и тексты
@@ -493,6 +493,7 @@ Orders + история переходов; платежи — Payments (поз�
 | Identity | `profiles`, `user_roles`, `user_consents`, `devices`, `cities`; trigger `private.handle_new_user` | 0001 | Чтение/правка своего профиля и устройств — RLS; роли выдаёт сервер |
 | Аудит | `audit_logs`, `writeAuditLog` | 0003 | Запись только сервер (`service_role`); чтение своего — RLS; админский просмотр — этап 4 |
 | Уведомления | `notifications` (RLS: чтение/отметка своих; вставка только сервер) | 0006 | Сервер создаёт, пользователь читает/помечает |
+| Кабинет покупателя | RPC `my_inquiries()`, `my_inquiry_events(uuid)`, индекс `inquiries_customer_recent`, триггеры уведомлений `inquiries_notify_seller`/`order_events_notify_buyer` | 0017 | Чтение своих запросов/событий через `security definer` (`auth.uid()`); уведомления пишет только сервер; `anon` без прав |
 | Каталог | `sellers`, `products`, `product_photos`, bucket `product-photos` | 0007 | Публичное чтение только опубликованного и подтверждённого; запись — сервер |
 | Витрина/границы | проекция `sellers` для public, bucket `product-drafts`, RPC `my_application`, `apply_seller`, `review_seller` | 0008, 0009, 0011 | Заявка — authenticated с согласиями; проверка — `admin`/`moderator`; `sellers` служебные поля не читаются клиентом |
 | Запросы | `inquiries`; RPC `submit_inquiry` (service_role), RLS-select для подтверждённого кондитера | 0012 | Приём — только сервер после проверки сессии, согласий и лимита; чтение — кондитер |
@@ -501,24 +502,25 @@ Orders + история переходов; платежи — Payments (поз�
 | Клиенты | `customer_notes`, RPC `my_customers`, `save_customer` | 0015 | Только кондитер; заметки недоступны напрямую (RLS `using(false)`) |
 | Рецептуры/этикетки | `private_recipes`, `product_labels`, RPC `my_recipe`, `save_recipe` (service_role) | 0016 | Рецепт — только владелец; этикетка публична только у `published` изделия |
 
-Полный список RPC — `src/types/database.ts:327-420`. Правила миграций: новая таблица — RLS
+Полный список RPC — `src/types/database.ts:327-446`. Правила миграций: новая таблица — RLS
 и политики в том же файле; `security definer` с `set search_path`; `using (true)` и
 клиентские пишущие политики запрещены (`src/lib/supabase/migrations.test.ts`).
 
 ### 7.3 Требуемые изменения данных по этапам (план)
 
-Этап 2 (кабинет покупателя):
+Этап 2 (кабинет покупателя) — **реализовано в `0017_buyer_account.sql`** (SQL-тест
+`tests/db/buyer.sql`):
 
-- безопасное чтение покупателем собственных запросов и истории стадий (RPC/проекция с
-  `auth.uid()`; сейчас RLS `inquiries` даёт select только кондитеру —
-  `0012_inquiries.sql:19-21`, а `order_events` — через `inquiries`,
-  `0014_workshop_orders.sql:31-32`); клиенту не отдавать чужие поля (`actor`, заметки);
-- индекс `inquiries (customer_id, created_at desc)` для списка «Мои запросы»; сейчас есть
-  `inquiries_customer_history` только с ведущим `seller_id` (`0015_customers.sql:2`);
-- уведомления о стадиях (вставка сервером при переходах: `quoted`, `confirmed`,
-  `ready`, `completed`, `declined`, `cancelled`);
-- расширение `returnPath` для `/account`, `/account/requests/<uuid>`,
-  `/account/notifications`, `/account/settings`, `/account/consents` с тестами.
+- безопасное чтение собственных запросов и истории стадий: RPC `my_inquiries()` и
+  `my_inquiry_events(uuid)` с `security definer set search_path = ''`, `auth.uid()`,
+  `revoke all ... from public, anon`, `grant execute ... to authenticated`; отдаются только
+  безопасные поля без `actor`;
+- индекс `inquiries_customer_recent (customer_id, created_at desc, id)` для списка;
+- уведомления о стадиях (вставка сервером триггерами при переходах: `quoted`, `confirmed`,
+  `ready`, `completed`, `declined`, `cancelled`; кондитеру — на новый запрос);
+- расширение `returnPath` (`src/lib/consent.ts:35-71`) для `/account`, `/account/requests`,
+  `/account/requests/<uuid>`, `/account/notifications`, `/account/settings`,
+  `/account/consents` с тестами (`src/lib/consent.test.ts`).
 
 Этап 3 (кабинет кондитера):
 
@@ -595,14 +597,16 @@ Next.js (App Router): RSC-страницы, Server Actions, Route Handlers /api/
 - Фото опубликованных изделий: публичные старые URL (`product-photos`) и управляемые
   закрытые (`product-drafts`) через `/api/photos/[id]` с проверкой доступа
   (`src/app/api/photos/[id]/route.ts:5-33`).
-- Границы модулей: `src/domain` — чистые правила (деньги, продукт, продавец, и будущий
-  `orders/status`); `src/features/*` — репозитории, серверные действия, UI фичи; `src/lib/*` —
+- Границы модулей: `src/domain` — чистые правила (деньги, продукт, продавец, статусы и
+  переходы заказа в `orders/status`); `src/features/*` — репозитории, серверные действия,
+  UI фичи; `src/lib/*` —
   инфраструктура (env, supabase, rate-limit, consent, audit, logger, request-ip,
   security-headers); `src/app/*` — маршруты; `src/components/*` — общие компоненты.
   `eslint-plugin-boundaries` и `no-restricted-imports` запрещают фиче зависеть от другой
   фичи и импортировать её внутренние пути (`eslint.config.mjs:36-95`, `:99-102`).
-  Владельцы поверхностей: кабинет покупателя — новая фича `src/features/buyer` (не
-  импортирует `features/seller`/`features/admin`); кабинет кондитера — `src/features/seller`;
+  Владельцы поверхностей: кабинет покупателя — `src/features/buyer` (не импортирует
+  `features/seller`/`features/admin`, общий UI/словарь — через `src/domain` и `src/components`);
+  кабинет кондитера — `src/features/seller`;
   админка — `src/features/admin`; API `/api/v1` — тонкие обработчики в `src/app/api/v1` над
   теми же фичевыми/доменными сервисами. Общие словари статусов/переходов — в `src/domain`
   (00 §5.3), общие UI-примитивы — `src/components`.
@@ -723,7 +727,7 @@ Next.js (App Router): RSC-страницы, Server Actions, Route Handlers /api/
   скрытием кнопок; чужие объекты — 404/отказ без утечки существования.
 - Проверка доступа к управляемым фото по владельцу/публикации (`src/app/api/photos/[id]/route.ts`).
 - Защита от open redirect: `returnPath` принимает только известные пути
-  (`src/lib/consent.ts:35-44`); новые маршруты добавляются в whitelist явно и с тестами.
+  (`src/lib/consent.ts:35-71`); новые маршруты добавляются в whitelist явно и с тестами.
 - CSRF/состояние: Server Actions Next.js + проверка `sec-fetch-site` для GET-экспортов;
   cookie сессии — `HttpOnly`, `Secure`, `SameSite` (через Supabase SSR).
 - Секреты: только серверные переменные из `src/lib/env.ts`; никакого `process.env` в

@@ -1,5 +1,8 @@
 import { z } from "zod";
+import { nextSteps, stageLabels } from "@/domain/orders/status";
 import type { WorkStatus } from "@/types/database";
+
+export { nextSteps, stageLabels };
 
 export const amount = z
   .string()
@@ -26,28 +29,6 @@ export const dessert = z.object({
   weight: optionalNumber,
   portions: optionalNumber,
 });
-export const stageLabels: Record<WorkStatus, string> = {
-  request_submitted: "Новый запрос",
-  clarification: "Уточнение",
-  quoted: "Цена предложена",
-  confirmed: "Подтверждён",
-  in_production: "В работе",
-  ready: "К выдаче",
-  completed: "Выдан",
-  declined: "Отклонён",
-  cancelled: "Отменён",
-};
-export const nextSteps: Record<WorkStatus, WorkStatus[]> = {
-  request_submitted: ["clarification", "quoted", "declined"],
-  clarification: ["quoted", "declined"],
-  quoted: ["confirmed", "clarification", "declined"],
-  confirmed: ["in_production", "cancelled"],
-  in_production: ["ready", "cancelled"],
-  ready: ["completed", "cancelled"],
-  completed: [],
-  declined: [],
-  cancelled: [],
-};
 export const stages = z.enum(Object.keys(stageLabels) as WorkStatus[]);
 export function monthGrid(input: string | undefined, today: string) {
   const month =

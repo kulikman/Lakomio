@@ -2,14 +2,29 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSyncExternalStore } from "react";
 
 import { LakomioLogo } from "@/components/brand/lakomio-logo";
 import { routes } from "@/config/routes";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
 
+function hasAuthCookie(): boolean {
+  if (typeof document === "undefined") return false;
+  return document.cookie.split("; ").some((part) => {
+    const name = part.split("=")[0] ?? "";
+    return name.startsWith("sb-") && name.includes("-auth-token");
+  });
+}
+
+function subscribeToFocus(onStoreChange: () => void): () => void {
+  window.addEventListener("focus", onStoreChange);
+  return () => window.removeEventListener("focus", onStoreChange);
+}
+
 export function Header(): React.ReactElement {
   const pathname = usePathname();
+  const signedIn = useSyncExternalStore(subscribeToFocus, hasAuthCookie, () => false);
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#3A211B]/10 bg-[#FFF4E4]/90 backdrop-blur-xl">
@@ -32,10 +47,10 @@ export function Header(): React.ReactElement {
           ))}
         </nav>
         <Link
-          href={routes.login.href}
+          href={signedIn ? "/account" : routes.login.href}
           className="rounded-full bg-[#B93A4B] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#9f3040]"
         >
-          Войти
+          {signedIn ? "Кабинет" : "Войти"}
         </Link>
       </div>
     </header>
