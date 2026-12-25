@@ -19,7 +19,7 @@ pnpm dev
 
 ```bash
 pnpm dev                 # localhost:3000 (Turbopack)
-pnpm verify              # lint → typecheck → tests → audit — run before every PR
+pnpm verify              # lint → typecheck → format:check → knip → tests → audit — run before every PR
 pnpm verify:offline      # same without the network-dependent audit
 pnpm format              # auto-format with Prettier
 ```
@@ -36,8 +36,8 @@ on staged files automatically.
 
 - One logical change per PR. If your branch touches more than one
   feature module, split it (see ARCHITECTURE.md §6).
-- All four CI jobs must pass: `quality` (runs `pnpm verify:offline`),
-  `dependency-audit`, `secrets-scan`, and `build`.
+- All six required checks must pass: `quality` (runs `pnpm verify:offline`),
+  `dependency-audit`, `secrets-scan`, `build`, `database`, and `Analyze (javascript-typescript)`.
 - Conventional Commits in commit messages (`feat:`, `fix:`, `chore:`,
   `refactor:`, `docs:`, `test:`).
 - New tables: include the migration **and** RLS policies in the same

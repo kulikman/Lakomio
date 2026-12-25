@@ -106,6 +106,11 @@ Lakomio остаётся **модульным монолитом**:
 - Recipe & Costing;
 - Composition & Labels.
 
+Статус на 25.12.2026: Seller Public Page, Custom Order Intake, Quotes, Calendar & Capacity,
+Customer CRM, Order State Machine, Recipe & Costing и Composition & Labels уже реализованы
+в объёме пилота (миграции 0011–0016; ТЗ и приёмка — [docs/tz/](./tz/README.md)).
+Не начаты Deposits & Payments и Refunds — они вне пилота ([PILOT_SPEC.md](./PILOT_SPEC.md)).
+
 ### Позднее
 
 - Discovery;
@@ -184,6 +189,10 @@ request_submitted → clarification → quoted → awaiting_deposit → confirme
 6. Добавить рецептуры, себестоимость, состав и этикетки.
 7. Провести пилот с 20–30 продавцами.
 8. По результатам пилота принять решение о discovery и marketplace-слое.
+
+Статус на 25.12.2026: шаги 1–4 и 6 выполнены в объёме пилота (публичная витрина, приём
+запросов, предложения, календарь, статусы, рецептуры и этикетки); шаг 5 (депозит) не
+начат; шаги 7–8 впереди. Детализация по этапам — [docs/tz/](./tz/README.md).
 
 ## 12. Критерии пилота
 
