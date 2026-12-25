@@ -51,8 +51,7 @@
 
 - Next.js 16 App Router, React 19, TypeScript, Tailwind v4, Supabase (Auth по телефону OTP,
   PostgreSQL с RLS, Storage), Redis с HTTP-интерфейсом для лимитов, sharp для фото.
-- Публичный сайт: `/`, `/catalog`, `/catalog/[slug]`, `/seller`, `/login`, `/consent`,
-  заглушки правовых страниц `/legal/terms`, `/legal/personal-data`.
+- Публичный сайт: шапка с мобильным меню и подвал, `/`, `/catalog` (пагинация и оговорка меток), `/catalog/[slug]` (динамические метаданные), `/seller` (FAQ и блоки кабинета), `/login`, `/consent`, черновики правовых страниц `/legal/terms`, `/legal/personal-data`.
 - Кабинет покупателя: `/account`, `/account/requests`, `/account/requests/[id]`,
   `/account/notifications`, `/account/settings`, `/account/consents` (этап 2).
 - Кабинет кондитера: `/seller/cabinet` (заказы, календарь, изделия, клиенты, рецептура, настройки витрины).
@@ -61,7 +60,7 @@
   `src/domain/orders/status.ts`, инварианты RLS в `src/lib/supabase/migrations.test.ts`.
 - Проверки: `pnpm verify` (lint → typecheck → format:check → knip → test → audit:prod),
   `pnpm build`, `pnpm test:smoke`, `node scripts/smoke-workshop.mjs`,
-  `node scripts/smoke-buyer.mjs`, `node scripts/smoke-admin.mjs`, SQL-тесты в CI.
+  `node scripts/smoke-buyer.mjs`, `node scripts/smoke-admin.mjs`, `node scripts/smoke-site.mjs`, SQL-тесты в CI.
 - Мобильное приложение — новая поверхность (этап 5, отложен до завершения этапов 1–4).
 
 ## Общие ограничения (действуют на все этапы)

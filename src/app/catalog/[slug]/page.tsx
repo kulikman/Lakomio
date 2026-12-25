@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Composition } from "@/components/composition";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
@@ -9,6 +10,37 @@ import { getStorefront, InquiryForm } from "@/features/seller";
 import { getCurrentRoles } from "@/lib/auth/roles";
 import { missingConsents, returnPath } from "@/lib/consent";
 import { getAcceptedConsents } from "@/lib/consent-store";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const path = "/catalog/" + slug;
+  if (returnPath(path) !== path) return { title: "Витрина не найдена" };
+  try {
+    const shop = await getStorefront(slug);
+    if (!shop) return { title: "Витрина не найдена" };
+    const about = shop.about?.trim();
+    return {
+      title: `${shop.display_name} — кондитер · ${shop.city}`,
+      description: about
+        ? about.slice(0, 160)
+        : "Витрина кондитера Lakomio: десерты на заказ и индивидуальные запросы.",
+      alternates: { canonical: path },
+      openGraph: {
+        title: `${shop.display_name} — кондитер · ${shop.city}`,
+        description: about
+          ? about.slice(0, 160)
+          : "Витрина кондитера Lakomio: десерты на заказ и индивидуальные запросы.",
+        url: path,
+      },
+    };
+  } catch {
+    return { title: "Витрина недоступна" };
+  }
+}
 
 export default async function Shop({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
