@@ -124,7 +124,10 @@ export default async function AccountOverviewPage(): Promise<React.ReactElement>
           Кабинет кондитера
         </Link>
       ) : null}
-      {user.roles.some((role) => role === "admin" || role === "moderator") ? (
+      {user.roles.some(
+        (role) =>
+          role === "admin" || role === "moderator" || role === "support" || role === "finance"
+      ) ? (
         <Link
           href="/admin"
           className="border-border inline-block rounded-full border px-4 py-2 text-sm font-bold"

@@ -30,6 +30,10 @@ export default async function AdminInquiryPage({
   if (!inquiry) notFound();
   const userHref = `/admin/users?user=${inquiry.customer_id}` as Route;
   const canSeeUser = actor.roles.includes("admin");
+  const canSeeSeller =
+    actor.roles.includes("support") ||
+    actor.roles.includes("moderator") ||
+    actor.roles.includes("admin");
 
   return (
     <section className="space-y-6">
@@ -75,9 +79,16 @@ export default async function AdminInquiryPage({
           <div>
             <dt className="text-muted-foreground">Кондитер</dt>
             <dd className="font-bold">
-              <Link href={`/admin/sellers/${inquiry.seller_id}`} className="text-primary underline">
-                {inquiry.seller_display_name}
-              </Link>{" "}
+              {canSeeSeller ? (
+                <Link
+                  href={`/admin/sellers/${inquiry.seller_id}`}
+                  className="text-primary underline"
+                >
+                  {inquiry.seller_display_name}
+                </Link>
+              ) : (
+                inquiry.seller_display_name
+              )}{" "}
               · /catalog/{inquiry.seller_slug}
             </dd>
           </div>

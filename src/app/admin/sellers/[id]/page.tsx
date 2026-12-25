@@ -34,6 +34,7 @@ export default async function AdminSellerPage({
   const seller = await getAdminSeller(id);
   if (!seller) notFound();
   const isAdmin = actor.roles.includes("admin");
+  const canViewAudit = actor.roles.includes("moderator") || isAdmin;
   const userHref = (userId: string): Route => `/admin/users?user=${userId}` as Route;
   const auditHref = `/admin/audit?resource=${encodeURIComponent("seller:" + id)}` as Route;
 
@@ -63,18 +64,26 @@ export default async function AdminSellerPage({
             Открыть витрину ↗
           </Link>
         ) : null}
-        <Link
-          href={userHref(seller.profile_id)}
-          className="border-border rounded-full border px-4 py-2 text-sm font-bold"
-        >
-          Владелец: {shortId(seller.profile_id)}
-        </Link>
-        <Link
-          href={auditHref}
-          className="border-border rounded-full border px-4 py-2 text-sm font-bold"
-        >
-          Аудит по кондитеру
-        </Link>
+        {isAdmin ? (
+          <Link
+            href={userHref(seller.profile_id)}
+            className="border-border rounded-full border px-4 py-2 text-sm font-bold"
+          >
+            Владелец: {shortId(seller.profile_id)}
+          </Link>
+        ) : (
+          <span className="border-border rounded-full border px-4 py-2 text-sm font-bold">
+            Владелец: {shortId(seller.profile_id)}
+          </span>
+        )}
+        {canViewAudit ? (
+          <Link
+            href={auditHref}
+            className="border-border rounded-full border px-4 py-2 text-sm font-bold"
+          >
+            Аудит по кондитеру
+          </Link>
+        ) : null}
       </div>
 
       <section className="border-border bg-card rounded-3xl border p-5">
