@@ -6,6 +6,7 @@ import {
   formatDateRu,
   formatDateTimeMoscow,
   maskPhone,
+  notificationTarget,
   parseBuyerPage,
   parseInquiryFilter,
 } from "./presentation";
@@ -48,6 +49,16 @@ describe("buyer cabinet presentation helpers", () => {
     expect(maskPhone("+19991234567")).toBe("+1 ••• ••• 45 67");
     expect(maskPhone(null)).toBe("—");
     expect(maskPhone("bad")).toBe("—");
+  });
+
+  it("пропускает только безопасные адреса уведомлений", () => {
+    expect(notificationTarget("/account/requests/00000000-0000-4000-8000-000000000001")).toBe(
+      "/account/requests/00000000-0000-4000-8000-000000000001"
+    );
+    expect(notificationTarget("/seller/cabinet?tab=orders")).toBe("/seller/cabinet?tab=orders");
+    expect(notificationTarget("https://evil.example")).toBe("/account/notifications");
+    expect(notificationTarget("/seller/cabinet?tab=clients")).toBe("/account/notifications");
+    expect(notificationTarget(null)).toBe("/account/notifications");
   });
 
   it("форматирует даты запроса и истории", () => {
