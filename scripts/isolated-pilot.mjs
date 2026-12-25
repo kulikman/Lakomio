@@ -34,9 +34,9 @@ async function session() {
   page.setDefaultTimeout(12000);
   return page;
 }
-const open = async (p, path) => {
+const open = async (p, path, base = app) => {
   current = p;
-  await p.goto(app + path, { waitUntil: "networkidle" });
+  await p.goto(base + path, { waitUntil: "networkidle" });
   checkBrowser();
 };
 const input = (p, name) => p.locator('[name="' + name + '"]');
@@ -46,11 +46,11 @@ const cabinet = "/seller/cabinet";
 const items = cabinet + "?tab=items";
 const shop = "/catalog/pilot-one";
 const status = async (p, path) => (await p.request.get(app + path)).status();
-async function login(p, suffix, dest) {
+async function login(p, suffix, dest, base = app) {
   if (dest === shop) {
-    await open(p, shop);
+    await open(p, shop, base);
     await p.getByRole("link", { name: "Войти для отправки запроса" }).click();
-  } else await open(p, "/login?to=" + encodeURIComponent(dest));
+  } else await open(p, "/login?to=" + encodeURIComponent(dest), base);
   await input(p, "phone").fill("+7999999999" + suffix);
   await click(p, "Получить код");
   await input(p, "code").fill("123456");
@@ -59,7 +59,7 @@ async function login(p, suffix, dest) {
   await p.getByRole("checkbox").nth(0).check();
   await p.getByRole("checkbox").nth(1).check();
   await click(p, "Продолжить");
-  await p.waitForURL(app + dest);
+  await p.waitForURL(base + dest);
   await p.waitForLoadState("networkidle");
   console.log("OK OTP + consent redirect", dest);
 }
@@ -132,7 +132,9 @@ try {
   await login(second, 7, cabinet);
   await apply(second, "pilot-two");
   await verify(mod);
-  await login(buyer, 6, shop);
+  // Last request before the shared IP limit is exhausted: it must succeed on
+  // the replica, otherwise a replica with broken Redis would look "limited".
+  await login(buyer, 6, shop, replica);
   await open(buyer, "/admin");
   assert.equal(await buyer.getByText("Заявки кондитеров").count(), 0);
   assert.equal(await status(buyer, "/seller/cabinet/customers"), 403);
@@ -250,7 +252,7 @@ try {
   await click(visitor, "Получить код");
   await see(visitor, "Слишком много попыток");
   checkBrowser();
-  console.log("OK shared IP limit on second instance");
+  console.log("OK shared IP limit on second instance after a successful sign-in there");
 } catch (e) {
   console.error("Stage", current?.url().split("?")[0]);
   throw e;
