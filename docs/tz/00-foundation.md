@@ -228,7 +228,7 @@ Lakomio развивается по модели **seller-first**: сначал�
 | Значение | Подпись | Поведение |
 |---|---|---|
 | `draft` | Черновик | Виден только владельцу; можно править и загружать фото; публикация требует ≥ 1 фото (`0013_inventory.sql:75-77`) |
-| `published` | Опубликовано | Виден в каталоге и на витрине при `verified`-кондитере и подтверждённой этикетке |
+| `published` | Опубликовано | Виден в каталоге и на витрине при `verified`-кондитере и этикетке, подтверждённой кондитером (платформа состав и аллергены не проверяет — `docs/ARCHITECTURE.md:170-180`) |
 | `archived` | В архиве | Скрыт с витрины, фото сохраняются; восстановление возвращает в `draft` (`0013_inventory.sql:78-81`) |
 
 ### 5.3 Стадия запроса/заказа (`work_status`)
@@ -236,7 +236,7 @@ Lakomio развивается по модели **seller-first**: сначал�
 Подписи сейчас живут в `stageLabels` (`src/features/seller/lib/workshop.ts:29-39`), переходы —
 в `nextSteps` (`workshop.ts:40-50`) и RPC `move_order` (`0014_workshop_orders.sql:79-86`).
 **Граница модулей:** словарь нужен продавцу, покупателю, админке и приложению, а ESLint
-запрещает зависимость одной фичи от другой (`eslint.config.mjs:70-85`). Поэтому этап 2
+запрещает зависимость одной фичи от другой (`eslint.config.mjs:70-95`). Поэтому этап 2
 выносит `Stage`, `stageLabels` и `nextSteps` в `src/domain/orders/status.ts` (чистый домен
 без внешних зависимостей, доступный всем слоям); seller-модуль, кабинеты, админка и API
 импортируют словарь оттуда, а не из `features/seller`.
@@ -267,11 +267,14 @@ Lakomio развивается по модели **seller-first**: сначал�
 
 Правила: переходы — только по таблице допустимых (`nextSteps`/`move_order`); возврат
 `quoted → clarification` допустим, если нужно уточнить детали; из `completed`, `declined`,
-`cancelled` переходов нет. `actor` пишется в `order_events` всегда; `note` обязателен для
-`quoted`, `declined`, `cancelled`, для остальных переходов в пилоте необязателен — это
+`cancelled` переходов нет. `actor` в `order_events` в пилоте — `auth.uid()` инициатора
+(поле допускает null при удалении пользователя). `note` обязателен для `quoted`,
+`declined`, `cancelled`; для `confirmed` требуется отметка согласования, и сервер сам пишет
+`note` «Согласовано с клиентом вне платформы» (`src/features/seller/workshop-actions.ts:135-140`);
+для `clarification`, `in_production`, `ready`, `completed` `note` необязателен — это
 отклонение от буквального `docs/ARCHITECTURE.md:147` («записывать инициатора и причину»):
 закрыть можно отдельным решением (причина для каждого перехода в форме и `move_order`).
-Подтверждение требует отметки о согласовании вне платформы и проверяет лимит дня;
+Подтверждение также проверяет лимит дня;
 устаревшая стадия (`stale`) и заполненный день (`full`) возвращают понятную ошибку.
 
 ### 5.4 Диетические метки (`diet_tag`)
@@ -417,9 +420,11 @@ Caramel, Vanilla, Cherry; Manrope (локальные файлы `public/fonts/m
 | `Toast` | Краткое подтверждение | Автоскрытие, не единственный носитель важного результата |
 | `Skeleton`/`StateView` в приложении | Все состояния экранов | Loading / Empty / Error / Offline / Success / Partial — см. 05 |
 
-Часть компонентов таблицы — целевой набор для внедрения. Сейчас в коде есть только
-`Button` (`src/components/ui/button.tsx`); поля/шиты/скелетоны и остальное реализованы
-точечно в фичах и подлежат выносу в общий набор по мере касания экранов.
+Часть компонентов таблицы — целевой набор для внедрения. Из общих UI-примитивов в
+`src/components/ui` сейчас есть только `Button` (`src/components/ui/button.tsx`); `Header`
+уже есть (`src/components/layout/header.tsx`), а остальные компоненты таблицы (Footer, поля,
+шиты, скелетоны, `StatusBadge` и т.д.) реализованы точечно в фичах и на страницах и
+подлежат выносу в общий набор по мере касания экранов.
 
 ### 6.6 Обязательный контракт состояний экрана
 
@@ -464,7 +469,7 @@ Orders + история переходов; платежи — Payments (поз�
 |---|---|---|---|
 | Identity & Access; Profiles & Roles | `auth.users`, `profiles`, `user_roles` | Auth/триггер; `profiles` — владелец по RLS; `user_roles` — только сервер (`ADM-03`, bootstrap) | BUY-01/05, SEL-01, ADM-03 |
 | Consents & Devices | `user_consents`, `devices` | `acceptConsents` (`/consent`); устройство — пользователь (этап 5) | WEB-06, BUY-06, APP-03/11 |
-| Seller Verification | `sellers.status`, `reviewed_*`, `moderator_comment` | `apply_seller`, `review_seller`; `admin_set_seller_status` (этап 4) | SEL-01, ADM-01/02 |
+| Seller Verification | `sellers.status`, `reviewed_by`, `reviewed_at`, `moderator_comment` | `apply_seller`, `review_seller`; `admin_set_seller_status` (этап 4) | SEL-01, ADM-01/02 |
 | Catalog & Media | `sellers` (публичные поля), `products`, `product_photos`, бакеты Storage | seller RPC + upload (server); модерация — admin (этап 4) | WEB-02/03, SEL-04, ADM-06, APP-04/05 |
 | Custom Order Intake | `inquiries` | `submit_inquiry` (`service_role`) | WEB-03, BUY-02/03, SEL-02, ADM-04 |
 | Quotes (Quote snapshot) | текущее предложение — `inquiries.price_kopecks`/`terms`; история — `order_events` (`quoted`) | `move_order` (кондитер) | SEL-02, BUY-03, ADM-04 |
@@ -566,7 +571,7 @@ Orders + история переходов; платежи — Payments (поз�
 сценариев.
 
 ```
-Браузер / PWA / мобильное приложение
+Браузер (веб сейчас; PWA — возможный вариант этапа 5) / мобильное приложение
         │ HTTPS (свой домен в РФ)
         ▼
 Next.js (App Router): RSC-страницы, Server Actions, Route Handlers /api/v1
@@ -590,7 +595,7 @@ Next.js (App Router): RSC-страницы, Server Actions, Route Handlers /api/
   инфраструктура (env, supabase, rate-limit, consent, audit, logger, request-ip,
   security-headers); `src/app/*` — маршруты; `src/components/*` — общие компоненты.
   `eslint-plugin-boundaries` и `no-restricted-imports` запрещают фиче зависеть от другой
-  фичи и импортировать её внутренние пути (`eslint.config.mjs:36-85`, `:99-102`).
+  фичи и импортировать её внутренние пути (`eslint.config.mjs:36-95`, `:99-102`).
   Владельцы поверхностей: кабинет покупателя — новая фича `src/features/buyer` (не
   импортирует `features/seller`/`features/admin`); кабинет кондитера — `src/features/seller`;
   админка — `src/features/admin`; API `/api/v1` — тонкие обработчики в `src/app/api/v1` над
