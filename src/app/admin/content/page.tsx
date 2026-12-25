@@ -23,12 +23,19 @@ type SearchParams = Promise<{
   q?: string | string[];
   seller?: string | string[];
   label?: string | string[];
+  published?: string | string[];
   page?: string | string[];
   product?: string | string[];
 }>;
 
 function pageHref(
-  filters: { status?: string; q?: string; seller?: string; label?: string },
+  filters: {
+    status?: string;
+    q?: string;
+    seller?: string;
+    label?: string;
+    published?: string;
+  },
   page: number
 ): Route {
   const params = new URLSearchParams();
@@ -192,6 +199,7 @@ export default async function AdminContentPage({
   const q = first(params.q) ?? "";
   const seller = first(params.seller) ?? "";
   const label = first(params.label) ?? "";
+  const published = first(params.published) ?? "";
   const productId = first(params.product) ?? "";
   const page = parseAdminPage(params.page);
   const [result, detail] = await Promise.all([
@@ -200,6 +208,7 @@ export default async function AdminContentPage({
       q: q || undefined,
       seller: seller || undefined,
       label: label || undefined,
+      published: published || undefined,
       page,
     }),
     productId ? getAdminProduct(productId) : Promise.resolve(null),
@@ -209,6 +218,7 @@ export default async function AdminContentPage({
     q: q || undefined,
     seller: seller || undefined,
     label: label || undefined,
+    published: published || undefined,
   };
 
   return (
@@ -224,7 +234,7 @@ export default async function AdminContentPage({
       <form
         method="get"
         action="/admin/content"
-        className="border-border bg-card grid gap-3 rounded-3xl border p-5 sm:grid-cols-2 lg:grid-cols-5"
+        className="border-border bg-card grid gap-3 rounded-3xl border p-5 sm:grid-cols-2 lg:grid-cols-3"
       >
         <label className="text-sm font-bold">
           Статус
@@ -266,6 +276,15 @@ export default async function AdminContentPage({
             <option value="yes">Есть</option>
             <option value="no">Нет</option>
           </select>
+        </label>
+        <label className="text-sm font-bold">
+          Дата публикации
+          <input
+            type="date"
+            name="published"
+            defaultValue={published}
+            className="border-input bg-background mt-1 block w-full rounded-2xl border px-3 py-2.5 text-sm"
+          />
         </label>
         <div className="flex flex-wrap items-end gap-2">
           <button className="bg-primary text-primary-foreground rounded-full px-5 py-2.5 text-sm font-bold">

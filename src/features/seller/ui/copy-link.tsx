@@ -24,7 +24,7 @@ export function CopyLinkButton({ path }: { path: string }): React.ReactElement {
         {status === "copied" ? "Скопировано" : "Скопировать ссылку"}
       </button>
       {status === "error" ? (
-        <span role="alert" className="text-sm text-[#8f2938]">
+        <span role="alert" className="text-destructive text-sm">
           Не удалось скопировать. Скопируйте адрес вручную.
         </span>
       ) : null}

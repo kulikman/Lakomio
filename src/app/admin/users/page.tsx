@@ -110,6 +110,19 @@ export default async function AdminUsersPage({
                   Город: {card.city_name ?? "не выбран"} · Регистрация:{" "}
                   {formatMoscow(card.created_at)}
                 </p>
+                {card.avatar_url ? (
+                  <p className="mt-1 text-sm">
+                    Аватар:{" "}
+                    <a
+                      href={card.avatar_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-primary underline"
+                    >
+                      открыть
+                    </a>
+                  </p>
+                ) : null}
                 {card.seller_id ? (
                   <p className="mt-2 text-sm">
                     Кондитер:{" "}

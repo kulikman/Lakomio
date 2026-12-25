@@ -72,7 +72,7 @@ export function Header(): React.ReactElement {
     };
   }, [open]);
 
-  if (pathname.startsWith("/admin")) return <></>;
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return <></>;
 
   function closeMenu(focusButton = false): void {
     setOpen(false);

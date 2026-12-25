@@ -57,6 +57,16 @@ export function maskPhone(phone: string | null | undefined): string {
   return `${phone.slice(0, 2)} ••• ••• ${tail.slice(0, 2)} ${tail.slice(2)}`;
 }
 
+export function moscowDayRange(date: string): { start: string; end: string } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const start = new Date(`${date}T00:00:00+03:00`);
+  if (Number.isNaN(start.getTime())) return null;
+  return {
+    start: start.toISOString(),
+    end: new Date(start.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+  };
+}
+
 export function formatMoscow(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;

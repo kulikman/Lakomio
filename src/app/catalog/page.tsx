@@ -47,17 +47,38 @@ export default async function CatalogPage({
         </p>
         {products.length === 0 ? (
           <div className="border-border bg-card mt-12 rounded-3xl border border-dashed px-6 py-16 text-center">
-            <h2 className="text-foreground text-2xl font-extrabold">Каталог готовится к запуску</h2>
-            <p className="text-muted-foreground mx-auto mt-3 max-w-xl leading-7">
-              Здесь появятся только реальные изделия проверенных кондитеров. Мы не заполняем витрину
-              вымышленными карточками.
-            </p>
-            <Link
-              href="/seller"
-              className="bg-primary text-primary-foreground mt-6 inline-flex rounded-full px-6 py-3 font-bold"
-            >
-              Кондитерам
-            </Link>
+            {page > 1 ? (
+              <>
+                <h2 className="text-foreground text-2xl font-extrabold">
+                  На этой странице изделий нет
+                </h2>
+                <p className="text-muted-foreground mx-auto mt-3 max-w-xl leading-7">
+                  Возможно, страница устарела или изделия были скрыты.
+                </p>
+                <Link
+                  href="/catalog"
+                  className="bg-primary text-primary-foreground mt-6 inline-flex rounded-full px-6 py-3 font-bold"
+                >
+                  В начало каталога
+                </Link>
+              </>
+            ) : (
+              <>
+                <h2 className="text-foreground text-2xl font-extrabold">
+                  Каталог готовится к запуску
+                </h2>
+                <p className="text-muted-foreground mx-auto mt-3 max-w-xl leading-7">
+                  Здесь появятся только реальные изделия проверенных кондитеров. Мы не заполняем
+                  витрину вымышленными карточками.
+                </p>
+                <Link
+                  href="/seller"
+                  className="bg-primary text-primary-foreground mt-6 inline-flex rounded-full px-6 py-3 font-bold"
+                >
+                  Кондитерам
+                </Link>
+              </>
+            )}
           </div>
         ) : (
           <ul className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

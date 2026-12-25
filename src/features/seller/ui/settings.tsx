@@ -25,7 +25,7 @@ export async function Settings(): Promise<React.ReactElement> {
 
       <div className={panel}>
         <h2 className="text-xl font-extrabold">Публичные данные</h2>
-        <p className="mt-1 text-sm text-[#6A3F32]">
+        <p className="text-muted-foreground mt-1 text-sm">
           Эти данные видят покупатели в каталоге и на вашей витрине.
         </p>
         <WorkForm className="mt-4 space-y-4">
@@ -53,7 +53,7 @@ export async function Settings(): Promise<React.ReactElement> {
               defaultValue={application.slug}
             />
           </label>
-          <p className="text-sm text-[#6A3F32]">
+          <p className="text-muted-foreground text-sm">
             Смена ссылки сломает старые адреса. После сохранения покажите клиентам новый адрес.
           </p>
           <label className="block text-sm font-bold">
