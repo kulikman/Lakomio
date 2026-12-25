@@ -44,9 +44,22 @@ const data = {
     document_version: "2026-12-13",
   })),
   "/rest/v1/rpc/my_application": [
-    { id: shop, display_name: "Пирожные Анны", city_id: "1", status: "verified", slug: "anna" },
+    {
+      id: shop,
+      display_name: "Пирожные Анны",
+      city_id: "44444444-4444-4444-8444-444444444444",
+      status: "verified",
+      slug: "anna",
+      about: "Торты ручной работы",
+    },
   ],
-  "/rest/v1/cities": [{ id: "1", name: "Волгоград", timezone: "Europe/Volgograd" }],
+  "/rest/v1/cities": [
+    {
+      id: "44444444-4444-4444-8444-444444444444",
+      name: "Волгоград",
+      timezone: "Europe/Volgograd",
+    },
+  ],
   "/rest/v1/rpc/my_items": [
     {
       id: item,
@@ -144,6 +157,23 @@ const api = createServer(async (req, res) => {
     res.end(JSON.stringify("ok"));
     return;
   }
+  if (path.endsWith("update_seller_profile")) {
+    const p = JSON.parse(body);
+    const application = data["/rest/v1/rpc/my_application"][0];
+    application.city_id = p.p_city;
+    application.slug = p.p_slug;
+    application.display_name = p.p_name;
+    application.about = p.p_about;
+    res.end(JSON.stringify("ok"));
+    return;
+  }
+  if (path === "/rest/v1/inquiries" && req.method === "HEAD") {
+    const stage = search.get("stage");
+    const rows = data["/rest/v1/inquiries"].filter((row) => stage === "eq." + row.stage);
+    res.setHeader("Content-Range", "0-0/" + rows.length);
+    res.end();
+    return;
+  }
   let row = data[path] ?? [];
   if (path.endsWith("my_items") && search.has("id"))
     row = row.filter((r) => search.get("id") === "eq." + r.id);
@@ -180,15 +210,18 @@ try {
     ["clients", "Алёна"],
     ["items&recipe=" + item, "Закрытая рецептура"],
     [calendar, "Заказов в день"],
+    ["settings", "Публичные данные"],
   ]) {
     const res = await fetch(route + tab, { headers: { cookie: key + "=" + cookie } });
     const body = await res.text();
     console.log(tab, res.status, body.includes(phrase));
     assert.ok(body.includes(phrase));
+    if (tab === "orders") assert.ok(body.includes("Новых запросов: 1"));
   }
   browser = await chromium.launch({ channel: "chrome" });
   const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
   await context.addCookies([{ name: key, value: cookie, url: app }]);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: app });
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log(e.message.slice(0, 200)));
   page.setDefaultTimeout(15000);
@@ -199,6 +232,7 @@ try {
     "items&recipe=" + item,
     "items",
     "orders",
+    "settings",
   ]) {
     await page.goto(route + tab, { waitUntil: "networkidle" });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
@@ -265,6 +299,19 @@ try {
       await page.getByText("Уточнить детали", { exact: true }).click();
       await page.getByText("Уточнение", { exact: true }).waitFor();
       assert.equal(data["/rest/v1/inquiries"][0].stage, "clarification");
+    }
+    if (tab === "settings") {
+      await page.getByRole("button", { name: "Скопировать ссылку" }).click();
+      await page.getByRole("button", { name: "Скопировано" }).waitFor();
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), app + "/catalog/anna");
+      await page.getByLabel("Название витрины").fill("Пирожные Анны NEW");
+      await page.getByLabel("Ссылка на витрину").fill("anna-new");
+      await page.getByLabel("О себе").fill("Новое описание");
+      await page.getByRole("button", { name: "Сохранить" }).click();
+      await page.getByText("Сохранено", { exact: true }).waitFor();
+      assert.equal(data["/rest/v1/rpc/my_application"][0].slug, "anna-new");
+      assert.equal(data["/rest/v1/rpc/my_application"][0].display_name, "Пирожные Анны NEW");
+      assert.equal(data["/rest/v1/rpc/my_application"][0].about, "Новое описание");
     }
   }
   console.log("browser passed");

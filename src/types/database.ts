@@ -443,6 +443,10 @@ export type Database = {
         Args: { p_id: string; p_decision: string; p_comment: string | null };
         Returns: string;
       };
+      update_seller_profile: {
+        Args: { p_city: string; p_slug: string; p_name: string; p_about: string | null };
+        Returns: string;
+      };
     };
     Enums: {
       work_status: WorkStatus;

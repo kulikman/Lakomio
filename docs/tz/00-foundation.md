@@ -154,7 +154,7 @@ Lakomio развивается по модели **seller-first**: сначал�
 | SEL-04 | `/seller/cabinet?tab=items` | Изделия и фотографии | есть |
 | SEL-05 | `/seller/cabinet?tab=items&recipe=<product_id>` | Рецептура и этикетка | есть |
 | SEL-06 | `/seller/cabinet?tab=clients` | Клиенты и история | есть |
-| SEL-07 | `/seller/cabinet?tab=settings` | Настройки витрины | новое |
+| SEL-07 | `/seller/cabinet?tab=settings` | Настройки витрины | есть |
 | — | `/seller/cabinet/customers` | Выгрузка клиентов CSV (маршрут, не экран) | есть |
 
 ### Админка — [04-admin.md](./04-admin.md)
@@ -265,7 +265,7 @@ Lakomio развивается по модели **seller-first**: сначал�
 **Отклонение пилота от целевой ветки архитектуры (`docs/ARCHITECTURE.md:141-147`):**
 переход `quoted → awaiting_deposit → confirmed` и принятие предложения покупателем не
 реализованы. В пилоте `quoted → confirmed` выполняет кондитер с чекбоксом «клиент подтвердил
-вне платформы» (`src/features/seller/workshop-actions.ts:135-140`), а покупатель только
+вне платформы» (`src/features/seller/workshop-actions.ts:158-163`), а покупатель только
 наблюдает стадию. При подключении платежей нужно добавить `awaiting_deposit`/`expired`,
 команду принятия предложения покупателем и финансовые источники истины (Payments + Ledger),
 не ломая `order_events` и идемпотентность финансовых команд (`docs/ARCHITECTURE.md:147`).
@@ -275,7 +275,7 @@ Lakomio развивается по модели **seller-first**: сначал�
 `cancelled` переходов нет. `actor` в `order_events` в пилоте — `auth.uid()` инициатора
 (поле допускает null при удалении пользователя). `note` обязателен для `quoted`,
 `declined`, `cancelled`; для `confirmed` требуется отметка согласования, и сервер сам пишет
-`note` «Согласовано с клиентом вне платформы» (`src/features/seller/workshop-actions.ts:135-140`);
+`note` «Согласовано с клиентом вне платформы» (`src/features/seller/workshop-actions.ts:158-163`);
 для `clarification`, `in_production`, `ready`, `completed` `note` необязателен — это
 отклонение от буквального `docs/ARCHITECTURE.md:147` («записывать инициатора и причину»):
 закрыть можно отдельным решением (причина для каждого перехода в форме и `move_order`).
@@ -496,13 +496,14 @@ Orders + история переходов; платежи — Payments (поз�
 | Кабинет покупателя | RPC `my_inquiries()`, `my_inquiry_events(uuid)`, индекс `inquiries_customer_recent`, триггеры уведомлений `inquiries_notify_seller`/`order_events_notify_buyer` | 0017 | Чтение своих запросов/событий через `security definer` (`auth.uid()`); уведомления пишет только сервер; `anon` без прав |
 | Каталог | `sellers`, `products`, `product_photos`, bucket `product-photos` | 0007 | Публичное чтение только опубликованного и подтверждённого; запись — сервер |
 | Витрина/границы | проекция `sellers` для public, bucket `product-drafts`, RPC `my_application`, `apply_seller`, `review_seller` | 0008, 0009, 0011 | Заявка — authenticated с согласиями; проверка — `admin`/`moderator`; `sellers` служебные поля не читаются клиентом |
+| Настройки витрины | RPC `update_seller_profile(uuid,text,text,text)` — публичные поля `sellers` с проверками, уникальностью `slug` и аудитом `seller.profile_updated` | 0018 | Только verified-кондитер (`workshop_id`: роль + город + согласия); идемпотентно; `anon` без прав |
 | Запросы | `inquiries`; RPC `submit_inquiry` (service_role), RLS-select для подтверждённого кондитера | 0012 | Приём — только сервер после проверки сессии, согласий и лимита; чтение — кондитер |
 | Кабинет: изделия | `my_items`, `my_photos`, `save_item`, `change_item`, `attach_photo` (service_role), RPC `workshop_id` | 0013 | Функции только для владельца (`workshop_id`); фото — до 10 на изделие |
 | Календарь/заказы | `day_limits`, `order_events`, RPC `workshop_month`, `set_day_limit`, `move_order`, trigger `check_available_day` | 0014 | Только кондитер (`workshop_id`); переходы с историей и блокировкой |
 | Клиенты | `customer_notes`, RPC `my_customers`, `save_customer` | 0015 | Только кондитер; заметки недоступны напрямую (RLS `using(false)`) |
 | Рецептуры/этикетки | `private_recipes`, `product_labels`, RPC `my_recipe`, `save_recipe` (service_role) | 0016 | Рецепт — только владелец; этикетка публична только у `published` изделия |
 
-Полный список RPC — `src/types/database.ts:327-446`. Правила миграций: новая таблица — RLS
+Полный список RPC — `src/types/database.ts:327-449`. Правила миграций: новая таблица — RLS
 и политики в том же файле; `security definer` с `set search_path`; `using (true)` и
 клиентские пишущие политики запрещены (`src/lib/supabase/migrations.test.ts`).
 
@@ -524,11 +525,15 @@ Orders + история переходов; платежи — Payments (поз�
 
 Этап 3 (кабинет кондитера):
 
-- редактирование данных подтверждённой витрины (`display_name`, `about`, `slug`, `city_id`)
-  через серверную функцию с валидацией и аудитом: сейчас `apply_seller` обновляет запись
-  только из `rejected` (`0011_seller_boundaries.sql:28-31`);
-- при необходимости — отдельные RPC для настроек витрины и «повторить заявку» без потери
-  истории (аудит уже пишется).
+- настройки витрины (`SEL-07`) — **реализовано в `0018_seller_settings.sql`**
+  (SQL-тест `tests/db/seller_settings.sql`): RPC `update_seller_profile(city, slug, name,
+  about)` проверяет `workshop_id` (verified + роль + активный город + согласия), длины полей,
+  slug-правила, активность города и уникальность slug (`slug_taken`), обновляет публичные
+  поля `sellers`, пишет аудит `seller.profile_updated` только при изменении (повтор
+  идемпотентен); `apply_seller` по-прежнему обновляет заявку только из `rejected`
+  (`0011_seller_boundaries.sql:28-31`);
+- при необходимости — отдельные RPC для «повторить заявку» без потери истории (аудит уже
+  пишется).
 
 Этап 4 (админка):
 
@@ -560,7 +565,7 @@ Orders + история переходов; платежи — Payments (поз�
   (`src/domain/catalog/money.ts`); валюта по умолчанию RUB.
 - Даты — `date` без времени для даты выдачи; «сегодня» для витрины/календаря считается в
   часовом поясе города кондитера (`src/features/seller/lib/repository.ts:49-51`,
-  `workshop.tsx:207`); история операций отображается по Москве
+  `workshop.tsx:208`); история операций отображается по Москве
   (`docs/SELLER_WORKSHOP.md:15`).
 - Пользовательский текст: `brief` 3–1000, `terms`/`note` ≤ 500, `about` ≤ 2000,
   `display_name` 2–80, `slug` `^[a-z0-9]+(-[a-z0-9]+)*$` 3–60, `title` 2–120,
@@ -613,7 +618,7 @@ Next.js (App Router): RSC-страницы, Server Actions, Route Handlers /api/
 - Интеграции и адаптеры: `docs/ARCHITECTURE.md:149-158` требует внутренние интерфейсы
   (`SmsProvider`, `PaymentProvider`, `StorageProvider`, `NotificationProvider`, `AiProvider`).
   В репозитории их пока нет: Storage вызывается напрямую через Supabase
-  (`src/features/seller/workshop-actions.ts:164-180`, `src/app/api/photos/[id]/route.ts:22-25`),
+  (`src/features/seller/workshop-actions.ts:187-203`, `src/app/api/photos/[id]/route.ts:22-25`),
   SMS — через Supabase Auth. Это зафиксированный долг: новые интеграции (push этапа 5,
   платежи) вводятся только через адаптеры; перенос Storage на адаптер — до появления
   второго провайдера/требования переносимости.

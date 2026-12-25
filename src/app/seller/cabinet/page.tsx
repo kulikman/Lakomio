@@ -5,7 +5,7 @@ import { requireConsents } from "@/lib/consent-store";
 import { getCurrentRoles } from "@/lib/auth/roles";
 import type { SellerStatus } from "@/types/database";
 
-export const metadata = { title: "Кабинет кондитера" };
+export const metadata = { title: "Кабинет кондитера", robots: { index: false, follow: false } };
 
 const STATUS_TEXT: Record<SellerStatus, string> = {
   pending: "Заявка на проверке.",

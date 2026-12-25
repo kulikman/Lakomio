@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { limit } from "@/lib/rate-limit";
 import { getOwnApplication } from "./lib/repository";
+import { sellerApplicationSchema } from "./lib/schema";
 import { amount, dessert, stages, nextSteps } from "./lib/workshop";
 import { normalizePhoto } from "./lib/photo";
 
@@ -28,6 +29,7 @@ const messages: Record<string, string> = {
   photo: "Выберите статичное фото JPEG, PNG или WebP до 5 МБ и 32 Мп.",
   retry: "Слишком много загрузок. Попробуйте позже.",
   cleanup: "Карточка обновлена. Очистку файла нужно повторить на сервере.",
+  slug_taken: "Такая ссылка уже занята, выберите другую.",
 };
 function result(code: string | null) {
   const ok = code === "ok";
@@ -63,6 +65,27 @@ export async function workshopAction(form: FormData) {
       .safeParse(form.get("slots"));
     if (!day.success || !slots.success) return result("invalid");
     const { data } = await db.rpc("set_day_limit", { p_day: day.data, p_slots: slots.data });
+    return result(data);
+  }
+  if (action === "settings") {
+    const input = sellerApplicationSchema.safeParse({
+      display_name: form.get("display_name") ?? "",
+      slug: form.get("slug") ?? "",
+      about: form.get("about") ?? undefined,
+      city_id: form.get("city_id") ?? "",
+    });
+    if (!input.success) {
+      return {
+        ok: false,
+        message: input.error.issues[0]?.message ?? "Проверьте поля настроек витрины.",
+      };
+    }
+    const { data } = await db.rpc("update_seller_profile", {
+      p_city: input.data.city_id,
+      p_slug: input.data.slug,
+      p_name: input.data.display_name,
+      p_about: input.data.about ?? null,
+    });
     return result(data);
   }
   const id = z.uuid().safeParse(form.get("id"));

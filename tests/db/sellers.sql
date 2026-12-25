@@ -84,6 +84,7 @@ reset role;
 \ir workshop.sql
 \ir customers_recipes.sql
 \ir buyer.sql
+\ir seller_settings.sql
 update public.sellers set status='suspended' where slug='test-shop';
 set local role authenticated;
 do $$ begin assert not exists(select from public.inquiries); end $$;
