@@ -55,9 +55,9 @@
   заглушки правовых страниц `/legal/terms`, `/legal/personal-data`.
 - Кабинет покупателя: `/account`, `/account/requests`, `/account/requests/[id]`,
   `/account/notifications`, `/account/settings`, `/account/consents` (этап 2).
-- Кабинет кондитера: `/seller/cabinet` (заказы, календарь, изделия, клиенты, рецептура).
+- Кабинет кондитера: `/seller/cabinet` (заказы, календарь, изделия, клиенты, рецептура, настройки витрины).
 - Админка: `/admin` — очередь заявок кондитеров.
-- Миграции `0001`–`0017`, RPC кондитера и покупателя, общий словарь стадий в
+- Миграции `0001`–`0018`, RPC кондитера и покупателя, общий словарь стадий в
   `src/domain/orders/status.ts`, инварианты RLS в `src/lib/supabase/migrations.test.ts`.
 - Проверки: `pnpm verify` (lint → typecheck → format:check → knip → test → audit:prod),
   `pnpm build`, `pnpm test:smoke`, `node scripts/smoke-workshop.mjs`,

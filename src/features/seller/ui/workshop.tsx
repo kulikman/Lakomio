@@ -7,6 +7,7 @@ import type { WorkStatus } from "@/types/database";
 import { getInbox } from "../lib/repository";
 import { monthGrid, nextSteps, stageLabels } from "../lib/workshop";
 import { Inventory } from "./inventory";
+import { Settings } from "./settings";
 import { WorkForm } from "./work-form";
 import { field, primary, quiet, panel } from "./work-styles";
 
@@ -323,10 +324,25 @@ export async function Workshop({
   params: Params;
 }) {
   const tab =
-    params.tab === "clients" || params.tab === "items" || params.tab === "calendar"
+    params.tab === "clients" ||
+    params.tab === "items" ||
+    params.tab === "calendar" ||
+    params.tab === "settings"
       ? params.tab
       : "orders";
   const page = Math.min(10000, Math.max(1, parseInt(params.page ?? "1", 10) || 1));
+  let newRequests = 0;
+  try {
+    const db = await createClient();
+    const { count } = await db
+      .from("inquiries")
+      .select("id", { count: "exact", head: true })
+      .eq("seller_id", seller)
+      .eq("stage", "request_submitted");
+    newRequests = count ?? 0;
+  } catch {
+    newRequests = 0;
+  }
   return (
     <div className="mt-4 text-[#3A211B]">
       <Link className="font-bold text-[#9F3040] underline" href={`/catalog/${slug}`}>
@@ -338,6 +354,7 @@ export async function Workshop({
           calendar: "Календарь",
           items: "Изделия",
           clients: "Клиенты",
+          settings: "Настройки",
         }).map(([id, label]) => (
           <Link
             aria-current={tab === id ? "page" : undefined}
@@ -346,10 +363,20 @@ export async function Workshop({
             className={tab === id ? primary : quiet}
           >
             {label}
+            {id === "orders" && newRequests > 0 ? (
+              <span
+                className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#B93A4B] px-1.5 py-0.5 text-xs text-white"
+                aria-label={`Новых запросов: ${newRequests}`}
+              >
+                {newRequests}
+              </span>
+            ) : null}
           </Link>
         ))}
       </nav>
-      {tab === "clients" ? (
+      {tab === "settings" ? (
+        <Settings />
+      ) : tab === "clients" ? (
         <Customers
           page={page}
           customer={params.client}
