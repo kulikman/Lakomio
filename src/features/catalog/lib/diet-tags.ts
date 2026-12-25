@@ -8,9 +8,9 @@ import type { DietTag } from "@/types/database";
  */
 export const DIET_TAG_LABELS: Record<DietTag, string> = {
   sugar_free: "Без сахара",
-  vegan: "Веганские",
+  vegan: "Веганское",
   pp: "ПП",
-  lenten: "Постные",
+  lenten: "Постное",
   gluten_free: "Без глютена",
   diabetic: "Для диабетиков",
 };

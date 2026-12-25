@@ -1,6 +1,5 @@
 /** Catalog pagination limits, shared by the repository and the page. */
 export const CATALOG_PAGE_SIZE = 20;
-export const CATALOG_MAX_LIMIT = 100;
 export const CATALOG_MAX_PAGE = 10_000;
 
 /**

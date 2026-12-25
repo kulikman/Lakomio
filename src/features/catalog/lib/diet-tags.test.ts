@@ -14,4 +14,9 @@ describe("dietTagLabel", () => {
   it("не падает на неизвестном значении", () => {
     expect(dietTagLabel("keto")).toBe("keto");
   });
+
+  it("подписывает метку на карточке одного изделия в среднем роде", () => {
+    expect(dietTagLabel("vegan")).toBe("Веганское");
+    expect(dietTagLabel("lenten")).toBe("Постное");
+  });
 });
