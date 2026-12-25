@@ -47,6 +47,7 @@ export {
   formatDateRu,
   formatMoscow,
   maskPhone,
+  moscowDayRange,
   parseAdminPage,
   shortId,
 } from "./lib/presentation";

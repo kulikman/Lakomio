@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { AppRole, ProductStatus, SellerStatus, Tables, WorkStatus } from "@/types/database";
 
-import { ADMIN_PAGE_SIZE, AUDIT_PAGE_SIZE, cleanSearch } from "./presentation";
+import { ADMIN_PAGE_SIZE, AUDIT_PAGE_SIZE, cleanSearch, moscowDayRange } from "./presentation";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -287,21 +287,15 @@ export async function listAdminInquiries(
     query = query.eq("stage", filters.stage as WorkStatus);
   }
   if (filters.date && DATE_RE.test(filters.date)) query = query.eq("event_date", filters.date);
-  if (filters.created && DATE_RE.test(filters.created)) {
-    const start = new Date(`${filters.created}T00:00:00+03:00`);
-    if (!Number.isNaN(start.getTime())) {
-      const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-      query = query.gte("created_at", start.toISOString()).lt("created_at", end.toISOString());
-    }
+  if (filters.created) {
+    const range = moscowDayRange(filters.created);
+    if (range) query = query.gte("created_at", range.start).lt("created_at", range.end);
   }
   const term = cleanSearch(filters.seller);
   if (term) {
-    let sellerQuery = supabase
-      .from("sellers")
-      .select("id")
-      .or(`display_name.ilike.%${term}%,slug.ilike.%${term}%`);
-    if (UUID_RE.test(term)) sellerQuery = sellerQuery.or(`id.eq.${term}`);
-    const { data: sellers } = await sellerQuery;
+    const conditions = [`display_name.ilike.%${term}%`, `slug.ilike.%${term}%`];
+    if (UUID_RE.test(term)) conditions.push(`id.eq.${term}`);
+    const { data: sellers } = await supabase.from("sellers").select("id").or(conditions.join(","));
     const ids = (sellers ?? []).map((seller) => seller.id);
     if (ids.length === 0) return { rows: [], hasMore: false };
     query = query.in("seller_id", ids);
@@ -421,13 +415,13 @@ export async function listAdminAudit(
   }
   if (filters.actor && UUID_RE.test(filters.actor)) query = query.eq("user_id", filters.actor);
   if (filters.resource) query = query.eq("resource", filters.resource.trim());
-  if (filters.from && DATE_RE.test(filters.from)) {
-    const start = new Date(`${filters.from}T00:00:00+03:00`);
-    if (!Number.isNaN(start.getTime())) query = query.gte("created_at", start.toISOString());
+  if (filters.from) {
+    const range = moscowDayRange(filters.from);
+    if (range) query = query.gte("created_at", range.start);
   }
-  if (filters.to && DATE_RE.test(filters.to)) {
-    const end = new Date(`${filters.to}T23:59:59.999+03:00`);
-    if (!Number.isNaN(end.getTime())) query = query.lte("created_at", end.toISOString());
+  if (filters.to) {
+    const range = moscowDayRange(filters.to);
+    if (range) query = query.lt("created_at", range.end);
   }
   const from = (page - 1) * AUDIT_PAGE_SIZE;
   const { data, error } = await query.range(from, from + AUDIT_PAGE_SIZE);
@@ -465,6 +459,7 @@ export interface AdminContentFilters {
   q?: string;
   seller?: string;
   label?: string;
+  published?: string;
   page?: number;
 }
 
@@ -501,14 +496,15 @@ export async function listAdminContent(
     .order("id", { ascending: true });
   const term = cleanSearch(filters.q);
   if (term) query = query.ilike("title", `%${term}%`);
+  if (filters.published) {
+    const range = moscowDayRange(filters.published);
+    if (range) query = query.gte("published_at", range.start).lt("published_at", range.end);
+  }
   const sellerTerm = cleanSearch(filters.seller);
   if (sellerTerm) {
-    let sellerQuery = supabase
-      .from("sellers")
-      .select("id")
-      .or(`display_name.ilike.%${sellerTerm}%,slug.ilike.%${sellerTerm}%`);
-    if (UUID_RE.test(sellerTerm)) sellerQuery = sellerQuery.or(`id.eq.${sellerTerm}`);
-    const { data: sellers } = await sellerQuery;
+    const conditions = [`display_name.ilike.%${sellerTerm}%`, `slug.ilike.%${sellerTerm}%`];
+    if (UUID_RE.test(sellerTerm)) conditions.push(`id.eq.${sellerTerm}`);
+    const { data: sellers } = await supabase.from("sellers").select("id").or(conditions.join(","));
     const ids = (sellers ?? []).map((seller) => seller.id);
     if (ids.length === 0) return { rows: [], hasMore: false };
     query = query.in("seller_id", ids);

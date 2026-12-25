@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanSearch, formatDateRu, maskPhone, parseAdminPage, shortId } from "./presentation";
+import {
+  cleanSearch,
+  formatDateRu,
+  maskPhone,
+  moscowDayRange,
+  parseAdminPage,
+  shortId,
+} from "./presentation";
 
 describe("admin presentation helpers", () => {
   it("маскирует телефон", () => {
@@ -20,5 +27,13 @@ describe("admin presentation helpers", () => {
     expect(parseAdminPage("999999")).toBe(10000);
     expect(formatDateRu("2026-12-31")).toBe("31.12.2026");
     expect(shortId("11111111-1111-4111-8111-111111111111")).toBe("11111111");
+  });
+
+  it("строит московские сутки для фильтров по дате", () => {
+    expect(moscowDayRange("2026-12-25")).toEqual({
+      start: "2026-12-24T21:00:00.000Z",
+      end: "2026-12-25T21:00:00.000Z",
+    });
+    expect(moscowDayRange("bad")).toBeNull();
   });
 });
