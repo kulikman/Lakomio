@@ -20,7 +20,7 @@ export async function submitApplication(
 ): Promise<SellerApplicationState> {
   const user = await requireUser();
 
-  await requireConsents(user.id);
+  await requireConsents(user.id, "/seller/cabinet");
   const parsed = sellerApplicationSchema.safeParse({
     display_name: formData.get("display_name"),
     slug: formData.get("slug"),

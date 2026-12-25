@@ -6,6 +6,7 @@ import {
   maskPhone,
   moscowDayRange,
   parseAdminPage,
+  safeExternalUrl,
   shortId,
 } from "./presentation";
 
@@ -27,6 +28,16 @@ describe("admin presentation helpers", () => {
     expect(parseAdminPage("999999")).toBe(10000);
     expect(formatDateRu("2026-12-31")).toBe("31.12.2026");
     expect(shortId("11111111-1111-4111-8111-111111111111")).toBe("11111111");
+  });
+
+  it("пропускает только http(s)-ссылки для аватара", () => {
+    expect(safeExternalUrl("https://example.ru/avatar.webp")).toBe(
+      "https://example.ru/avatar.webp"
+    );
+    expect(safeExternalUrl("http://example.ru/a.png")).toBe("http://example.ru/a.png");
+    expect(safeExternalUrl("javascript:alert(1)")).toBeNull();
+    expect(safeExternalUrl("data:image/png;base64,abc")).toBeNull();
+    expect(safeExternalUrl(null)).toBeNull();
   });
 
   it("строит московские сутки для фильтров по дате", () => {

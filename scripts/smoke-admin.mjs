@@ -11,6 +11,7 @@ const sellerVerified = "10000000-0000-4000-8000-000000000002";
 const cityId = "44444444-4444-4444-8444-444444444444";
 const inquiryId = "55555555-5555-4555-8555-555555555555";
 const productId = "66666666-6666-4666-8666-666666666666";
+const archivedProductId = "66666666-6666-4666-8666-666666666667";
 const photoId = "77777777-7777-4777-8777-777777777777";
 const user = { id: adminId, aud: "authenticated", role: "authenticated", phone: "+79990000004" };
 const auth = {
@@ -84,8 +85,24 @@ const inquiries = [
   },
 ];
 const events = [
-  { id: 1, inquiry_id: inquiryId, stage: "clarification", price_kopecks: null, note: null, created_at: "2026-12-20T10:30:00Z", actor: userId },
-  { id: 2, inquiry_id: inquiryId, stage: "quoted", price_kopecks: 250000, note: "Условия", created_at: "2026-12-20T11:00:00Z", actor: userId },
+  {
+    id: 1,
+    inquiry_id: inquiryId,
+    stage: "clarification",
+    price_kopecks: null,
+    note: null,
+    created_at: "2026-12-20T10:30:00Z",
+    actor: userId,
+  },
+  {
+    id: 2,
+    inquiry_id: inquiryId,
+    stage: "quoted",
+    price_kopecks: 250000,
+    note: "Условия",
+    created_at: "2026-12-20T11:00:00Z",
+    actor: userId,
+  },
 ];
 const products = [
   {
@@ -102,6 +119,20 @@ const products = [
     published_at: "2026-12-21T10:00:00Z",
     created_at: "2026-12-21T09:00:00Z",
   },
+  {
+    id: archivedProductId,
+    seller_id: sellerVerified,
+    slug: "arhivnyi",
+    title: "Архивный торт",
+    description: "Архивное изделие с подтверждённой этикеткой",
+    price_kopecks: 150000,
+    weight_grams: 900,
+    portions: 6,
+    lead_time_hours: 24,
+    status: "archived",
+    published_at: null,
+    created_at: "2026-12-20T09:00:00Z",
+  },
 ];
 const photos = [
   {
@@ -115,6 +146,12 @@ const photos = [
 ];
 const labels = [
   { product_id: productId, composition: "Вишня, сливки", allergens: "Молоко", nutrition: null },
+  {
+    product_id: archivedProductId,
+    composition: "Шоколад, сливки",
+    allergens: "Молоко",
+    nutrition: null,
+  },
 ];
 const audits = [
   {
@@ -136,7 +173,11 @@ const audits = [
 ];
 const consents = [
   { consent_type: "terms", document_version: "2026-12-13", accepted_at: "2026-12-01T10:00:00Z" },
-  { consent_type: "personal_data", document_version: "2026-12-13", accepted_at: "2026-12-01T10:00:00Z" },
+  {
+    consent_type: "personal_data",
+    document_version: "2026-12-13",
+    accepted_at: "2026-12-01T10:00:00Z",
+  },
 ];
 
 function parseList(value) {
@@ -165,7 +206,10 @@ function filterRows(rows, search) {
     } else if (value.startsWith("lte.")) {
       result = result.filter((row) => String(row[field]) <= value.slice(4));
     } else if (value.startsWith("like.")) {
-      const pattern = value.slice(5).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*");
+      const pattern = value
+        .slice(5)
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        .replace(/%/g, ".*");
       result = result.filter((row) => new RegExp("^" + pattern + "$").test(String(row[field])));
     }
   }
@@ -203,20 +247,32 @@ const api = createServer(async (req, res) => {
 
   if (path === "/auth/v1/user") {
     if (req.headers.authorization === "Bearer buyer-only") {
-      return send({ id: "00000000-0000-4000-8000-000000000005", aud: "authenticated", role: "authenticated" });
+      return send({
+        id: "00000000-0000-4000-8000-000000000005",
+        aud: "authenticated",
+        role: "authenticated",
+      });
     }
-    if (req.headers.authorization !== "Bearer test-only") return send({ message: "no session" }, 401);
+    if (req.headers.authorization !== "Bearer test-only")
+      return send({ message: "no session" }, 401);
     return send(user);
   }
   if (path.startsWith("/storage/v1/object/")) {
     res.setHeader("Content-Type", "image/webp");
-    return res.end(Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/vuUAAA=", "base64"));
+    return res.end(
+      Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/vuUAAA=", "base64")
+    );
   }
   if (path === "/rest/v1/rpc/admin_find_users") {
     const q = JSON.parse(body || "{}").p_query ?? "";
     if (!q.trim()) return send([]);
     return send([
-      { id: userId, display_name: "Алёна", masked_phone: "+7 ••• ••• 45 67", created_at: "2026-12-01T10:00:00Z" },
+      {
+        id: userId,
+        display_name: "Алёна",
+        masked_phone: "+7 ••• ••• 45 67",
+        created_at: "2026-12-01T10:00:00Z",
+      },
     ]);
   }
   if (path === "/rest/v1/rpc/admin_user_card") {
@@ -284,7 +340,13 @@ const api = createServer(async (req, res) => {
   }
   if (path === "/rest/v1/profiles") return sendRows(filterRows(profiles, search));
   if (path === "/rest/v1/user_roles") return sendRows(filterRows(roles, search));
-  if (path === "/rest/v1/user_consents") return sendRows(filterRows(consents.map((c) => ({ ...c, user_id: userId })), search));
+  if (path === "/rest/v1/user_consents")
+    return sendRows(
+      filterRows(
+        consents.map((c) => ({ ...c, user_id: userId })),
+        search
+      )
+    );
   if (path === "/rest/v1/cities") return sendRows(filterRows(cities, search));
   if (path === "/rest/v1/sellers") return sendRows(paginate(filterRows(sellers, search), search));
   if (path === "/rest/v1/inquiries") {
@@ -344,7 +406,11 @@ try {
       guestBody.includes("/login?to=/admin")
   );
   const buyerAuth = {
-    user: { id: "00000000-0000-4000-8000-000000000005", aud: "authenticated", role: "authenticated" },
+    user: {
+      id: "00000000-0000-4000-8000-000000000005",
+      aud: "authenticated",
+      role: "authenticated",
+    },
     access_token: "buyer-only",
     refresh_token: "buyer-only",
     expires_at: Math.floor(Date.now() / 1000) + 3600,
@@ -353,7 +419,9 @@ try {
   const buyerCookie = "base64-" + Buffer.from(JSON.stringify(buyerAuth)).toString("base64url");
   const buyerRes = await fetch(app + "/admin", { headers: { cookie: key + "=" + buyerCookie } });
   const buyerBody = await buyerRes.text();
-  assert.ok(buyerRes.status === 404 || buyerBody.includes("404") || buyerBody.includes("не найдена"));
+  assert.ok(
+    buyerRes.status === 404 || buyerBody.includes("404") || buyerBody.includes("не найдена")
+  );
   const guestPhoto = await fetch(app + "/admin/content/photo/" + photoId);
   assert.equal(guestPhoto.status, 404);
 
@@ -382,6 +450,14 @@ try {
   const queueHtml = await queueRes.text();
   assert.ok(queueHtml.includes("Домашние торты"));
   assert.ok(queueHtml.includes("Волгоград"));
+
+  const archivedRes = await fetch(app + "/admin/content?product=" + archivedProductId, {
+    headers,
+  });
+  const archivedHtml = await archivedRes.text();
+  assert.equal(archivedRes.status, 200);
+  assert.ok(archivedHtml.includes("В архиве"));
+  assert.ok(!archivedHtml.includes("На витрине ↗"), "archived product must not link to storefront");
 
   const photoRes = await fetch(app + "/admin/content/photo/" + photoId, { headers });
   assert.equal(photoRes.status, 200);

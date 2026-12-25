@@ -15,6 +15,8 @@ import { getCatalogPage, ProductCard } from "@/features/catalog";
 import { getCurrentRoles } from "@/lib/auth/roles";
 import { logger } from "@/lib/logger";
 
+export const dynamic = "force-dynamic";
+
 const benefits = [
   {
     icon: BadgeCheck,

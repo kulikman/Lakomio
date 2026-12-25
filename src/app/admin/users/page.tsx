@@ -10,6 +10,7 @@ import {
   revealUserPhone,
   ROLE_LABELS,
   ROLE_VALUES,
+  safeExternalUrl,
   setUserRole,
   type AdminUserSearchRow,
 } from "@/features/admin";
@@ -34,6 +35,7 @@ export default async function AdminUsersPage({
 
   let card = null;
   if (userId) card = await getAdminUserCard(userId);
+  const avatarUrl = card ? safeExternalUrl(card.avatar_url) : null;
 
   let results: AdminUserSearchRow[] | null = null;
   let searchError = false;
@@ -110,11 +112,11 @@ export default async function AdminUsersPage({
                   Город: {card.city_name ?? "не выбран"} · Регистрация:{" "}
                   {formatMoscow(card.created_at)}
                 </p>
-                {card.avatar_url ? (
+                {avatarUrl ? (
                   <p className="mt-1 text-sm">
                     Аватар:{" "}
                     <a
-                      href={card.avatar_url}
+                      href={avatarUrl}
                       target="_blank"
                       rel="noreferrer"
                       className="text-primary underline"
