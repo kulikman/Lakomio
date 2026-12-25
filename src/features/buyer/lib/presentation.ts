@@ -1,3 +1,4 @@
+import { returnPath } from "@/lib/consent";
 import type { WorkStatus } from "@/types/database";
 
 export type InquiryFilter = "active" | "completed" | "closed" | "all";
@@ -43,6 +44,14 @@ export function maskPhone(phone: string | null | undefined): string {
   if (!phone || !/^\+\d{10,15}$/.test(phone)) return "—";
   const tail = phone.slice(-4);
   return `${phone.slice(0, 2)} ••• ••• ${tail.slice(0, 2)} ${tail.slice(2)}`;
+}
+
+/** Allows only internal notification destinations; broken href stays inside the cabinet. */
+export function notificationTarget(value: unknown): string {
+  if (value === "/seller/cabinet?tab=orders") return value;
+  const path = returnPath(value);
+  if (path === "/catalog" && value !== "/catalog") return "/account/notifications";
+  return path;
 }
 
 export function formatDateRu(isoDate: string): string {

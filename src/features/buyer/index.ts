@@ -35,6 +35,7 @@ export {
   formatDateRu,
   formatDateTimeMoscow,
   maskPhone,
+  notificationTarget,
   parseBuyerPage,
   parseInquiryFilter,
 } from "./lib/presentation";

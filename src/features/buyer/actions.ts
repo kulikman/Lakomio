@@ -1,14 +1,15 @@
 "use server";
 
+import type { Route } from "next";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { returnPath } from "@/lib/consent";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
 import { requireBuyerUser } from "./lib/guard";
+import { notificationTarget } from "./lib/presentation";
 import type { ProfileFormState } from "./lib/state";
 
 export async function saveProfile(
@@ -93,7 +94,7 @@ export async function openNotification(formData: FormData): Promise<void> {
   revalidatePath("/account/notifications");
   revalidatePath("/account");
   const rawHref = formData.get("href");
-  redirect(returnPath(typeof rawHref === "string" ? rawHref : null));
+  redirect(notificationTarget(typeof rawHref === "string" ? rawHref : null) as Route);
 }
 
 export async function signOut(): Promise<void> {

@@ -20,7 +20,7 @@ export function RequestCard({ inquiry }: { inquiry: BuyerInquiry }): React.React
       </div>
       <p className="text-muted-foreground mt-2 text-sm">
         Выдача {formatDateRu(inquiry.event_date)} · Порций — {inquiry.portions}
-        {inquiry.price_kopecks
+        {inquiry.price_kopecks !== null
           ? ` · ${formatKopecks({ amountKopecks: inquiry.price_kopecks, currency: "RUB" })}`
           : ""}
       </p>
