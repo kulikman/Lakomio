@@ -239,7 +239,11 @@ try {
   await context.addCookies([{ name: key, value: cookie, url: app }]);
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: app });
   const page = await context.newPage();
-  page.on("pageerror", (e) => console.log(e.message.slice(0, 200)));
+  const browserErrors = [];
+  page.on("pageerror", (error) => browserErrors.push("pageerror: " + error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") browserErrors.push("console: " + message.text());
+  });
   page.setDefaultTimeout(15000);
 
   const consentUrl = app + "/consent?to=%2Fseller%2Fcabinet";
@@ -400,10 +404,15 @@ try {
       await offer.click();
       const sheet = page.getByRole("dialog", { name: "Записать предложение" });
       await sheet.waitFor();
-      await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
+      await page.evaluate(() =>
+        Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {})))
+      );
       await page.screenshot({ path: "/tmp/lakomio-app-workshop-panel.png" });
 
-      assert.equal(await sheet.evaluate((node) => getComputedStyle(node).animationDuration), "0.25s");
+      assert.equal(
+        await sheet.evaluate((node) => getComputedStyle(node).animationDuration),
+        "0.25s"
+      );
       await page.keyboard.press("Escape");
       await sheet.waitFor({ state: "hidden" });
       assert.equal(await offer.evaluate((node) => node === document.activeElement), true);
@@ -423,12 +432,14 @@ try {
       await page.getByText("Цена предложена", { exact: true }).waitFor();
       assert.equal(data["/rest/v1/inquiries"][0].price_kopecks, 480000);
       await page.getByText("Торт с вишней, выдача в 15:00.", { exact: true }).waitFor();
-
     }
     if (tab === "settings") {
       await page.getByRole("button", { name: "Скопировать ссылку" }).click();
       await page.getByRole("button", { name: "Скопировано" }).waitFor();
-      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), app + "/catalog/anna");
+      assert.equal(
+        await page.evaluate(() => navigator.clipboard.readText()),
+        app + "/catalog/anna"
+      );
       await page.getByLabel("Название витрины").fill("Пирожные Анны NEW");
       await page.getByLabel("Ссылка на витрину").fill("anna-new");
       await page.getByLabel("О себе").fill("Новое описание");
@@ -439,6 +450,7 @@ try {
       assert.equal(data["/rest/v1/rpc/my_application"][0].about, "Новое описание");
     }
   }
+  assert.deepEqual(browserErrors, [], "browser errors: " + browserErrors.join("; "));
   console.log("browser passed");
 } finally {
   await browser?.close();

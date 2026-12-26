@@ -672,7 +672,14 @@ try {
   const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
   await context.addCookies([{ name: key, value: cookie, url: app }]);
   const page = await context.newPage();
-  page.on("pageerror", (error) => console.log("PAGEERROR", error.message.slice(0, 200)));
+  const browserErrors = [];
+  const watch = (target) => {
+    target.on("pageerror", (error) => browserErrors.push("pageerror: " + error.message));
+    target.on("console", (message) => {
+      if (message.type() === "error") browserErrors.push("console: " + message.text());
+    });
+  };
+  watch(page);
   page.setDefaultTimeout(15000);
 
   const accountEntries = {};
@@ -704,6 +711,7 @@ try {
     const loginContext = await browser.newContext();
     try {
       const login = await loginContext.newPage();
+      watch(login);
       login.setDefaultTimeout(15000);
       await login.goto(app + "/admin", { waitUntil: "networkidle" });
       await login.waitForURL(
@@ -819,6 +827,7 @@ try {
   await page.getByRole("button", { name: "Приостановить" }).click();
   await page.getByText("Кондитер приостановлен.").waitFor();
   assert.equal(sellers.find((item) => item.id === sellerVerified).status, "suspended");
+  assert.deepEqual(browserErrors, [], "browser errors: " + browserErrors.join("; "));
   console.log("admin browser passed");
 } finally {
   child.kill();
