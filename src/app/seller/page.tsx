@@ -1,3 +1,4 @@
+import { buttonVariants } from "@/components/ui/button";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BadgeCheck, Pencil, Store } from "lucide-react";
@@ -63,8 +64,8 @@ export default function SellerPage(): React.ReactElement {
     <section className="px-4 py-14 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl space-y-16">
         <div className="max-w-3xl">
-          <p className="text-primary font-extrabold">Lakomio Seller</p>
-          <h1 className="text-foreground mt-3 text-5xl font-extrabold tracking-[-0.05em] sm:text-6xl">
+          <p className="text-primary font-bold">Lakomio Seller</p>
+          <h1 className="text-foreground mt-3 text-5xl font-bold tracking-[-0.05em] sm:text-6xl">
             Создавай. Продавай. Расти.
           </h1>
           <p className="text-muted-foreground mt-5 text-xl leading-8">
@@ -73,21 +74,20 @@ export default function SellerPage(): React.ReactElement {
         </div>
 
         <div className="grid gap-5 md:grid-cols-3">
-          {steps.map(({ icon: Icon, title, text }, index) => (
+          {steps.map(({ icon: Icon, title, text }) => (
             <article key={title} className="border-border bg-card rounded-3xl border p-6">
-              <span className="text-accent text-sm font-extrabold">0{index + 1}</span>
               <Icon className="text-primary mt-6 size-7" aria-hidden />
-              <h2 className="text-foreground mt-4 text-xl font-extrabold">{title}</h2>
+              <h2 className="text-foreground mt-4 text-xl font-bold">{title}</h2>
               <p className="text-muted-foreground mt-2 leading-7">{text}</p>
             </article>
           ))}
         </div>
 
         <section aria-labelledby="cabinet-features">
-          <p className="text-primary text-sm font-extrabold tracking-widest uppercase">Кабинет</p>
+          <p className="text-primary text-sm font-bold tracking-widest uppercase">Кабинет</p>
           <h2
             id="cabinet-features"
-            className="text-foreground mt-2 text-3xl font-extrabold tracking-tight"
+            className="text-foreground mt-2 text-3xl font-bold tracking-tight"
           >
             Что в кабинете
           </h2>
@@ -108,7 +108,7 @@ export default function SellerPage(): React.ReactElement {
           className="border-border bg-card rounded-3xl border p-6 sm:p-8"
           aria-labelledby="rules"
         >
-          <h2 id="rules" className="text-foreground text-2xl font-extrabold">
+          <h2 id="rules" className="text-foreground text-2xl font-bold">
             Кому подходит и правила
           </h2>
           <ul className="text-muted-foreground mt-4 list-disc space-y-2 pl-5 leading-7">
@@ -120,13 +120,13 @@ export default function SellerPage(): React.ReactElement {
         </section>
 
         <section aria-labelledby="faq">
-          <h2 id="faq" className="text-foreground text-3xl font-extrabold tracking-tight">
+          <h2 id="faq" className="text-foreground text-3xl font-bold tracking-tight">
             Частые вопросы
           </h2>
           <div className="mt-6 space-y-3">
             {faq.map((item) => (
               <details key={item.question} className="border-border bg-card rounded-2xl border p-5">
-                <summary className="cursor-pointer font-extrabold">{item.question}</summary>
+                <summary className="cursor-pointer font-bold">{item.question}</summary>
                 <p className="text-muted-foreground mt-3 leading-7">{item.answer}</p>
               </details>
             ))}
@@ -136,7 +136,7 @@ export default function SellerPage(): React.ReactElement {
         <div>
           <Link
             href="/seller/cabinet"
-            className="bg-foreground text-background inline-flex rounded-full px-7 py-4 font-extrabold"
+            className={buttonVariants({ variant: "default", size: "lg", className: "" })}
           >
             Открыть кабинет
           </Link>

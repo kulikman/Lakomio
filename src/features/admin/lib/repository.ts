@@ -596,6 +596,7 @@ export async function getAdminProduct(id: string): Promise<AdminProductDetail | 
       "id, seller_id, slug, title, description, price_kopecks, weight_grams, portions, lead_time_hours, status, published_at, created_at"
     )
     .eq("id", id)
+    .in("status", ["published", "archived"])
     .maybeSingle();
   if (error) throw new Error("Не удалось загрузить изделие.");
   if (!data) return null;

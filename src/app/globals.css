@@ -34,11 +34,13 @@
 :root {
   --background: #fff4e4;
   --foreground: #3a211b;
-  --card: #fff9f0;
+  --card: #ffffff;
   --card-foreground: #3a211b;
-  --primary: #b93a4b;
+  --primary: #852e42;
   --primary-foreground: #ffffff;
-  --secondary: #f4e2ce;
+  --primary-hover: #72263a;
+  --primary-pressed: #632032;
+  --secondary: #f4e6e8;
   --secondary-foreground: #3a211b;
   --muted: #f6e9da;
   --muted-foreground: #6a3f32;
@@ -48,9 +50,9 @@
   --success: #247a4d;
   --warning: #a15c12;
   --info: #386f82;
-  --border: rgb(58 33 27 / 12%);
-  --input: rgb(58 33 27 / 16%);
-  --ring: #b93a4b;
+  --border: #e5e3de;
+  --input: #94867d;
+  --ring: #852e42;
   --radius: 0.85rem;
 }
 
@@ -80,5 +82,177 @@
     color: black;
     border: 0;
     break-inside: avoid;
+  }
+}
+
+/* Chocolate Atelier workspaces share a light, opaque control palette. */
+[data-workspace],
+body:has([data-workspace="seller"], [data-workspace="admin"]) {
+  --background: #fbfaf7;
+  --card: #ffffff;
+  --primary: #852e42;
+  --primary-foreground: #ffffff;
+  --secondary: #f4e6e8;
+  --secondary-foreground: #493932;
+  --muted: #f1f1ef;
+  --muted-foreground: #6a5148;
+  --border: #e5e3de;
+  --input: #94867d;
+  --ring: #852e42;
+  color-scheme: light;
+}
+[data-workspace="admin"],
+body:has([data-workspace="admin"]) {
+  --background: #f7f8f9;
+}
+[data-workspace] {
+  background: var(--background);
+}
+[data-workspace] :is(h1, h2, h3) {
+  font-weight: 700;
+}
+[data-workspace] :is(button, summary),
+[data-workspace] nav a {
+  min-height: 44px;
+  font-weight: 600;
+}
+[data-workspace] button,
+[data-workspace] .workspace-primary,
+[data-workspace] .workspace-quiet {
+  border-radius: 14px;
+  transition:
+    background-color 140ms ease,
+    transform 140ms ease;
+}
+[data-workspace] button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+[data-workspace] :is(button, summary, a):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+[data-workspace] :is([data-variant="default"], .workspace-primary):hover:not(:disabled) {
+  background: #72263a;
+}
+[data-workspace] [data-variant="outline"] {
+  border-color: var(--input);
+  background: var(--card);
+}
+[data-workspace] [data-variant="destructive"] {
+  background: #a22d36;
+  color: #ffffff;
+}
+.workspace-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgb(41 27 24 / 32%);
+  animation: workspace-veil 200ms ease-out;
+}
+.workspace-panel {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 61;
+  max-height: calc(100dvh - 20px);
+  overflow-y: auto;
+  padding: 24px 20px max(24px, env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--card);
+  animation: workspace-enter 250ms cubic-bezier(0.2, 0, 0, 1);
+}
+.workspace-panel[data-state="closed"] {
+  animation: workspace-exit 160ms ease-in;
+}
+.workspace-overlay[data-state="closed"] {
+  animation: workspace-veil 160ms ease-in reverse;
+}
+@keyframes workspace-enter {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes workspace-exit {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes workspace-veil {
+  from {
+    opacity: 0;
+  }
+}
+@media (min-width: 721px) {
+  .workspace-panel {
+    inset: 0 0 0 auto;
+    width: 440px;
+    max-height: 100dvh;
+    border-radius: 0;
+    animation-name: workspace-enter-desktop;
+  }
+  .workspace-panel[data-state="closed"] {
+    animation-name: workspace-exit-desktop;
+  }
+  @keyframes workspace-enter-desktop {
+    from {
+      opacity: 0;
+      transform: translateX(20px);
+    }
+  }
+  @keyframes workspace-exit-desktop {
+    to {
+      opacity: 0;
+      transform: translateX(20px);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-panel,
+  .workspace-overlay,
+  [data-workspace] button {
+    animation: none;
+    transition: none;
+  }
+}
+
+[data-workspace] nav [aria-current="page"] {
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+
+/* Shared public controls and restrained feedback use the workspace motion scale. */
+.site-menu {
+  display: flex;
+  flex-direction: column;
+}
+a:focus-visible,
+summary:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+.site-product,
+.site-feature {
+  transition: transform 160ms ease-out;
+}
+.site-product:focus-within,
+.site-feature:focus-visible {
+  border-color: var(--ring);
+}
+@media (hover: hover) {
+  .site-product:hover,
+  .site-feature:hover {
+    transform: translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-product,
+  .site-feature {
+    transition: none;
+    transform: none;
   }
 }

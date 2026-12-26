@@ -1,3 +1,4 @@
+import { ActionPanel } from "@/components/ui/action-panel";
 import { RecipePage } from "./recipe";
 import { Customers } from "./customers";
 import Link from "next/link";
@@ -76,10 +77,9 @@ function Move({ id, from, to }: { id: string; from: WorkStatus; to: WorkStatus }
     </WorkForm>
   );
   return cancel || to === "quoted" || to === "confirmed" ? (
-    <details className="w-full rounded-xl bg-[#FFF4E4] px-4 py-3 text-sm">
-      <summary className="cursor-pointer font-bold in-open:mb-3">{verbs[to]}</summary>
+    <ActionPanel title={verbs[to]} danger={cancel}>
       {form}
-    </details>
+    </ActionPanel>
   ) : (
     form
   );

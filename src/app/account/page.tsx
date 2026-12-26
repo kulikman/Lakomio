@@ -35,6 +35,12 @@ export default async function AccountOverviewPage(): Promise<React.ReactElement>
     ? (cities.find((city) => city.id === profile.city_id)?.name ?? null)
     : null;
   const latest = inquiries.slice(0, 3);
+  const adminEntry =
+    user.roles.includes("admin") || user.roles.includes("moderator")
+      ? "/admin"
+      : user.roles.includes("support") || user.roles.includes("finance")
+        ? "/admin/inquiries"
+        : null;
 
   return (
     <div className="space-y-8">
@@ -124,12 +130,9 @@ export default async function AccountOverviewPage(): Promise<React.ReactElement>
           Кабинет кондитера
         </Link>
       ) : null}
-      {user.roles.some(
-        (role) =>
-          role === "admin" || role === "moderator" || role === "support" || role === "finance"
-      ) ? (
+      {adminEntry ? (
         <Link
-          href="/admin"
+          href={adminEntry}
           className="border-border inline-block rounded-full border px-4 py-2 text-sm font-bold"
         >
           Админка

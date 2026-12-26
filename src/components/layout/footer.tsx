@@ -5,17 +5,17 @@ import { routes } from "@/config/routes";
 
 export function Footer(): React.ReactElement {
   return (
-    <footer className="border-border bg-card/60 mt-auto border-t">
+    <footer className="border-border bg-card mt-auto border-t">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-3 lg:px-8">
         <div>
           <LakomioLogo />
-          <p className="text-foreground mt-4 font-extrabold">Лакомио — лучшие десерты рядом.</p>
+          <p className="text-foreground mt-4 font-semibold">Лакомио — лучшие десерты рядом.</p>
           <p className="text-muted-foreground mt-2 text-sm leading-6">
             Витрины кондитеров и индивидуальные запросы на десерты.
           </p>
         </div>
         <div>
-          <h2 className="text-sm font-extrabold tracking-wide uppercase">Разделы</h2>
+          <h2 className="text-sm font-semibold tracking-wide uppercase">Разделы</h2>
           <ul className="mt-3 space-y-2 text-sm">
             <li>
               <Link
@@ -36,7 +36,7 @@ export function Footer(): React.ReactElement {
           </ul>
         </div>
         <div>
-          <h2 className="text-sm font-extrabold tracking-wide uppercase">Документы</h2>
+          <h2 className="text-sm font-semibold tracking-wide uppercase">Документы</h2>
           <ul className="mt-3 space-y-2 text-sm">
             <li>
               <Link

@@ -1,4 +1,5 @@
 "use client";
+import { buttonVariants } from "@/components/ui/button";
 
 import Link from "next/link";
 import { useEffect } from "react";
@@ -20,9 +21,7 @@ export default function CatalogError({
     <section className="flex flex-1 items-center justify-center px-4 py-20">
       <div className="border-border bg-card max-w-lg rounded-3xl border p-8 text-center">
         <p className="text-destructive text-sm font-bold tracking-widest uppercase">Ошибка</p>
-        <h1 className="text-foreground mt-2 text-3xl font-extrabold">
-          Не удалось загрузить каталог
-        </h1>
+        <h1 className="text-foreground mt-2 text-3xl font-bold">Не удалось загрузить каталог</h1>
         <p className="text-muted-foreground mt-3 leading-7">
           Проверьте соединение и попробуйте ещё раз. Мы не показываем пустой каталог вместо ошибки.
         </p>
@@ -32,7 +31,7 @@ export default function CatalogError({
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <button
             onClick={reset}
-            className="bg-primary text-primary-foreground rounded-full px-5 py-2.5 text-sm font-bold"
+            className={buttonVariants({ variant: "default", size: "lg", className: "" })}
           >
             Повторить
           </button>

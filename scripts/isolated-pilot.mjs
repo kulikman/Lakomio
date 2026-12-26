@@ -200,15 +200,18 @@ try {
   await see(owner, "Торт Малина на праздник");
   await click(owner, "Уточнить детали");
   await see(owner, "Уточнение");
-  await owner.locator("summary").filter({ hasText: "Записать предложение" }).click();
-  const quote = owner.locator("form").filter({ has: owner.locator("[name=to][value=quoted]") });
+  await click(owner, "Записать предложение");
+  const quote = owner.getByRole("dialog", { name: "Записать предложение", exact: true });
   await input(quote, "price").fill("1700");
   await input(quote, "note").fill("Самовывоз в полдень");
-  await click(owner, "Записать предложение");
+  await click(quote, "Записать предложение");
+  await quote.waitFor({ state: "hidden" });
   await see(owner, "Цена предложена");
-  await owner.locator("summary").filter({ hasText: "Подтвердить заказ" }).click();
-  await input(owner, "agreed").check();
   await click(owner, "Подтвердить заказ");
+  const confirmation = owner.getByRole("dialog", { name: "Подтвердить заказ", exact: true });
+  await input(confirmation, "agreed").check();
+  await click(confirmation, "Подтвердить заказ");
+  await confirmation.waitFor({ state: "hidden" });
   for (const step of ["Начать работу", "Готов к выдаче", "Отметить выдачу"])
     await click(owner, step);
   await owner.getByText("Выдан", { exact: true }).first().waitFor();

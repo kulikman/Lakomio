@@ -77,13 +77,13 @@ export function ApplicationForm({
 
       <button
         disabled={pending}
-        className="h-13 w-full rounded-2xl bg-[#B93A4B] font-extrabold text-white disabled:opacity-60"
+        className="bg-primary text-primary-foreground h-13 w-full rounded-2xl font-semibold disabled:opacity-60"
       >
         {pending ? "Отправляем…" : submitLabel}
       </button>
 
       {state.error ? (
-        <p role="alert" className="rounded-xl bg-[#B93A4B]/10 p-3 text-sm text-[#8f2938]">
+        <p role="alert" className="bg-primary/10 rounded-xl p-3 text-sm text-[#8f2938]">
           {state.error}
         </p>
       ) : null}

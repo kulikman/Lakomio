@@ -10,11 +10,8 @@ import { mapProductRows, type PublicUrl } from "./map";
 import { unwrapCatalogRows } from "./query-result";
 
 /**
- * Published products of verified sellers.
- *
- * Status filtering is the job of RLS: the query must not repeat it, otherwise
- * the rule lives in two places and drifts. The join on `sellers` is inner so a
- * product without a seller can never reach the mapper.
+ * Published products of verified sellers in active cities. The inner joins and
+ * public RLS policies filter out unavailable storefronts before pagination.
  */
 async function getCatalogProducts(
   page: number,
@@ -28,7 +25,7 @@ async function getCatalogProducts(
   const query = supabase
     .from("products")
     .select(
-      "id, seller_id, slug, title, description, price_kopecks, currency, weight_grams, portions, lead_time_hours, diet_tags, status, published_at, created_at, updated_at, sellers!inner(id, slug, display_name, status), product_photos(id, managed, storage_path, alt, position)"
+      "id, seller_id, slug, title, description, price_kopecks, currency, weight_grams, portions, lead_time_hours, diet_tags, status, published_at, created_at, updated_at, sellers!inner(id, slug, display_name, status, cities!inner(id)), product_photos(id, managed, storage_path, alt, position)"
     )
     .order("published_at", { ascending: false })
     .range(from, to);

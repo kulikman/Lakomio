@@ -10,7 +10,7 @@ import { dietTagLabel } from "../lib/diet-tags";
 export function ProductCard({ product }: { product: CatalogProduct }): React.ReactElement {
   const [photo] = product.photos;
   return (
-    <li className="border-border bg-card flex flex-col overflow-hidden rounded-3xl border">
+    <li className="site-product border-border bg-card flex flex-col overflow-hidden rounded-3xl border">
       <div className="bg-muted relative aspect-[4/3]">
         {photo ? (
           <Image
@@ -28,9 +28,7 @@ export function ProductCard({ product }: { product: CatalogProduct }): React.Rea
         )}
       </div>
       <div className="flex flex-1 flex-col gap-3 p-6">
-        <h2 className="text-foreground text-xl font-extrabold tracking-[-0.02em]">
-          {product.title}
-        </h2>
+        <h2 className="text-foreground text-xl font-bold tracking-[-0.02em]">{product.title}</h2>
         <Link
           href={`/catalog/${product.seller.slug}`}
           className="text-primary text-sm font-bold underline"
@@ -62,9 +60,7 @@ export function ProductCard({ product }: { product: CatalogProduct }): React.Rea
           </div>
         ) : null}
         <div className="mt-auto flex items-end justify-between gap-3 pt-2">
-          <span className="text-foreground text-lg font-extrabold">
-            {formatKopecks(product.price)}
-          </span>
+          <span className="text-foreground text-lg font-bold">{formatKopecks(product.price)}</span>
           <span className="text-muted-foreground text-xs font-bold">
             на заказ · от {product.leadTimeHours} ч
           </span>

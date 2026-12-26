@@ -57,7 +57,10 @@ export default async function AdminLayout({
     !user.roles.includes("moderator");
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div
+      data-workspace="admin"
+      className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8"
+    >
       <header className="border-border bg-card rounded-3xl border p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>

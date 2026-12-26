@@ -65,6 +65,12 @@ jobs:
       - run: pnpm test:smoke
       - name: Seller cabinet in Chrome with a local API fixture
         run: node scripts/smoke-workshop.mjs
+      - name: Public site in Chrome with a local API fixture
+        timeout-minutes: 5
+        run: node scripts/smoke-site.mjs
+      - name: Admin in Chrome with a local API fixture
+        timeout-minutes: 5
+        run: node scripts/smoke-admin.mjs
 
   database:
     runs-on: ubuntu-latest

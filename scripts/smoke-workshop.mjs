@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
-import { chromium } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 const user = {
   id: "00000000-0000-4000-8000-000000000001",
   aud: "authenticated",
@@ -25,6 +25,7 @@ const day = month + "-26";
 const calendar = "calendar&month=" + month + "&day=" + day;
 let saved = null;
 let audit = "";
+let applicationSubmissions = 0;
 const data = {
   "/rest/v1/rpc/my_customers": [
     {
@@ -51,6 +52,8 @@ const data = {
       status: "verified",
       slug: "anna",
       about: "Торты ручной работы",
+      applied_at: "2026-12-20T08:00:00Z",
+      verified_at: "2026-12-21T08:00:00Z",
     },
   ],
   "/rest/v1/cities": [
@@ -102,6 +105,11 @@ const api = createServer(async (req, res) => {
   for await (const chunk of req) body += chunk;
   res.setHeader("Content-Type", "application/json");
   const search = new URL(req.url, "http://localhost").searchParams;
+  if (path === "/rest/v1/rpc/apply_seller") {
+    applicationSubmissions++;
+    res.statusCode = 403;
+    return res.end(JSON.stringify({ code: "42501", message: "insufficient_privilege" }));
+  }
   if (path.endsWith("my_customers") && search.get("customer_id")?.startsWith("gt."))
     return res.end("[]");
   if (path.endsWith("save_customer")) {
@@ -153,7 +161,13 @@ const api = createServer(async (req, res) => {
     return;
   }
   if (path.endsWith("move_order")) {
-    data["/rest/v1/inquiries"][0].stage = JSON.parse(body).p_to;
+    const move = JSON.parse(body);
+    const order = data["/rest/v1/inquiries"][0];
+    order.stage = move.p_to;
+    if (move.p_to === "quoted") {
+      order.price_kopecks = move.p_price;
+      order.terms = move.p_note;
+    }
     res.end(JSON.stringify("ok"));
     return;
   }
@@ -182,6 +196,7 @@ const api = createServer(async (req, res) => {
 await new Promise((r) => api.listen(54321, "127.0.0.1", r));
 const env = {
   PATH: process.env.PATH,
+  TZ: "UTC",
   SUPABASE_SERVICE_ROLE_KEY: "test-only",
   NEXT_TELEMETRY_DISABLED: "1",
   NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
@@ -203,7 +218,8 @@ try {
       await delay(200);
     }
   }
-  const route = app + "/seller/cabinet?tab=";
+  const cabinetUrl = app + "/seller/cabinet";
+  const route = cabinetUrl + "?tab=";
   for (const [tab, phrase] of [
     ["orders", "Торт с вишней"],
     ["items", "Вишнёвый торт"],
@@ -225,6 +241,86 @@ try {
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log(e.message.slice(0, 200)));
   page.setDefaultTimeout(15000);
+
+  const consentUrl = app + "/consent?to=%2Fseller%2Fcabinet";
+  const consents = data["/rest/v1/user_consents"];
+  const applications = data["/rest/v1/rpc/my_application"];
+  const roles = data["/rest/v1/user_roles"];
+
+  data["/rest/v1/user_consents"] = [];
+  await page.goto(cabinetUrl);
+  await expect(page).toHaveURL(consentUrl);
+  console.log("cabinet redirects without consents");
+
+  data["/rest/v1/user_consents"] = consents;
+  data["/rest/v1/rpc/my_application"] = [];
+  data["/rest/v1/user_roles"] = [{ role: "buyer" }];
+  await page.goto(cabinetUrl, { waitUntil: "networkidle" });
+  await page.getByLabel("Название витрины").fill("Пирожные Анны");
+  await page.getByLabel("Ссылка на витрину").fill("anna");
+  await page.getByLabel("Город").selectOption({ label: "Волгоград" });
+  data["/rest/v1/user_consents"] = consents.filter(
+    ({ consent_type }) => consent_type !== "personal_data"
+  );
+  await Promise.all([
+    page.waitForResponse(
+      (response) => response.url() === cabinetUrl && response.request().method() === "POST"
+    ),
+    page.getByRole("button", { name: "Отправить заявку" }).click(),
+  ]);
+  assert.equal(applicationSubmissions, 0, "missing consents must prevent apply_seller");
+  await expect(page).toHaveURL(consentUrl);
+  console.log("application redirects without both consents and does not call apply_seller");
+
+  data["/rest/v1/user_consents"] = consents;
+  data["/rest/v1/user_roles"] = roles;
+  data["/rest/v1/rpc/my_application"] = [
+    {
+      ...applications[0],
+      status: "suspended",
+      applied_at: "2026-12-20T21:30:00Z",
+      verified_at: "2026-12-31T23:45:00Z",
+    },
+  ];
+  await page.goto(cabinetUrl);
+  assert.deepEqual(
+    {
+      applied: await page.locator('dt:text-is("Отправлена") + dd').textContent(),
+      verified: await page.locator('dt:text-is("Подтверждена") + dd').textContent(),
+    },
+    { applied: "21.12.2026", verified: "01.01.2027" },
+    "application dates must use Moscow time even on a UTC server"
+  );
+  console.log("application dates use Moscow time on a UTC server");
+  data["/rest/v1/rpc/my_application"] = applications;
+
+  const activeCities = data["/rest/v1/cities"];
+  const statusNotice = page.getByText(/^Витрина подтверждена\./);
+  const storefrontLink = page.locator('a[href="/catalog/anna"]');
+
+  data["/rest/v1/user_roles"] = [{ role: "buyer" }];
+  await page.goto(cabinetUrl);
+  const withoutSellerRole = await statusNotice.textContent();
+  await expect(storefrontLink).toBeVisible();
+  data["/rest/v1/user_roles"] = roles;
+
+  data["/rest/v1/cities"] = [];
+  await page.goto(cabinetUrl);
+  const inactiveCity = await statusNotice.textContent();
+  await expect(page.getByText("Отправлена", { exact: true })).toBeVisible();
+  assert.equal(await storefrontLink.count(), 0, "inactive city must not link to the storefront");
+  data["/rest/v1/cities"] = activeCities;
+
+  const unavailable = "Витрина подтверждена. Рабочий кабинет недоступен.";
+  assert.deepEqual(
+    { withoutSellerRole, inactiveCity },
+    {
+      withoutSellerRole: unavailable + " Вашей учётной записи не назначена роль кондитера.",
+      inactiveCity: unavailable + " Город витрины неактивен или недоступен.",
+    }
+  );
+  console.log("verified storefront explains why the seller cabinet is unavailable");
+
   for (const tab of [
     calendar,
     "clients",
@@ -299,6 +395,35 @@ try {
       await page.getByText("Уточнить детали", { exact: true }).click();
       await page.getByText("Уточнение", { exact: true }).waitFor();
       assert.equal(data["/rest/v1/inquiries"][0].stage, "clarification");
+      const offer = page.getByRole("button", { name: "Записать предложение", exact: true });
+      await page.screenshot({ path: "/tmp/lakomio-app-workshop-mobile.png", fullPage: true });
+      await offer.click();
+      const sheet = page.getByRole("dialog", { name: "Записать предложение" });
+      await sheet.waitFor();
+      await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
+      await page.screenshot({ path: "/tmp/lakomio-app-workshop-panel.png" });
+
+      assert.equal(await sheet.evaluate((node) => getComputedStyle(node).animationDuration), "0.25s");
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "hidden" });
+      assert.equal(await offer.evaluate((node) => node === document.activeElement), true);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await offer.click();
+      await sheet.waitFor();
+      assert.equal(await sheet.evaluate((node) => getComputedStyle(node).animationName), "none");
+      await page.getByRole("button", { name: "Закрыть", exact: true }).click();
+      await sheet.waitFor({ state: "hidden" });
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await offer.click();
+      await sheet.waitFor();
+      await sheet.getByLabel("Цена, ₽").fill("4800");
+      await sheet.getByLabel("Условия предложения").fill("Торт с вишней, выдача в 15:00.");
+      await sheet.getByRole("button", { name: "Записать предложение", exact: true }).click();
+      await sheet.waitFor({ state: "hidden" });
+      await page.getByText("Цена предложена", { exact: true }).waitFor();
+      assert.equal(data["/rest/v1/inquiries"][0].price_kopecks, 480000);
+      await page.getByText("Торт с вишней, выдача в 15:00.", { exact: true }).waitFor();
+
     }
     if (tab === "settings") {
       await page.getByRole("button", { name: "Скопировать ссылку" }).click();

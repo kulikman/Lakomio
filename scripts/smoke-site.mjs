@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
-import { chromium } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 
 const sellerId = "10000000-0000-4000-8000-000000000002";
 const cityId = "44444444-4444-4444-8444-444444444444";
@@ -48,6 +48,7 @@ const products = Array.from({ length: 21 }, (_, index) => {
     updated_at: "2026-12-21T09:00:00Z",
     sellers: {
       id: sellerId,
+      city_id: cityId,
       slug: seller.slug,
       display_name: seller.display_name,
       status: "verified",
@@ -63,6 +64,23 @@ const products = Array.from({ length: 21 }, (_, index) => {
     ],
   };
 });
+const inactiveCity = { ...city, id: "44444444-4444-4444-8444-444444444445", active: false };
+const inactiveSeller = {
+  ...seller,
+  id: "10000000-0000-4000-8000-000000000003",
+  city_id: inactiveCity.id,
+  slug: "inactive-shop",
+};
+const inactiveProduct = {
+  ...products[0],
+  id: "66666666-6666-4666-8666-000000000022",
+  seller_id: inactiveSeller.id,
+  title: "Торт из неактивного города",
+  published_at: "2026-12-22T10:00:00Z",
+  sellers: inactiveSeller,
+  product_photos: [],
+};
+const publicCities = [city, inactiveCity].filter((row) => row.active);
 const labels = [
   {
     product_id: products[0].id,
@@ -154,11 +172,17 @@ const api = createServer(async (req, res) => {
     );
   }
   if (path === "/rest/v1/products") {
-    return sendRows(paginate(filterRows(products, search), search));
+    // Model the public cities policy at the embedded join, before applying the range.
+    const select = search.get("select") ?? "";
+    let rows = [inactiveProduct, ...products];
+    if (select.includes("sellers!inner(") && select.includes("cities!inner(")) {
+      rows = rows.filter((product) => publicCities.some((row) => row.id === product.sellers.city_id));
+    }
+    return sendRows(paginate(filterRows(rows, search), search));
   }
   if (path === "/rest/v1/product_labels") return sendRows(filterRows(labels, search));
-  if (path === "/rest/v1/sellers") return sendRows(filterRows([seller], search));
-  if (path === "/rest/v1/cities") return sendRows(filterRows([city], search));
+  if (path === "/rest/v1/sellers") return sendRows(filterRows([seller, inactiveSeller], search));
+  if (path === "/rest/v1/cities") return sendRows(filterRows(publicCities, search));
   if (path === "/rest/v1/profiles")
     return sendRows(filterRows([{ id: buyerId, display_name: "Алёна" }], search));
   console.log("unexpected request");
@@ -196,6 +220,7 @@ try {
         "Десерты на заказ",
         "Как это работает",
         "Новые работы",
+        "Вишнёвый торт 1",
         "Откройте свою витрину",
         "© 2026 Lakomio",
       ],
@@ -235,15 +260,22 @@ try {
     assert.equal(res.status, 200, path);
     for (const phrase of phrases) assert.ok(html.includes(phrase), path + " missing " + phrase);
     assert.ok(html.includes("© 2026 Lakomio"), path + " missing footer");
+    if (path === "/" || path.startsWith("/catalog")) {
+      assert.ok(!html.includes(inactiveProduct.title), path + " shows a product from an inactive city");
+    }
+    if (path.startsWith("/catalog?page=2")) {
+      assert.ok(!html.includes(">Вишнёвый торт 20<"), "an inactive product shifted the page boundary");
+    }
   }
 
   const missing = await fetch(app + "/no-such-page");
   const missingBody = await missing.text();
   assert.ok(missing.status === 404 || missingBody.includes("Страница не найдена"));
   assert.ok(missingBody.includes("Страница не найдена"));
-  const hiddenShop = await fetch(app + "/catalog/unknown-shop");
-  const hiddenBody = await hiddenShop.text();
-  assert.ok(hiddenShop.status === 404 || hiddenBody.includes("Страница не найдена"));
+  for (const slug of ["unknown-shop", inactiveSeller.slug]) {
+    const hiddenShop = await fetch(app + "/catalog/" + slug);
+    assert.ok((await hiddenShop.text()).includes("Страница не найдена"), slug + " storefront is visible");
+  }
 
   const sitemap = await (await fetch(app + "/sitemap.xml")).text();
   assert.ok(sitemap.includes("/legal/terms"));
@@ -264,11 +296,16 @@ try {
   page.setDefaultTimeout(15000);
 
   await page.goto(app + "/", { waitUntil: "networkidle" });
+  assert.equal(await page.locator("html").evaluate((node) => getComputedStyle(node).getPropertyValue("--primary").trim()), "#852e42");
+
   assert.ok(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   const menuToggle = page.locator('button[aria-controls="mobile-navigation"]');
+  const body = page.locator("body");
   await page.getByRole("button", { name: "Открыть меню" }).click();
   await page.getByRole("dialog", { name: "Меню сайта" }).waitFor();
   assert.equal(await menuToggle.getAttribute("aria-expanded"), "true");
+  assert.equal(await page.locator("#mobile-navigation").evaluate((node) => getComputedStyle(node).animationDuration), "0.25s");
+
   await page.keyboard.press("Escape");
   await page.getByRole("dialog", { name: "Меню сайта" }).waitFor({ state: "detached" });
   assert.equal(await menuToggle.getAttribute("aria-expanded"), "false");
@@ -276,20 +313,36 @@ try {
     await page.evaluate(() => document.activeElement?.getAttribute("aria-label")),
     "Открыть меню"
   );
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("button", { name: "Открыть меню" }).click();
   await page.getByRole("dialog", { name: "Меню сайта" }).waitFor();
+  assert.equal(await page.locator("#mobile-navigation").evaluate((node) => getComputedStyle(node).animationName), "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.getByRole("dialog", { name: "Меню сайта" }).waitFor({ state: "detached" });
-  assert.equal(await page.locator("#mobile-navigation").count(), 0);
-  assert.notEqual(
-    await page.evaluate(() => document.body.style.overflow),
-    "hidden",
-    "resize to desktop must release scroll lock"
-  );
+  await page.locator("#mobile-navigation").waitFor({ state: "detached" });
+  await expect(body).not.toHaveCSS("overflow", "hidden");
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole("button", { name: "Открыть меню" }).click();
   await page.getByRole("link", { name: "Десерты" }).last().click();
   await page.waitForURL("**/catalog");
+
+  const menuDialog = page.getByRole("dialog", { name: "Меню сайта" });
+  for (const [navigate, path] of [
+    [() => page.goBack(), "/"],
+    [() => page.goForward(), "/catalog"],
+  ]) {
+    await page.getByRole("button", { name: "Открыть меню" }).click();
+    await expect(menuDialog).toBeVisible();
+    await expect(body).toHaveCSS("overflow", "hidden");
+    await navigate();
+    await page.waitForURL(app + path);
+    await menuDialog.waitFor({ state: "detached" });
+    await expect(menuToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(body).not.toHaveCSS("overflow", "hidden");
+  }
+  await page.goBack();
+  await page.getByRole("heading", { name: /Десерты на заказ/ }).waitFor();
+  await expect(menuToggle).toHaveAttribute("aria-expanded", "false");
 
   for (const path of [
     "/",
@@ -305,10 +358,26 @@ try {
     console.log("mobile", path, { overflow });
     assert.ok(!overflow, path + " horizontal overflow");
     assert.ok((await page.locator("footer").innerText()).includes("© 2026 Lakomio"));
+
+    if (path === "/seller") {
+      const question = page.getByText("Как проходит проверка?", { exact: true });
+      const faqItem = page
+        .getByRole("region", { name: "Частые вопросы" })
+        .locator("details")
+        .filter({ has: question });
+      const summary = faqItem.locator("summary");
+      const answer = faqItem.getByText("модератор проверяет данные витрины");
+      await expect(faqItem).toHaveJSProperty("open", false);
+      // The sticky header can cover a summary that is already inside the viewport.
+      await summary.evaluate((element) =>
+        element.scrollIntoView({ block: "center", behavior: "instant" })
+      );
+      await summary.click();
+      await expect(faqItem).toHaveJSProperty("open", true);
+      await expect(answer).toBeVisible();
+      console.log("seller FAQ opens after click");
+    }
   }
-  await page.goto(app + "/seller", { waitUntil: "networkidle" });
-  await page.getByText("Как проходит проверка?").click();
-  await page.getByText("модератор проверяет данные витрины").waitFor();
   console.log("site browser passed");
 } finally {
   await browser?.close();
