@@ -2,8 +2,10 @@
 
 import { useActionState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { submitApplication } from "../actions";
 import { INITIAL_APPLICATION_STATE } from "../lib/state";
+import { panel } from "./work-styles";
 
 interface ApplicationFormProps {
   cities: { id: string; name: string }[];
@@ -19,7 +21,8 @@ export function ApplicationForm({
   const [state, formAction, pending] = useActionState(submitApplication, INITIAL_APPLICATION_STATE);
 
   return (
-    <form action={formAction} className="mt-6 space-y-4">
+    <form action={formAction} className={`mt-6 space-y-4 ${panel}`}>
+      <h2 className="text-xl font-bold">Данные витрины</h2>
       <label className="block">
         <span className="text-foreground mb-2 block text-sm font-bold">Название витрины</span>
         <input
@@ -75,12 +78,9 @@ export function ApplicationForm({
         />
       </label>
 
-      <button
-        disabled={pending}
-        className="bg-primary text-primary-foreground h-13 w-full rounded-2xl font-semibold disabled:opacity-60"
-      >
+      <Button type="submit" disabled={pending} aria-busy={pending}>
         {pending ? "Отправляем…" : submitLabel}
-      </button>
+      </Button>
 
       {state.error ? (
         <p role="alert" className="bg-primary/10 text-destructive rounded-xl p-3 text-sm">

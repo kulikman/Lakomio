@@ -4,7 +4,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/button";
 
 export function AdminNav({
   items,
@@ -22,12 +22,7 @@ export function AdminNav({
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={cn(
-              "rounded-full px-4 py-2 text-sm font-bold transition-colors",
-              active
-                ? "bg-foreground text-background"
-                : "border-border text-muted-foreground hover:text-foreground border"
-            )}
+            className={buttonVariants({ variant: active ? "secondary" : "outline" })}
           >
             {item.label}
           </Link>

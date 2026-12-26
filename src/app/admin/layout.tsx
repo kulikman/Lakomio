@@ -2,6 +2,8 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { LakomioLogo } from "@/components/brand/lakomio-logo";
+import { buttonVariants } from "@/components/ui/button";
 import { AdminNav, ROLE_LABELS } from "@/features/admin";
 import { getCurrentRoles } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
@@ -64,9 +66,10 @@ export default async function AdminLayout({
       <header className="border-border bg-card rounded-3xl border p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-primary text-sm font-extrabold tracking-widest uppercase">
-              Lakomio Admin
-            </p>
+            <div className="flex flex-wrap items-center gap-x-3">
+              <LakomioLogo />
+              <span className="text-muted-foreground text-sm">Администрирование</span>
+            </div>
             <p className="text-muted-foreground mt-1 text-sm">
               {displayName ?? "Пользователь"} ·{" "}
               {user.roles.map((role) => ROLE_LABELS[role] ?? role).join(", ")}
@@ -78,16 +81,10 @@ export default async function AdminLayout({
                 Режим просмотра
               </span>
             ) : null}
-            <Link
-              href="/"
-              className="border-border rounded-full border px-4 py-2 text-sm font-bold"
-            >
+            <Link href="/" className={buttonVariants({ variant: "outline" })}>
               На сайт
             </Link>
-            <Link
-              href="/account"
-              className="border-border rounded-full border px-4 py-2 text-sm font-bold"
-            >
+            <Link href="/account" className={buttonVariants({ variant: "outline" })}>
               Личный кабинет
             </Link>
           </div>
