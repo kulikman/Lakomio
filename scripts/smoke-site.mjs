@@ -56,7 +56,7 @@ const products = Array.from({ length: 21 }, (_, index) => {
     product_photos: [
       {
         id: photoId,
-        managed: false,
+        managed: true,
         storage_path: `products/${id}/${photoId}.webp`,
         alt: "Торт с вишней",
         position: 0,
@@ -81,6 +81,14 @@ const inactiveProduct = {
   product_photos: [],
 };
 const publicCities = [city, inactiveCity].filter((row) => row.active);
+const productPhotos = products.map((product) => ({
+  id: product.product_photos[0].id,
+  product_id: product.id,
+  managed: true,
+  storage_path: product.product_photos[0].storage_path,
+  alt: product.product_photos[0].alt,
+  position: 0,
+}));
 const labels = [
   {
     product_id: products[0].id,
@@ -176,9 +184,14 @@ const api = createServer(async (req, res) => {
     const select = search.get("select") ?? "";
     let rows = [inactiveProduct, ...products];
     if (select.includes("sellers!inner(") && select.includes("cities!inner(")) {
-      rows = rows.filter((product) => publicCities.some((row) => row.id === product.sellers.city_id));
+      rows = rows.filter((product) =>
+        publicCities.some((row) => row.id === product.sellers.city_id)
+      );
     }
     return sendRows(paginate(filterRows(rows, search), search));
+  }
+  if (path === "/rest/v1/product_photos") {
+    return sendRows(filterRows(productPhotos, search));
   }
   if (path === "/rest/v1/product_labels") return sendRows(filterRows(labels, search));
   if (path === "/rest/v1/sellers") return sendRows(filterRows([seller, inactiveSeller], search));
@@ -261,10 +274,16 @@ try {
     for (const phrase of phrases) assert.ok(html.includes(phrase), path + " missing " + phrase);
     assert.ok(html.includes("© 2026 Lakomio"), path + " missing footer");
     if (path === "/" || path.startsWith("/catalog")) {
-      assert.ok(!html.includes(inactiveProduct.title), path + " shows a product from an inactive city");
+      assert.ok(
+        !html.includes(inactiveProduct.title),
+        path + " shows a product from an inactive city"
+      );
     }
     if (path.startsWith("/catalog?page=2")) {
-      assert.ok(!html.includes(">Вишнёвый торт 20<"), "an inactive product shifted the page boundary");
+      assert.ok(
+        !html.includes(">Вишнёвый торт 20<"),
+        "an inactive product shifted the page boundary"
+      );
     }
   }
 
@@ -274,7 +293,10 @@ try {
   assert.ok(missingBody.includes("Страница не найдена"));
   for (const slug of ["unknown-shop", inactiveSeller.slug]) {
     const hiddenShop = await fetch(app + "/catalog/" + slug);
-    assert.ok((await hiddenShop.text()).includes("Страница не найдена"), slug + " storefront is visible");
+    assert.ok(
+      (await hiddenShop.text()).includes("Страница не найдена"),
+      slug + " storefront is visible"
+    );
   }
 
   const sitemap = await (await fetch(app + "/sitemap.xml")).text();
@@ -292,11 +314,30 @@ try {
   browser = await chromium.launch({ channel: "chrome" });
   const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
   const page = await context.newPage();
-  page.on("pageerror", (error) => console.log("PAGEERROR", error.message.slice(0, 200)));
+  const browserErrors = [];
+  page.on("pageerror", (error) => browserErrors.push("pageerror: " + error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") browserErrors.push("console: " + message.text());
+  });
+  page.on("requestfailed", (request) => {
+    const reason = request.failure()?.errorText ?? "failed";
+    if (reason === "net::ERR_ABORTED") return;
+    browserErrors.push("requestfailed: " + request.method() + " " + new URL(request.url()).pathname + " (" + reason + ")");
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 500) {
+      browserErrors.push("http " + response.status() + ": " + new URL(response.url()).pathname);
+    }
+  });
   page.setDefaultTimeout(15000);
 
   await page.goto(app + "/", { waitUntil: "networkidle" });
-  assert.equal(await page.locator("html").evaluate((node) => getComputedStyle(node).getPropertyValue("--primary").trim()), "#852e42");
+  assert.equal(
+    await page
+      .locator("html")
+      .evaluate((node) => getComputedStyle(node).getPropertyValue("--primary").trim()),
+    "#852e42"
+  );
 
   assert.ok(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   const menuToggle = page.locator('button[aria-controls="mobile-navigation"]');
@@ -304,7 +345,12 @@ try {
   await page.getByRole("button", { name: "Открыть меню" }).click();
   await page.getByRole("dialog", { name: "Меню сайта" }).waitFor();
   assert.equal(await menuToggle.getAttribute("aria-expanded"), "true");
-  assert.equal(await page.locator("#mobile-navigation").evaluate((node) => getComputedStyle(node).animationDuration), "0.25s");
+  assert.equal(
+    await page
+      .locator("#mobile-navigation")
+      .evaluate((node) => getComputedStyle(node).animationDuration),
+    "0.25s"
+  );
 
   await page.keyboard.press("Escape");
   await page.getByRole("dialog", { name: "Меню сайта" }).waitFor({ state: "detached" });
@@ -316,7 +362,12 @@ try {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("button", { name: "Открыть меню" }).click();
   await page.getByRole("dialog", { name: "Меню сайта" }).waitFor();
-  assert.equal(await page.locator("#mobile-navigation").evaluate((node) => getComputedStyle(node).animationName), "none");
+  assert.equal(
+    await page
+      .locator("#mobile-navigation")
+      .evaluate((node) => getComputedStyle(node).animationName),
+    "none"
+  );
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.locator("#mobile-navigation").waitFor({ state: "detached" });
@@ -359,6 +410,12 @@ try {
     assert.ok(!overflow, path + " horizontal overflow");
     assert.ok((await page.locator("footer").innerText()).includes("© 2026 Lakomio"));
 
+    if (["/", "/catalog", "/catalog/anna"].includes(path)) {
+      const photo = page.locator('img[alt="Торт с вишней"]').first();
+      await photo.scrollIntoViewIfNeeded();
+      await expect.poll(() => photo.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+    }
+
     if (path === "/seller") {
       const question = page.getByText("Как проходит проверка?", { exact: true });
       const faqItem = page
@@ -378,6 +435,7 @@ try {
       console.log("seller FAQ opens after click");
     }
   }
+  assert.deepEqual(browserErrors, [], "browser errors: " + browserErrors.join("; "));
   console.log("site browser passed");
 } finally {
   await browser?.close();

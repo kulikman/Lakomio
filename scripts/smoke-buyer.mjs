@@ -114,7 +114,9 @@ const api = createServer(async (req, res) => {
       { id: "55555555-5555-4555-8555-555555555555", name: "Волжский" },
     ];
     const idFilter = search.get("id");
-    const rows = idFilter?.startsWith("eq.") ? all.filter((city) => "eq." + city.id === idFilter) : all;
+    const rows = idFilter?.startsWith("eq.")
+      ? all.filter((city) => "eq." + city.id === idFilter)
+      : all;
     return res.end(JSON.stringify(rows));
   }
   if (path === "/rest/v1/profiles") {
@@ -230,8 +232,21 @@ try {
   const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
   await context.addCookies([{ name: key, value: cookie, url: app }]);
   const page = await context.newPage();
-  page.on("pageerror", (error) => console.log("PAGEERROR", error.message.slice(0, 300)));
-  page.on("console", (msg) => { if (msg.type() === "error") console.log("CONSOLE", msg.text().slice(0, 300)); });
+  const browserErrors = [];
+  page.on("pageerror", (error) => browserErrors.push("pageerror: " + error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") browserErrors.push("console: " + message.text());
+  });
+  page.on("requestfailed", (request) => {
+    const reason = request.failure()?.errorText ?? "failed";
+    if (reason === "net::ERR_ABORTED") return;
+    browserErrors.push("requestfailed: " + request.method() + " " + new URL(request.url()).pathname + " (" + reason + ")");
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 500) {
+      browserErrors.push("http " + response.status() + ": " + new URL(response.url()).pathname);
+    }
+  });
   page.setDefaultTimeout(15000);
 
   for (const path of [
@@ -261,6 +276,7 @@ try {
   await page.getByRole("button", { name: "Отметить прочитанным" }).click();
   await delay(500);
   assert.ok(notificationPatched);
+  assert.deepEqual(browserErrors, [], "browser errors: " + browserErrors.join("; "));
   console.log("buyer browser passed");
 } finally {
   await browser?.close();
