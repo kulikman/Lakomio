@@ -35,7 +35,7 @@ export async function Customers({
           <h2 className="text-xl font-extrabold wrap-anywhere">{card.name || "Клиент"}</h2>
           <a
             href={"tel:" + card.phone}
-            className="my-2 inline-block font-bold text-[#9F3040] underline"
+            className="text-primary my-2 inline-block font-bold underline"
           >
             {card.phone}
           </a>
@@ -94,7 +94,7 @@ export async function Customers({
       )}
       {data.slice(0, 20).map((c) => (
         <Link
-          className={panel + " block hover:border-[#9F3040]"}
+          className={panel + " hover:border-primary block"}
           key={c.customer_id}
           href={{ query: { tab: "clients", client: c.customer_id } }}
         >
@@ -110,7 +110,7 @@ export async function Customers({
             Запросов — {c.requests} · Выдано — {c.completed}
           </p>
           {c.preferences && (
-            <p className="mt-2 line-clamp-2 text-sm wrap-anywhere text-[#6A3F32]">
+            <p className="text-muted-foreground mt-2 line-clamp-2 text-sm wrap-anywhere">
               {c.preferences}
             </p>
           )}

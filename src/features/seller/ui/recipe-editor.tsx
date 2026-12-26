@@ -70,12 +70,12 @@ export function RecipeEditor({ item, title, initial, editable, approved, weight 
               укажите вес готовой партии и данные ингредиентов. Цены вводите в рублях за килограмм.
             </p>
             {draft.lines.map((line, i) => (
-              <div key={i} className="mb-4 space-y-3 rounded-2xl bg-[#FFF4E4] p-4">
+              <div key={i} className="bg-muted mb-4 space-y-3 rounded-2xl p-4">
                 <div className="flex items-center justify-between">
                   <strong>Ингредиент {i + 1}</strong>
                   <button
                     type="button"
-                    className="text-[#962536] underline"
+                    className="text-destructive underline"
                     onClick={() => edit({ lines: draft.lines.filter((_, idx) => idx !== i) })}
                   >
                     Убрать
@@ -171,7 +171,7 @@ export function RecipeEditor({ item, title, initial, editable, approved, weight 
               />
             </label>
             {summary && draft.lines.length > 0 && (
-              <div className="mt-4 rounded-xl bg-[#3A211B] p-4 text-[#FFF4E4]">
+              <div className="bg-foreground text-background mt-4 rounded-xl p-4">
                 <p>
                   Себестоимость партии · <strong>{rubles(summary.cost)}</strong>
                 </p>
@@ -222,7 +222,7 @@ export function RecipeEditor({ item, title, initial, editable, approved, weight 
             </h3>
             <div
               id={approved && !changed ? "product-label" : undefined}
-              className="mt-3 border border-dashed border-[#3A211B]/30 p-4"
+              className="border-foreground/30 mt-3 border border-dashed p-4"
             >
               <strong className="text-lg wrap-anywhere">{title}</strong>
               {weight && <p>Масса · {weight} г</p>}

@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 
 import { siteConfig } from "@/config/site";
 
+import { BRAND_COLORS } from "@/config/brand";
 export const runtime = "nodejs";
 export const alt = siteConfig.name;
 export const size = { width: 1200, height: 630 };
@@ -18,12 +19,14 @@ export default function OpengraphImage(): Promise<ImageResponse> {
           flexDirection: "column",
           justifyContent: "center",
           padding: 82,
-          background: "#FFF4E4",
-          color: "#3A211B",
+          background: BRAND_COLORS.vanilla,
+          color: BRAND_COLORS.espresso,
           fontFamily: "sans-serif",
         }}
       >
-        <div style={{ color: "#B93A4B", fontSize: 34, fontWeight: 800, marginBottom: 30 }}>
+        <div
+          style={{ color: BRAND_COLORS.cherry, fontSize: 34, fontWeight: 800, marginBottom: 30 }}
+        >
           lakomio
         </div>
         <div
@@ -37,7 +40,7 @@ export default function OpengraphImage(): Promise<ImageResponse> {
         >
           Лучшие десерты рядом
         </div>
-        <div style={{ color: "#6A3F32", fontSize: 28, marginTop: 28 }}>
+        <div style={{ color: BRAND_COLORS.cocoa, fontSize: 28, marginTop: 28 }}>
           От проверенных локальных кондитеров
         </div>
       </div>,

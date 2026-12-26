@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 
+import { BRAND_COLORS } from "@/config/brand";
 export const runtime = "nodejs";
 export const size = { width: 32, height: 32 };
 export const contentType = "image/png";
@@ -15,8 +16,8 @@ export default function Icon(): Promise<ImageResponse> {
           alignItems: "center",
           justifyContent: "center",
           borderRadius: 9,
-          background: "#3A211B",
-          color: "#FFF4E4",
+          background: BRAND_COLORS.espresso,
+          color: BRAND_COLORS.vanilla,
           fontSize: 22,
           fontWeight: 800,
         }}

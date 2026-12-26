@@ -14,10 +14,10 @@ const STATUS_TEXT: Record<Exclude<SellerStatus, "verified">, string> = {
 };
 
 const STATUS_TONE: Record<SellerStatus, string> = {
-  pending: "bg-[#C8894B]/12 text-[#6A3F32]",
-  rejected: "bg-[#B93A4B]/10 text-[#8f2938]",
-  verified: "bg-[#3A211B] text-[#FFF4E4]",
-  suspended: "bg-[#B93A4B]/10 text-[#8f2938]",
+  pending: "bg-accent/15 text-muted-foreground",
+  rejected: "bg-destructive/10 text-destructive",
+  verified: "bg-foreground text-background",
+  suspended: "bg-destructive/10 text-destructive",
 };
 
 export default async function SellerCabinetPage({
@@ -43,10 +43,10 @@ export default async function SellerCabinetPage({
   return (
     <section className="px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-2xl">
-        <p className="text-sm font-extrabold tracking-widest text-[#B93A4B] uppercase">
+        <p className="text-primary text-sm font-extrabold tracking-widest uppercase">
           Кабинет кондитера
         </p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-[#3A211B]">
+        <h1 className="text-foreground mt-2 text-3xl font-extrabold tracking-[-0.04em]">
           {application ? application.display_name : "Заявка на витрину"}
         </h1>
 
@@ -72,14 +72,14 @@ export default async function SellerCabinetPage({
             )}
           </p>
         ) : (
-          <p className="mt-3 leading-7 text-[#6A3F32]">
+          <p className="text-muted-foreground mt-3 leading-7">
             Заполните заявку: мы проверим, что витрину ведёт реальный кондитер, и откроем её в
             каталоге.
           </p>
         )}
 
         {application?.moderator_comment ? (
-          <p className="mt-3 rounded-2xl bg-[#FFF9F0] px-4 py-3 text-sm text-[#6A3F32]">
+          <p className="bg-card text-muted-foreground mt-3 rounded-2xl px-4 py-3 text-sm">
             Комментарий модератора: {application.moderator_comment}
           </p>
         ) : null}
@@ -98,11 +98,11 @@ export default async function SellerCabinetPage({
         ) : null}
 
         {!verified && application && application.status !== "rejected" ? (
-          <dl className="mt-8 grid gap-4 rounded-2xl border border-[#3A211B]/10 bg-white/60 p-5 text-sm">
+          <dl className="border-border bg-card/60 mt-8 grid gap-4 rounded-2xl border p-5 text-sm">
             {(application.status !== "verified" || zone) && (
               <div>
-                <dt className="font-bold text-[#3A211B]">Ссылка</dt>
-                <dd className="text-[#6A3F32]">
+                <dt className="text-foreground font-bold">Ссылка</dt>
+                <dd className="text-muted-foreground">
                   {application.status === "verified" ? (
                     <Link className="underline" href={`/catalog/${application.slug}`}>
                       /catalog/{application.slug}
@@ -114,8 +114,8 @@ export default async function SellerCabinetPage({
               </div>
             )}
             <div>
-              <dt className="font-bold text-[#3A211B]">Отправлена</dt>
-              <dd className="text-[#6A3F32]">
+              <dt className="text-foreground font-bold">Отправлена</dt>
+              <dd className="text-muted-foreground">
                 {new Date(application.applied_at).toLocaleDateString("ru-RU", {
                   timeZone: "Europe/Moscow",
                 })}
@@ -123,8 +123,8 @@ export default async function SellerCabinetPage({
             </div>
             {application.verified_at ? (
               <div>
-                <dt className="font-bold text-[#3A211B]">Подтверждена</dt>
-                <dd className="text-[#6A3F32]">
+                <dt className="text-foreground font-bold">Подтверждена</dt>
+                <dd className="text-muted-foreground">
                   {new Date(application.verified_at).toLocaleDateString("ru-RU", {
                     timeZone: "Europe/Moscow",
                   })}
