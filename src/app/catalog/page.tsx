@@ -1,3 +1,4 @@
+import { buttonVariants } from "@/components/ui/button";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 
@@ -38,8 +39,8 @@ export default async function CatalogPage({
   return (
     <section className="px-4 py-10 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
-        <p className="text-primary text-sm font-extrabold tracking-widest uppercase">Волгоград</p>
-        <h1 className="text-foreground mt-2 text-4xl font-extrabold tracking-[-0.04em]">
+        <p className="text-primary text-sm font-bold tracking-widest uppercase">Волгоград</p>
+        <h1 className="text-foreground mt-2 text-4xl font-bold tracking-[-0.04em]">
           Какой десерт вы ищете?
         </h1>
         <p className="text-muted-foreground mt-4">
@@ -49,31 +50,27 @@ export default async function CatalogPage({
           <div className="border-border bg-card mt-12 rounded-3xl border border-dashed px-6 py-16 text-center">
             {page > 1 ? (
               <>
-                <h2 className="text-foreground text-2xl font-extrabold">
-                  На этой странице изделий нет
-                </h2>
+                <h2 className="text-foreground text-2xl font-bold">На этой странице изделий нет</h2>
                 <p className="text-muted-foreground mx-auto mt-3 max-w-xl leading-7">
                   Возможно, страница устарела или изделия были скрыты.
                 </p>
                 <Link
                   href="/catalog"
-                  className="bg-primary text-primary-foreground mt-6 inline-flex rounded-full px-6 py-3 font-bold"
+                  className={buttonVariants({ variant: "default", size: "lg", className: "mt-6" })}
                 >
                   В начало каталога
                 </Link>
               </>
             ) : (
               <>
-                <h2 className="text-foreground text-2xl font-extrabold">
-                  Каталог готовится к запуску
-                </h2>
+                <h2 className="text-foreground text-2xl font-bold">Каталог готовится к запуску</h2>
                 <p className="text-muted-foreground mx-auto mt-3 max-w-xl leading-7">
                   Здесь появятся только реальные изделия проверенных кондитеров. Мы не заполняем
                   витрину вымышленными карточками.
                 </p>
                 <Link
                   href="/seller"
-                  className="bg-primary text-primary-foreground mt-6 inline-flex rounded-full px-6 py-3 font-bold"
+                  className={buttonVariants({ variant: "default", size: "lg", className: "mt-6" })}
                 >
                   Кондитерам
                 </Link>

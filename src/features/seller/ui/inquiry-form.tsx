@@ -1,9 +1,10 @@
 "use client";
+import { Button } from "@/components/ui/button";
 import { useActionState } from "react";
 import { sendInquiry } from "../inquiry";
 
 const field =
-  "mt-2 block w-full min-w-0 rounded-xl border border-[#3A211B]/20 bg-white px-3 py-3 font-normal focus:outline-[#B93A4B]";
+  "mt-2 block w-full min-w-0 rounded-xl border border-input bg-white px-3 py-3 font-normal focus:outline-ring";
 export function InquiryForm({
   slug,
   token,
@@ -19,7 +20,7 @@ export function InquiryForm({
   });
   if (state.sent)
     return (
-      <p role="status" className="mt-6 rounded-xl bg-[#FFF4E4] p-5">
+      <p role="status" className="bg-secondary mt-6 rounded-xl p-5">
         Запрос отправлен. Кондитер свяжется с вами для уточнения деталей. Дата пока не
         забронирована.
       </p>
@@ -53,20 +54,17 @@ export function InquiryForm({
         <input type="number" name="budget" min={1} max={10000000} className={field} />
       </label>
       <label className="flex items-start gap-3 text-sm font-normal">
-        <input type="checkbox" className="size-5 shrink-0 accent-[#B93A4B]" name="share" required />
+        <input type="checkbox" className="accent-primary size-5 shrink-0" name="share" required />
         Разрешаю передать этому кондитеру мой подтверждённый номер телефона для ответа на запрос.
       </label>
       {state.error && (
-        <p role="alert" className="text-[#8f2938]">
+        <p role="alert" className="text-destructive">
           {state.error}
         </p>
       )}
-      <button
-        disabled={busy}
-        className="w-full rounded-full bg-[#B93A4B] p-4 font-bold text-white disabled:opacity-60"
-      >
+      <Button disabled={busy} aria-busy={busy} size="lg" className="w-full">
         {busy ? "Отправляем…" : "Отправить запрос"}
-      </button>
+      </Button>
     </form>
   );
 }

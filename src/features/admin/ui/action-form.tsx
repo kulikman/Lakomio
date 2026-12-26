@@ -26,7 +26,7 @@ export function ActionForm({
           className={
             danger
               ? "border-destructive/50 text-destructive rounded-full border px-4 py-2 text-sm font-bold"
-              : "bg-primary text-primary-foreground rounded-full px-5 py-2.5 text-sm font-bold"
+              : "workspace-primary bg-primary text-primary-foreground rounded-full px-5 py-2.5 text-sm font-bold"
           }
         >
           {pending ? "Выполняем…" : submitLabel}

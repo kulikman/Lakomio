@@ -1,3 +1,4 @@
+import { buttonVariants } from "@/components/ui/button";
 import type { Metadata } from "next";
 import { Composition } from "@/components/composition";
 import { randomUUID } from "node:crypto";
@@ -55,24 +56,24 @@ export default async function Shop({ params }: { params: Promise<{ slug: string 
       ? "/consent"
       : null;
   return (
-    <section className="mx-auto grid w-full max-w-6xl items-start gap-10 px-5 py-12 text-[#3A211B] lg:grid-cols-2">
+    <section className="text-foreground mx-auto grid w-full max-w-6xl items-start gap-10 px-5 py-12 lg:grid-cols-2">
       <div className="min-w-0">
         <Link href="/catalog" className="mb-6 inline-block underline">
           Все десерты
         </Link>
-        <p className="text-sm font-bold tracking-widest text-[#B93A4B] uppercase">
+        <p className="text-primary text-sm font-bold tracking-widest uppercase">
           {shop.city} · Кондитер
         </p>
-        <h1 className="mt-3 text-4xl font-extrabold tracking-tight wrap-anywhere">
+        <h1 className="mt-3 text-4xl font-bold tracking-tight wrap-anywhere">
           {shop.display_name}
         </h1>
-        <p className="mt-4 wrap-anywhere whitespace-pre-line text-[#6A3F32]">{shop.about}</p>
+        <p className="text-muted-foreground mt-4 wrap-anywhere whitespace-pre-line">{shop.about}</p>
         {items.length > 0 && (
           <>
             <h2 className="mt-9 text-xl font-bold">Примеры десертов</h2>
             <ul className="mt-4 space-y-3">
               {items.map((item) => (
-                <li key={item.id} className="flex items-center gap-4 rounded-2xl bg-white/70 p-3">
+                <li key={item.id} className="bg-card flex items-center gap-4 rounded-2xl p-3">
                   {item.photos[0] && (
                     <Image
                       alt={item.photos[0].alt}
@@ -103,14 +104,14 @@ export default async function Shop({ params }: { params: Promise<{ slug: string 
           </>
         )}
       </div>
-      <div className="rounded-[2rem] border border-[#C8894B]/25 bg-[#FFF9F0] p-6 sm:p-8">
-        <h2 className="text-2xl font-extrabold">Индивидуальный запрос</h2>
+      <div className="border-border bg-card rounded-[2rem] border p-6 sm:p-8">
+        <h2 className="text-2xl font-bold">Индивидуальный запрос</h2>
         <p className="mt-2 text-sm leading-6">
           Обсудите стоимость и дату с кондитером. Предоплата сейчас не требуется.
         </p>
         {next ? (
           <Link
-            className="mt-6 inline-block rounded-full bg-[#B93A4B] px-6 py-3 font-bold text-white"
+            className={buttonVariants({ size: "lg", className: "mt-6" })}
             href={{ pathname: next, query: { to: path } }}
           >
             {user.id ? "Открыть документы" : "Войти для отправки запроса"}

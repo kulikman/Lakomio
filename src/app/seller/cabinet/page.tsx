@@ -7,10 +7,9 @@ import type { SellerStatus } from "@/types/database";
 
 export const metadata = { title: "Кабинет кондитера", robots: { index: false, follow: false } };
 
-const STATUS_TEXT: Record<SellerStatus, string> = {
+const STATUS_TEXT: Record<Exclude<SellerStatus, "verified">, string> = {
   pending: "Заявка на проверке.",
   rejected: "Заявку отклонили. Причину смотрите ниже — можно исправить и отправить снова.",
-  verified: "Витрина подтверждена. Поделитесь ссылкой с клиентами.",
   suspended: "Доступ приостановлен. Напишите в поддержку, чтобы разобраться.",
 };
 
@@ -39,7 +38,8 @@ export default async function SellerCabinetPage({
   const [application, cities] = await Promise.all([getOwnApplication(), listActiveCities()]);
 
   const zone = cities.find((c) => c.id === application?.city_id)?.timezone;
-  const verified = application?.status === "verified" && user.roles.includes("seller") && zone;
+  const hasSellerRole = user.roles.includes("seller");
+  const verified = application?.status === "verified" && hasSellerRole && zone;
   return (
     <section className="px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-2xl">
@@ -61,7 +61,15 @@ export default async function SellerCabinetPage({
           <p
             className={`mt-4 rounded-2xl px-4 py-3 text-sm font-bold ${STATUS_TONE[application.status]}`}
           >
-            {STATUS_TEXT[application.status]}
+            {application.status === "verified" ? (
+              <>
+                Витрина подтверждена. Рабочий кабинет недоступен.
+                {!hasSellerRole && " Вашей учётной записи не назначена роль кондитера."}
+                {!zone && " Город витрины неактивен или недоступен."}
+              </>
+            ) : (
+              STATUS_TEXT[application.status]
+            )}
           </p>
         ) : (
           <p className="mt-3 leading-7 text-[#6A3F32]">
@@ -91,18 +99,20 @@ export default async function SellerCabinetPage({
 
         {!verified && application && application.status !== "rejected" ? (
           <dl className="mt-8 grid gap-4 rounded-2xl border border-[#3A211B]/10 bg-white/60 p-5 text-sm">
-            <div>
-              <dt className="font-bold text-[#3A211B]">Ссылка</dt>
-              <dd className="text-[#6A3F32]">
-                {application.status === "verified" ? (
-                  <Link className="underline" href={`/catalog/${application.slug}`}>
-                    /catalog/{application.slug}
-                  </Link>
-                ) : (
-                  "После подтверждения"
-                )}
-              </dd>
-            </div>
+            {(application.status !== "verified" || zone) && (
+              <div>
+                <dt className="font-bold text-[#3A211B]">Ссылка</dt>
+                <dd className="text-[#6A3F32]">
+                  {application.status === "verified" ? (
+                    <Link className="underline" href={`/catalog/${application.slug}`}>
+                      /catalog/{application.slug}
+                    </Link>
+                  ) : (
+                    "После подтверждения"
+                  )}
+                </dd>
+              </div>
+            )}
             <div>
               <dt className="font-bold text-[#3A211B]">Отправлена</dt>
               <dd className="text-[#6A3F32]">

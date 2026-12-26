@@ -1,3 +1,6 @@
+import { redirect } from "next/navigation";
+
+import { ActionPanel, ActionSubmit } from "@/components/ui/action-panel";
 import { listPendingApplications, rejectSeller, verifySeller } from "@/features/admin";
 import { requireRole } from "@/lib/auth/roles";
 
@@ -15,13 +18,14 @@ interface AdminPageProps {
 export default async function AdminPage({
   searchParams,
 }: AdminPageProps): Promise<React.ReactElement> {
-  await requireRole(["admin", "moderator"]);
+  const { roles } = await requireRole(["admin", "moderator", "support", "finance"]);
+  if (!roles.includes("admin") && !roles.includes("moderator")) redirect("/admin/inquiries");
 
   const [applications, params] = await Promise.all([listPendingApplications(), searchParams]);
 
   return (
     <section>
-      <h1 className="text-4xl font-extrabold tracking-[-0.04em]">Заявки кондитеров</h1>
+      <h1 className="text-3xl font-bold tracking-[-0.04em] sm:text-4xl">Заявки кондитеров</h1>
       <p className="text-muted-foreground mt-3 max-w-2xl leading-7">
         Подтверждение открывает витрину в каталоге и выдаёт роль продавца. Для подтверждения и
         отказа нужна причина — её увидит кондитер в кабинете.
@@ -89,33 +93,45 @@ export default async function AdminPage({
               </p>
 
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <form action={verifySeller} className="space-y-2">
-                  <input type="hidden" name="seller_id" value={application.id} />
-                  <input
-                    name="comment"
-                    required
-                    maxLength={1000}
-                    placeholder="Причина подтверждения"
-                    className="border-input bg-background focus:border-primary h-11 w-full rounded-2xl border px-4 text-sm outline-none"
-                  />
-                  <button className="bg-primary text-primary-foreground h-11 w-full rounded-2xl text-sm font-extrabold">
-                    Подтвердить
-                  </button>
-                </form>
+                <ActionPanel title="Подтвердить" description={application.display_name}>
+                  <form action={verifySeller} className="space-y-2">
+                    <input type="hidden" name="seller_id" value={application.id} />
+                    {params.error ? (
+                      <p role="alert" className="text-destructive">
+                        {params.error}
+                      </p>
+                    ) : null}
+                    <input
+                      aria-label="Причина подтверждения"
+                      name="comment"
+                      required
+                      maxLength={1000}
+                      placeholder="Причина подтверждения"
+                      className="border-input bg-background focus:border-primary h-11 w-full rounded-2xl border px-4 text-sm outline-none"
+                    />
+                    <ActionSubmit>Подтвердить</ActionSubmit>
+                  </form>
+                </ActionPanel>
 
-                <form action={rejectSeller} className="space-y-2">
-                  <input type="hidden" name="seller_id" value={application.id} />
-                  <input
-                    name="comment"
-                    required
-                    maxLength={1000}
-                    placeholder="Причина отказа"
-                    className="border-input bg-background focus:border-primary h-11 w-full rounded-2xl border px-4 text-sm outline-none"
-                  />
-                  <button className="border-destructive/50 text-destructive h-11 w-full rounded-2xl border text-sm font-extrabold">
-                    Отклонить
-                  </button>
-                </form>
+                <ActionPanel title="Отклонить" description={application.display_name} danger>
+                  <form action={rejectSeller} className="space-y-2">
+                    <input type="hidden" name="seller_id" value={application.id} />
+                    {params.error ? (
+                      <p role="alert" className="text-destructive">
+                        {params.error}
+                      </p>
+                    ) : null}
+                    <input
+                      aria-label="Причина отказа"
+                      name="comment"
+                      required
+                      maxLength={1000}
+                      placeholder="Причина отказа"
+                      className="border-input bg-background focus:border-primary h-11 w-full rounded-2xl border px-4 text-sm outline-none"
+                    />
+                    <ActionSubmit danger>Отклонить</ActionSubmit>
+                  </form>
+                </ActionPanel>
               </div>
             </li>
           ))}

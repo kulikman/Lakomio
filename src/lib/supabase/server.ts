@@ -13,8 +13,11 @@ import type { Database } from "@/types/database";
  * revalidate the session against Supabase Auth.
  */
 export async function createClient(): Promise<SupabaseClient<Database>> {
-  const env = getClientEnv();
+  // Read cookies before validating env: during `next build` this marks the
+  // route as dynamic before env validation runs, so a build without public
+  // Supabase variables bails out to dynamic rendering instead of failing.
   const cookieStore = await cookies();
+  const env = getClientEnv();
 
   return createServerClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,

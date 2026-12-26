@@ -31,3 +31,16 @@ are not optional for humans or agents:
 8. A new test or check is only trusted after it has been shown failing on
    intentionally broken code.
 
+## Admin access changes
+
+For every new or changed admin page, server action, API, or returned field:
+
+1. Define who may open the page, read each class of data, and perform each
+   action in the access matrix in `docs/tz/04-admin.md`. Include combined roles.
+2. Verify authorization on the server and at the database boundary where
+   applicable. Check the response payload, including masked or omitted fields.
+3. Extend `scripts/smoke-admin.mjs` with allowed and denied cases. Cover direct
+   URLs and data responses as well as navigation and buttons. For database
+   permissions or RPC changes, extend `tests/db/admin.sql` with grant, revoke,
+   and denied cases for the affected roles.
+
