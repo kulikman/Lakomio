@@ -678,6 +678,16 @@ try {
     target.on("console", (message) => {
       if (message.type() === "error") browserErrors.push("console: " + message.text());
     });
+    target.on("requestfailed", (request) => {
+      const reason = request.failure()?.errorText ?? "failed";
+      if (reason === "net::ERR_ABORTED") return;
+      browserErrors.push("requestfailed: " + request.method() + " " + new URL(request.url()).pathname + " (" + reason + ")");
+    });
+    target.on("response", (response) => {
+      if (response.status() >= 500) {
+        browserErrors.push("http " + response.status() + ": " + new URL(response.url()).pathname);
+      }
+    });
   };
   watch(page);
   page.setDefaultTimeout(15000);

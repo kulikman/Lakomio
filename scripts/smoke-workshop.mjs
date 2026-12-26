@@ -244,6 +244,16 @@ try {
   page.on("console", (message) => {
     if (message.type() === "error") browserErrors.push("console: " + message.text());
   });
+  page.on("requestfailed", (request) => {
+    const reason = request.failure()?.errorText ?? "failed";
+    if (reason === "net::ERR_ABORTED") return;
+    browserErrors.push("requestfailed: " + request.method() + " " + new URL(request.url()).pathname + " (" + reason + ")");
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 500) {
+      browserErrors.push("http " + response.status() + ": " + new URL(response.url()).pathname);
+    }
+  });
   page.setDefaultTimeout(15000);
 
   const consentUrl = app + "/consent?to=%2Fseller%2Fcabinet";
