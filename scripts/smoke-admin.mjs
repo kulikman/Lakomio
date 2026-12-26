@@ -571,6 +571,9 @@ try {
       }
       if (!sections.includes(section)) {
         assert.ok(response.status === 404 || html.includes("Страница не найдена"), label);
+        if (sections.length === 0) {
+          assert.ok(!html.includes('data-workspace="admin"'), label + " exposes the admin shell");
+        }
         const data =
           path === `/admin/inquiries/${inquiryId}` ? inquiries[0].brief : restrictedData[section];
         if (data) assert.ok(!html.includes(data), label + " exposes restricted data");
@@ -692,6 +695,16 @@ try {
   watch(page);
   page.setDefaultTimeout(15000);
 
+  const homeLogo = page
+    .locator('[data-workspace="admin"] header')
+    .getByRole("link", { name: "Lakomio — главная", exact: true });
+  async function checkAdminLogo() {
+    assert.equal(await homeLogo.getAttribute("href"), "/");
+    const image = homeLogo.getByRole("img", { name: "Lakomio", exact: true });
+    assert.equal(await image.getAttribute("src"), "/brand/lakomio-logo.svg");
+    assert.ok(await image.isVisible(), "admin header must show the shared logo");
+  }
+
   const accountEntries = {};
   for (const role of ["support", "finance", "support+moderator"]) {
     const [primaryRole, extraRole] = role.split("+");
@@ -703,6 +716,7 @@ try {
     const heading = await page
       .getByRole("heading", { name: /^(Запросы и заказы|Заявки кондитеров|Страница не найдена)$/ })
       .innerText();
+    await checkAdminLogo();
     accountEntries[role] = { path: new URL(page.url()).pathname, heading };
     if (extraRole) roles.pop();
   }
@@ -758,6 +772,7 @@ try {
     "/admin/finance",
   ]) {
     await page.goto(app + path, { waitUntil: "networkidle" });
+    await checkAdminLogo();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     console.log("mobile", path, { overflow });
     assert.ok(!overflow, path + " horizontal overflow");

@@ -124,19 +124,15 @@ body:has([data-workspace="admin"]) {
     background-color 140ms ease,
     transform 140ms ease;
 }
-[data-workspace] button:active:not(:disabled) {
+[data-workspace] button:not(.group\/button):active:not(:disabled) {
   transform: scale(0.98);
 }
 [data-workspace] :is(button, summary, a):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
 }
-[data-workspace] :is([data-variant="default"], .workspace-primary):hover:not(:disabled) {
+[data-workspace] .workspace-primary:hover:not(:disabled) {
   background: #72263a;
-}
-[data-workspace] [data-variant="outline"] {
-  border-color: var(--input);
-  background: var(--card);
 }
 [data-workspace] [data-variant="destructive"] {
   background: #a22d36;
@@ -207,10 +203,15 @@ body:has([data-workspace="admin"]) {
 }
 @media (prefers-reduced-motion: reduce) {
   .workspace-panel,
+  .workspace-panel[data-state="closed"],
   .workspace-overlay,
+  .workspace-overlay[data-state="closed"],
   [data-workspace] button {
     animation: none;
     transition: none;
+  }
+  [data-workspace] button:not(.group\/button):active:not(:disabled) {
+    transform: none;
   }
 }
 

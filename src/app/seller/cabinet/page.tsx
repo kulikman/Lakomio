@@ -43,10 +43,7 @@ export default async function SellerCabinetPage({
   return (
     <section className="px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-2xl">
-        <p className="text-primary text-sm font-extrabold tracking-widest uppercase">
-          Кабинет кондитера
-        </p>
-        <h1 className="text-foreground mt-2 text-3xl font-extrabold tracking-[-0.04em]">
+        <h1 className="text-foreground text-3xl font-extrabold tracking-[-0.04em]">
           {application ? application.display_name : "Заявка на витрину"}
         </h1>
 

@@ -92,7 +92,7 @@ export default async function AdminPage({
                 })}
               </p>
 
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="mt-4 flex flex-wrap gap-3">
                 <ActionPanel title="Подтвердить" description={application.display_name}>
                   <form action={verifySeller} className="space-y-2">
                     <input type="hidden" name="seller_id" value={application.id} />
