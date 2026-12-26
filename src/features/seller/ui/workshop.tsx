@@ -132,7 +132,7 @@ async function Orders({
             <h3 className="font-extrabold">
               {display(order.event_date)} · Порций — {order.portions}
             </h3>
-            <span className="rounded-full bg-[#F7E5CB] px-3 py-1 text-sm font-bold">
+            <span className="bg-accent/15 rounded-full px-3 py-1 text-sm font-bold">
               {stageLabels[order.stage]}
             </span>
           </div>
@@ -147,13 +147,13 @@ async function Orders({
           <p className="my-4 wrap-anywhere whitespace-pre-line">{order.brief}</p>
           {order.budget_rub && <p>Бюджет до {order.budget_rub.toLocaleString("ru-RU")} ₽</p>}
           {order.price_kopecks && (
-            <div className="mt-3 rounded-xl bg-[#F3EADD] p-3">
+            <div className="bg-muted mt-3 rounded-xl p-3">
               <strong>Предложение · {price(order.price_kopecks)}</strong>
               <p className="wrap-anywhere whitespace-pre-line">{order.terms}</p>
             </div>
           )}
           <a
-            className="my-4 inline-block font-bold text-[#9F3040] underline"
+            className="text-primary my-4 inline-block font-bold underline"
             href={"tel:" + order.phone}
           >
             Позвонить {order.phone}
@@ -163,7 +163,7 @@ async function Orders({
               <Move key={order.stage + to} id={order.id} from={order.stage} to={to} />
             ))}
           </div>
-          <details className="mt-4 border-t border-[#C8894B]/25 pt-3 text-sm">
+          <details className="border-accent/25 mt-4 border-t pt-3 text-sm">
             <summary className="cursor-pointer font-bold">История заказа</summary>
             <ol className="mt-2 space-y-3">
               {events
@@ -236,12 +236,12 @@ async function Calendar({
             const active = d.day === selected.day;
             const full = d.slots !== null && d.used >= d.slots;
             const tone = active
-              ? "bg-[#3A211B] text-white"
+              ? "bg-foreground text-background"
               : full
-                ? "bg-[#FADADC] text-[#85283A]"
+                ? "bg-destructive/15 text-destructive"
                 : d.used
-                  ? "bg-[#F6E2BD]"
-                  : "bg-[#FBF4E9]";
+                  ? "bg-warning/15"
+                  : "bg-muted";
             return (
               <Link
                 key={d.day}
@@ -344,8 +344,8 @@ export async function Workshop({
     newRequests = 0;
   }
   return (
-    <div className="mt-4 text-[#3A211B]">
-      <Link className="font-bold text-[#9F3040] underline" href={`/catalog/${slug}`}>
+    <div className="text-foreground mt-4">
+      <Link className="text-primary font-bold underline" href={`/catalog/${slug}`}>
         Открыть витрину ↗
       </Link>
       <nav className="my-6 flex flex-wrap gap-2" aria-label="Кабинет кондитера">
@@ -365,7 +365,7 @@ export async function Workshop({
             {label}
             {id === "orders" && newRequests > 0 ? (
               <span
-                className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#B93A4B] px-1.5 py-0.5 text-xs text-white"
+                className="bg-primary text-primary-foreground ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs"
                 aria-label={`Новых запросов: ${newRequests}`}
               >
                 {newRequests}

@@ -120,7 +120,7 @@ export async function Inventory({ page }: { page: number }) {
   return (
     <section className="space-y-5">
       <details className={panel} open={!rows.length && page === 1}>
-        <summary className="cursor-pointer font-extrabold text-[#9F3040]">
+        <summary className="text-primary cursor-pointer font-extrabold">
           ＋ Добавить изделие
         </summary>
         <Editor />
@@ -132,7 +132,7 @@ export async function Inventory({ page }: { page: number }) {
           <article className={panel} key={item.id}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <h3 className="text-xl font-extrabold wrap-anywhere">{item.title}</h3>
-              <span className="rounded-full bg-[#F7E5CB] px-3 py-1 text-xs font-bold">
+              <span className="bg-accent/15 rounded-full px-3 py-1 text-xs font-bold">
                 {labels[item.status]}
               </span>
             </div>
@@ -143,7 +143,7 @@ export async function Inventory({ page }: { page: number }) {
             </p>
             <Link
               href={{ query: { tab: "items", recipe: item.id, page } }}
-              className="mt-4 inline-block text-sm font-bold text-[#9F3040] underline"
+              className="text-primary mt-4 inline-block text-sm font-bold underline"
             >
               Рецептура и этикетка
             </Link>
@@ -177,7 +177,7 @@ export async function Inventory({ page }: { page: number }) {
                             На обложку
                           </button>
                         )}
-                        <button name="op" value="remove" className="text-[#962536]">
+                        <button name="op" value="remove" className="text-destructive">
                           Удалить фото
                         </button>
                       </div>
@@ -187,7 +187,7 @@ export async function Inventory({ page }: { page: number }) {
               ))}
             </div>
             {draft && gallery.length < 10 && (
-              <WorkForm className="mt-4 rounded-2xl bg-[#FFF4E4] p-4" reset>
+              <WorkForm className="bg-muted mt-4 rounded-2xl p-4" reset>
                 <input type="hidden" name="id" value={item.id} />
                 <input type="hidden" name="op" value="upload" />
                 <label className="text-sm font-bold">

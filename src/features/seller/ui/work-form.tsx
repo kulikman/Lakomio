@@ -57,7 +57,7 @@ export function WorkForm({
       ) : status ? (
         <p
           role={status.ok ? "status" : "alert"}
-          className={status.ok ? "mt-2 text-sm text-green-900" : "mt-2 text-sm text-[#8f2938]"}
+          className={status.ok ? "text-success mt-2 text-sm" : "text-destructive mt-2 text-sm"}
         >
           {status.message}
         </p>
