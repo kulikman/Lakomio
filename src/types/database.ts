@@ -436,7 +436,13 @@ export type Database = {
         >[];
       };
       apply_seller: {
-        Args: { p_city: string; p_slug: string; p_name: string; p_about: string | null };
+        Args: {
+          p_city: string;
+          p_slug: string;
+          p_name: string;
+          p_about: string | null;
+          p_terms_version: string;
+        };
         Returns: string | null;
       };
       review_seller: {

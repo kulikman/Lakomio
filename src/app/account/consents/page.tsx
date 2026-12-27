@@ -13,6 +13,7 @@ export const metadata: Metadata = { title: "Согласия" };
 
 const CONSENT_LABELS: Record<string, string> = {
   terms: "Пользовательское соглашение",
+  seller_terms: "Условия для кондитера",
   personal_data: "Согласие на обработку персональных данных",
 };
 
@@ -95,7 +96,19 @@ export default async function AccountConsentsPage(): Promise<React.ReactElement>
                 className="flex flex-wrap gap-x-2"
               >
                 <span className="font-bold">
-                  {CONSENT_LABELS[item.consent_type] ?? item.consent_type}
+                  {item.consent_type === "seller_terms" ? (
+                    <Link
+                      href={{
+                        pathname: `/legal/terms/${encodeURIComponent(item.document_version)}`,
+                        hash: "seller-terms",
+                      }}
+                      className="text-primary underline"
+                    >
+                      {CONSENT_LABELS.seller_terms}
+                    </Link>
+                  ) : (
+                    (CONSENT_LABELS[item.consent_type] ?? item.consent_type)
+                  )}
                 </span>
                 <span className="text-muted-foreground">
                   версия {item.document_version} · {formatDateTimeMoscow(item.accepted_at)}

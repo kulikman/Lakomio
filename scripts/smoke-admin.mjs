@@ -423,7 +423,15 @@ const api = createServer(async (req, res) => {
   if (path === "/rest/v1/user_consents")
     return sendRows(
       filterRows(
-        [userId, adminId].flatMap((id) => consents.map((c) => ({ ...c, user_id: id }))),
+        [
+          ...[userId, adminId].flatMap((id) => consents.map((c) => ({ ...c, user_id: id }))),
+          {
+            user_id: userId,
+            consent_type: "seller_terms",
+            document_version: "2026-12-13",
+            accepted_at: "2026-12-20T21:30:00Z",
+          },
+        ],
         search
       )
     );
@@ -528,6 +536,7 @@ try {
     console.log(path, res.status, text.includes(phrase));
     assert.equal(res.status, 200, path);
     assert.ok(text.includes(phrase), path + " missing " + phrase);
+    if (path === "/admin/users?user=" + userId) assert.ok(text.includes("seller_terms"));
     assert.ok(!text.includes("+79991234567"), path + " leaked full phone");
   }
 
@@ -559,6 +568,7 @@ try {
       const response = await fetch(app + path, { headers, redirect: "manual" });
       const html = await response.text();
       const label = `${role} ${path}`;
+      assert.ok(!html.includes("seller_terms"), label + " exposes another user's acceptance");
       if (section === "queue" && !sections.includes("queue") && sections.includes("inquiries")) {
         assert.ok(
           (response.status === 307 && response.headers.get("location") === "/admin/inquiries") ||

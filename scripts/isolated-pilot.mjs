@@ -68,7 +68,7 @@ async function apply(p, slug) {
   await input(p, "slug").fill(slug);
   await input(p, "city_id").selectOption({ label: "Волгоград" });
   await input(p, "about").fill("Пробная витрина локального стенда");
-  await click(p, "Отправить заявку");
+  await click(p, "Принять условия и отправить заявку");
   await see(p, "Заявка на проверке");
   console.log("OK pending", slug);
 }
