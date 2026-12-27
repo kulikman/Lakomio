@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { PracticePricing } from "@/features/seller";
-import { ReceiptExercise, TaxExercise } from "./exercises";
+import { PracticePricing, PracticeProgress, ReceiptExercise, TaxExercise } from "@/features/seller";
 
 export const metadata = {
   title: "Мой первый заказ · Школа кондитера",
@@ -25,11 +24,12 @@ export default function FirstOrderPage() {
           можете себе позволить.
         </p>
         <p className="text-muted-foreground text-sm">
-          Это учебный заказ. Действия остаются в этой вкладке. Деньги не переводятся, сведения в ФНС
-          не отправляются.
+          Это учебный заказ. Данные сохраняются на этом устройстве. Деньги не переводятся, сведения
+          в ФНС не отправляются.
         </p>
       </header>
-      <section className={section} aria-labelledby="tax">
+      <PracticeProgress />
+      <section className={section} aria-labelledby="tax" data-practice-step="tax">
         <h2 className={heading} id="tax">
           1. Сколько налога я заплачу?
         </h2>
@@ -50,7 +50,12 @@ export default function FirstOrderPage() {
           Попробовать выдать чек ↓
         </a>
       </section>
-      <section className={section} aria-labelledby="receipt" id="receipt-section">
+      <section
+        className={section}
+        aria-labelledby="receipt"
+        id="receipt-section"
+        data-practice-step="receipt"
+      >
         <h2 className={heading + " scroll-mt-24"} id="receipt">
           2. Учебный чек на аванс
         </h2>
@@ -69,7 +74,12 @@ export default function FirstOrderPage() {
           </a>
         </div>
       </section>
-      <section id="pricing" className={section} aria-labelledby="price-title">
+      <section
+        id="pricing"
+        className={section}
+        aria-labelledby="price-title"
+        data-practice-step="pricing"
+      >
         <h2 className={heading} id="price-title">
           3. Сколько останется после скидки?
         </h2>

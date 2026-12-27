@@ -44,6 +44,7 @@ export async function RecipePage({
           <PracticePricing
             key={id}
             saved={{
+              scope: "lakomio.first-order.v1.private." + item.data.seller_id + "." + id + ".",
               title: item.data.title,
               price: item.data.price_kopecks,
               weight: item.data.weight_grams,

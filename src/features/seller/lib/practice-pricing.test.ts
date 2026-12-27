@@ -5,9 +5,39 @@ import {
   hundredths,
   maximumDiscount,
   minimumPrice,
+  paymentBalance,
 } from "./practice-pricing";
 
 describe("first order practice", () => {
+  it("balances top-ups, returned deposits and reduced orders", () => {
+    expect(paymentBalance(300000, 100000, 0)).toEqual({
+      received: 100000,
+      toPay: 200000,
+      toReturn: 0,
+    });
+    expect(paymentBalance(250000, 100000, 0)).toEqual({
+      received: 100000,
+      toPay: 150000,
+      toReturn: 0,
+    });
+    expect(paymentBalance(270000, 100000, 30000)).toEqual({
+      received: 70000,
+      toPay: 200000,
+      toReturn: 0,
+    });
+    expect(paymentBalance(80000, 100000, 0)).toEqual({
+      received: 100000,
+      toPay: 0,
+      toReturn: 20000,
+    });
+    expect(paymentBalance(80000, 100000, 20000)).toEqual({
+      received: 80000,
+      toPay: 0,
+      toReturn: 0,
+    });
+    expect(paymentBalance(300000, 100000, 100001)).toBeNull();
+    expect(paymentBalance(300000, -1, 0)).toBeNull();
+  });
   it("allocates the saved batch to the actual product weight", () => {
     expect(costForWeight(3201, "250", "125")).toBe(1601);
     expect(costForWeight(3201, "250", "")).toBeNull();

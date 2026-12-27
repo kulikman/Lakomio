@@ -54,3 +54,17 @@ export function discountedPrice(price: number, discount: number, minimum: number
     return null;
   return Number((BigInt(price) * BigInt(10000 - discount) + BigInt(5000)) / BigInt(10000));
 }
+
+export function paymentBalance(price: number, paid: number, returned: number) {
+  if (
+    ![price, paid, returned].every((value) => Number.isSafeInteger(value) && value >= 0) ||
+    returned > paid
+  )
+    return null;
+  const received = paid - returned;
+  return {
+    received,
+    toPay: Math.max(0, price - received),
+    toReturn: Math.max(0, received - price),
+  };
+}

@@ -15,3 +15,5 @@ export { TaxGuideCard } from "./ui/tax-guide";
 export { sellerLessons } from "./lib/school";
 export { PriceCalculator } from "./ui/price-calculator";
 export { PracticePricing } from "./ui/practice-pricing";
+export { PracticeProgress } from "./ui/practice-progress";
+export { ReceiptExercise, TaxExercise } from "./ui/exercises";

@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { clearPracticeDrafts, publicDraft, usePracticeDraft } from "../lib/practice-draft";
+import { OrderChanges } from "./order-changes";
 
 const situations = {
   none: {
@@ -22,11 +24,16 @@ const situations = {
 };
 
 export function TaxExercise() {
-  const [situation, setSituation] = useState<keyof typeof situations>("none");
+  const {
+    value: situation,
+    setValue: setSituation,
+    problem,
+  } = usePracticeDraft(publicDraft + "tax", z.enum(["none", "deposit", "gift"]), "none");
   const current = situations[situation];
   return (
     <fieldset className="space-y-3">
       <legend className="mb-2 font-semibold">Что произошло в этом месяце?</legend>
+      {problem && <p role="status">{problem}</p>}
       {Object.entries(situations).map(([key, item]) => (
         <label
           key={key}
@@ -49,22 +56,33 @@ export function TaxExercise() {
   );
 }
 
-type ReceiptState = "draft" | "issuedWrong" | "cancelled" | "issuedRight" | "refunded";
+const receiptDraft = z.object({
+  state: z.enum(["draft", "issuedWrong", "cancelled", "issuedRight", "refunded"]),
+  amount: z.enum(["", "1000", "3000"]),
+  reason: z.enum(["", "error", "refund"]),
+  hint: z.string().max(500),
+});
 
 export function ReceiptExercise() {
-  const [state, setState] = useState<ReceiptState>("draft");
-  const [amount, setAmount] = useState("");
-  const [reason, setReason] = useState("");
-  const [hint, setHint] = useState("");
+  const {
+    value: draft,
+    setValue: setDraft,
+    problem,
+  } = usePracticeDraft(publicDraft + "receipt", receiptDraft, {
+    state: "draft",
+    amount: "",
+    reason: "",
+    hint: "",
+  });
+  const { state, amount, reason, hint } = draft;
   const correct = state === "issuedRight";
   function restart() {
-    setState("draft");
-    setAmount("");
-    setReason("");
-    setHint("");
+    clearPracticeDrafts(publicDraft + "changes");
+    setDraft({ state: "draft", amount: "", reason: "", hint: "" });
   }
   return (
     <div className="space-y-3">
+      {problem && <p role="status">{problem}</p>}
       <p>
         8 июня клиент заказал медовик за 3 000 ₽ и перевёл 1 000 ₽. Остальные 2 000 ₽ он отдаст при
         получении. Выберите сумму для чека на 8 июня.
@@ -75,11 +93,17 @@ export function ReceiptExercise() {
           onSubmit={(event) => {
             event.preventDefault();
             if (state === "cancelled" && amount !== "1000") {
-              setHint("Посмотрите на сумму поступления 8 июня. Остаток клиент пока не перевёл.");
+              setDraft({
+                ...draft,
+                hint: "Посмотрите на сумму поступления 8 июня. Остаток клиент пока не перевёл.",
+              });
               return;
             }
-            setHint("");
-            setState(amount === "1000" ? "issuedRight" : "issuedWrong");
+            setDraft({
+              ...draft,
+              hint: "",
+              state: amount === "1000" ? "issuedRight" : "issuedWrong",
+            });
           }}
         >
           {state === "cancelled" && (
@@ -94,8 +118,7 @@ export function ReceiptExercise() {
               required
               value={amount}
               onChange={(e) => {
-                setAmount(e.target.value);
-                setHint("");
+                setDraft({ ...draft, amount: e.target.value as typeof amount, hint: "" });
               }}
               className="border-input bg-card mt-1 block min-h-11 w-full rounded-xl border px-3 text-base"
             >
@@ -120,8 +143,7 @@ export function ReceiptExercise() {
             <select
               value={reason}
               onChange={(e) => {
-                setReason(e.target.value);
-                setHint("");
+                setDraft({ ...draft, reason: e.target.value as typeof reason, hint: "" });
               }}
               className="border-input bg-card mt-1 block min-h-11 w-full rounded-xl border px-3 text-base"
             >
@@ -135,14 +157,13 @@ export function ReceiptExercise() {
             disabled={!reason}
             onClick={() => {
               if (reason === "refund") {
-                setHint(
-                  "Клиент оставил аванс. Возврат выбирают, когда деньги действительно вернули. Здесь ошибка в сумме."
-                );
+                setDraft({
+                  ...draft,
+                  hint: "Клиент оставил аванс. Возврат выбирают, когда деньги действительно вернули. Здесь ошибка в сумме.",
+                });
                 return;
               }
-              setState("cancelled");
-              setAmount("");
-              setHint("");
+              setDraft({ ...draft, state: "cancelled", amount: "", hint: "" });
             }}
           >
             Аннулировать учебный чек
@@ -161,16 +182,20 @@ export function ReceiptExercise() {
               type="button"
               variant="outline"
               onClick={() => {
-                setReason("");
-                setState("issuedWrong");
+                setDraft({ ...draft, reason: "", state: "issuedWrong" });
               }}
             >
               Потренироваться исправлять ошибку
             </Button>
-            <Button type="button" variant="outline" onClick={() => setState("refunded")}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDraft({ ...draft, state: "refunded" })}
+            >
               А если я вернул весь аванс?
             </Button>
           </div>
+          <OrderChanges />
         </div>
       )}
       {state === "refunded" && (

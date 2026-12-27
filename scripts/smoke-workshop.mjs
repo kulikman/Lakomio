@@ -486,6 +486,12 @@ try {
       await page.getByLabel("Стоимость килограмма, ₽").fill("");
       await expect(page.getByRole("status")).toContainText("Добавьте цену за килограмм: Вишня");
       assert.equal(saved.lines[0].rubKg, "150,50");
+      await page.reload();
+      await expect(page.getByLabel("Вес одного изделия, г")).toHaveValue("100");
+      await expect(page.getByLabel("Время работы, часы")).toHaveValue("1");
+      await expect(page.getByLabel("Стоимость килограмма, ₽")).toHaveValue("");
+      const ownerDrafts = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("lakomio.first-order.v1.private.")));
+      assert.equal(ownerDrafts.length, 2);
       await page.getByRole("link", {name:"К завершению практикума"}).click();
       await expect(page.getByRole("heading", {name:"Перед настоящим заказом"})).toBeInViewport();
     }

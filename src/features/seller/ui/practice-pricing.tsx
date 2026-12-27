@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { z } from "zod";
+import { clearPracticeDrafts, publicDraft, usePracticeDraft } from "../lib/practice-draft";
 import { costForWeight, rubles } from "../lib/practice-pricing";
 import { blankLine, emptyRecipe, recipeSchema, summarizeRecipe } from "../lib/recipe";
 import { PriceCalculator } from "./price-calculator";
@@ -9,6 +10,7 @@ import { field, quiet } from "./work-styles";
 
 type Ingredient = Pick<typeof blankLine, "name" | "grams" | "rubKg">;
 type Saved = {
+  scope: string;
   title: string;
   price: number;
   weight: number | null;
@@ -16,12 +18,39 @@ type Saved = {
   extra: string;
   lines: Ingredient[];
 };
+const recipeDraft = z.object({
+  lines: z
+    .array(
+      z.object({ name: z.string().max(100), grams: z.string().max(10), rubKg: z.string().max(10) })
+    )
+    .min(1)
+    .max(50),
+  yieldGrams: z.string().max(10),
+  weight: z.string().max(10),
+  extra: z.string().max(10),
+});
 
 function RecipeCalculation({ saved }: { saved?: Saved }) {
-  const [lines, setLines] = useState<Ingredient[]>(saved?.lines.length ? saved.lines : [blankLine]);
-  const [yieldGrams, setYield] = useState(saved?.yieldGrams ?? "");
-  const [weight, setWeight] = useState(String(saved?.weight ?? ""));
-  const [extra, setExtra] = useState(saved?.extra || "0");
+  const scope = saved?.scope ?? publicDraft + "own.";
+  const {
+    value: draft,
+    setValue: setDraft,
+    problem,
+  } = usePracticeDraft(scope + "recipe", recipeDraft, {
+    lines: (saved?.lines.length ? saved.lines : [blankLine]).map(({ name, grams, rubKg }) => ({
+      name,
+      grams,
+      rubKg,
+    })),
+    yieldGrams: saved?.yieldGrams ?? "",
+    weight: String(saved?.weight ?? ""),
+    extra: saved?.extra || "0",
+  });
+  const { lines, yieldGrams, weight, extra } = draft;
+  const setLines = (lines: Ingredient[]) => setDraft({ ...draft, lines });
+  const setYield = (yieldGrams: string) => setDraft({ ...draft, yieldGrams });
+  const setWeight = (weight: string) => setDraft({ ...draft, weight });
+  const setExtra = (extra: string) => setDraft({ ...draft, extra });
   const parsed = recipeSchema.safeParse({
     ...emptyRecipe,
     yieldGrams,
@@ -38,11 +67,28 @@ function RecipeCalculation({ saved }: { saved?: Saved }) {
   }
   return (
     <div className="min-w-0 space-y-5 wrap-anywhere">
+      {problem && <p role="status">{problem}</p>}
       <p>
         {saved
           ? `Расчёт для «${saved.title}». Данные взяты из карточки изделия и сохранённой рецептуры. Здесь можно пробовать другие цифры.`
           : "Укажите, сколько продуктов уходит на всю партию и сколько стоит килограмм каждого. Затем укажите вес одного изделия."}
       </p>
+      {saved && (
+        <button
+          type="button"
+          className={quiet}
+          onClick={() => {
+            if (
+              window.confirm(
+                "Сбросить учебный расчёт этого изделия к данным сохранённой рецептуры?"
+              )
+            )
+              clearPracticeDrafts(scope);
+          }}
+        >
+          Сбросить учебный расчёт изделия
+        </button>
+      )}
       {lines.map((line, i) => (
         <fieldset key={i} className="border-border min-w-0 space-y-3 rounded-xl border p-3">
           <legend className="px-1 text-sm font-bold">Ингредиент {i + 1}</legend>
@@ -61,6 +107,7 @@ function RecipeCalculation({ saved }: { saved?: Saved }) {
               <input
                 className={field}
                 inputMode="decimal"
+                maxLength={10}
                 value={line.grams}
                 onChange={(e) => change(i, "grams", e.target.value)}
               />
@@ -70,6 +117,7 @@ function RecipeCalculation({ saved }: { saved?: Saved }) {
               <input
                 className={field}
                 inputMode="decimal"
+                maxLength={10}
                 value={line.rubKg}
                 onChange={(e) => change(i, "rubKg", e.target.value)}
               />
@@ -98,6 +146,7 @@ function RecipeCalculation({ saved }: { saved?: Saved }) {
           <input
             className={field}
             inputMode="decimal"
+            maxLength={10}
             value={yieldGrams}
             onChange={(e) => setYield(e.target.value)}
           />
@@ -107,6 +156,7 @@ function RecipeCalculation({ saved }: { saved?: Saved }) {
           <input
             className={field}
             inputMode="decimal"
+            maxLength={10}
             value={weight}
             onChange={(e) => setWeight(e.target.value)}
           />
@@ -116,6 +166,7 @@ function RecipeCalculation({ saved }: { saved?: Saved }) {
           <input
             className={field}
             inputMode="decimal"
+            maxLength={10}
             value={extra}
             onChange={(e) => setExtra(e.target.value)}
           />
@@ -128,13 +179,22 @@ function RecipeCalculation({ saved }: { saved?: Saved }) {
             ? `Вся партия — ${rubles(batch)}. По рецепту на одно изделие — ${rubles(cost)}.`
             : "Проверьте название, количество и цену каждого продукта, выход партии и вес изделия. Вес указывается в граммах и должен быть больше нуля."}
       </p>
-      <PriceCalculator practice recipeCost={cost} itemPrice={saved?.price} />
+      <PriceCalculator
+        practice
+        recipeCost={cost}
+        itemPrice={saved?.price}
+        draftKey={scope + "price"}
+      />
     </div>
   );
 }
 
 export function PracticePricing({ saved }: { saved?: Saved }) {
-  const [own, setOwn] = useState(false);
+  const { value: own, setValue: setOwn } = usePracticeDraft(
+    publicDraft + "own-mode",
+    z.boolean(),
+    false
+  );
   if (saved) return <RecipeCalculation saved={saved} />;
   return (
     <div className="space-y-4">
