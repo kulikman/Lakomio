@@ -492,6 +492,16 @@ try {
       await expect(page.getByLabel("Стоимость килограмма, ₽")).toHaveValue("");
       const ownerDrafts = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("lakomio.first-order.v1.private.")));
       assert.equal(ownerDrafts.length, 2);
+      saved.lines[0].rubKg = "200";
+      await page.reload();
+      await expect(page.getByRole("alert").filter({hasText:"Сохранённый учебный расчёт устарел"})).toBeVisible();
+      await expect(page.getByLabel("Скидка покупателю, %")).toBeDisabled();
+      page.once("dialog", dialog=>dialog.accept());
+      await page.getByRole("button",{name:"Обновить из рецептуры"}).click();
+      await expect(page.getByLabel("Стоимость килограмма, ₽")).toHaveValue("200");
+      await expect(page.getByLabel("Время работы, часы")).toHaveValue("1");
+      await page.getByLabel("Вес одного изделия, г").fill("100");
+      await expect(page.getByRole("status").filter({hasText:"на одно изделие"})).toContainText("30 ₽");
       await page.getByRole("link", {name:"К завершению практикума"}).click();
       await expect(page.getByRole("heading", {name:"Перед настоящим заказом"})).toBeInViewport();
     }

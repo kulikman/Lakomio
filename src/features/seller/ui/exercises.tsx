@@ -1,6 +1,6 @@
 "use client";
 
-import { z } from "zod";
+import { receiptDraft, taxDraft } from "../lib/practice-schema";
 import { Button } from "@/components/ui/button";
 import { clearPracticeDrafts, publicDraft, usePracticeDraft } from "../lib/practice-draft";
 import { OrderChanges } from "./order-changes";
@@ -28,7 +28,7 @@ export function TaxExercise() {
     value: situation,
     setValue: setSituation,
     problem,
-  } = usePracticeDraft(publicDraft + "tax", z.enum(["none", "deposit", "gift"]), "none");
+  } = usePracticeDraft(publicDraft + "tax", taxDraft, "none");
   const current = situations[situation];
   return (
     <fieldset className="space-y-3">
@@ -55,13 +55,6 @@ export function TaxExercise() {
     </fieldset>
   );
 }
-
-const receiptDraft = z.object({
-  state: z.enum(["draft", "issuedWrong", "cancelled", "issuedRight", "refunded"]),
-  amount: z.enum(["", "1000", "3000"]),
-  reason: z.enum(["", "error", "refund"]),
-  hint: z.string().max(500),
-});
 
 export function ReceiptExercise() {
   const {

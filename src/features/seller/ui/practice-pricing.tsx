@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { z } from "zod";
+import { useEffect } from "react";
+import { recipeDraft, modeDraft } from "../lib/practice-schema";
 import { clearPracticeDrafts, publicDraft, usePracticeDraft } from "../lib/practice-draft";
-import { costForWeight, rubles } from "../lib/practice-pricing";
+import { costForWeight, recipeSnapshot, rubles } from "../lib/practice-pricing";
 import { blankLine, emptyRecipe, recipeSchema, summarizeRecipe } from "../lib/recipe";
 import { PriceCalculator } from "./price-calculator";
+import { PracticeTransfer } from "./practice-transfer";
 import { field, quiet } from "./work-styles";
 
 type Ingredient = Pick<typeof blankLine, "name" | "grams" | "rubKg">;
@@ -18,24 +20,13 @@ type Saved = {
   extra: string;
   lines: Ingredient[];
 };
-const recipeDraft = z.object({
-  lines: z
-    .array(
-      z.object({ name: z.string().max(100), grams: z.string().max(10), rubKg: z.string().max(10) })
-    )
-    .min(1)
-    .max(50),
-  yieldGrams: z.string().max(10),
-  weight: z.string().max(10),
-  extra: z.string().max(10),
-});
-
 function RecipeCalculation({ saved }: { saved?: Saved }) {
   const scope = saved?.scope ?? publicDraft + "own.";
   const {
     value: draft,
     setValue: setDraft,
     problem,
+    stored,
   } = usePracticeDraft(scope + "recipe", recipeDraft, {
     lines: (saved?.lines.length ? saved.lines : [blankLine]).map(({ name, grams, rubKg }) => ({
       name,
@@ -45,8 +36,13 @@ function RecipeCalculation({ saved }: { saved?: Saved }) {
     yieldGrams: saved?.yieldGrams ?? "",
     weight: String(saved?.weight ?? ""),
     extra: saved?.extra || "0",
+    source: saved ? recipeSnapshot(saved) : undefined,
   });
   const { lines, yieldGrams, weight, extra } = draft;
+  const stale = saved && (draft.source ?? recipeSnapshot(draft)) !== recipeSnapshot(saved);
+  useEffect(() => {
+    if (saved && !stored && !problem) setDraft((current) => current);
+  }, [saved, stored, problem, setDraft, draft]);
   const setLines = (lines: Ingredient[]) => setDraft({ ...draft, lines });
   const setYield = (yieldGrams: string) => setDraft({ ...draft, yieldGrams });
   const setWeight = (weight: string) => setDraft({ ...draft, weight });
@@ -82,12 +78,54 @@ function RecipeCalculation({ saved }: { saved?: Saved }) {
               window.confirm(
                 "Сбросить учебный расчёт этого изделия к данным сохранённой рецептуры?"
               )
-            )
+            ) {
               clearPracticeDrafts(scope);
+              setDraft({
+                lines: saved.lines.length
+                  ? saved.lines.map(({ name, grams, rubKg }) => ({ name, grams, rubKg }))
+                  : [blankLine],
+                yieldGrams: saved.yieldGrams,
+                weight: String(saved.weight ?? ""),
+                extra: saved.extra || "0",
+                source: recipeSnapshot(saved),
+              });
+            }
           }}
         >
           Сбросить учебный расчёт изделия
         </button>
+      )}
+      {saved && <PracticeTransfer scope={scope} />}
+      {stale && (
+        <div role="alert" className="border-border space-y-3 rounded-xl border p-4">
+          <p>
+            Рецептура или закупочные цены изменились. Сохранённый учебный расчёт устарел. Обновите
+            продукты и веса перед расчётом скидки.
+          </p>
+          <button
+            type="button"
+            className={quiet}
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Заменить продукты, количества, вес и затраты на партию данными текущей рецептуры? Время работы и отдельные расходы сохранятся."
+                )
+              ) {
+                setDraft({
+                  lines: saved.lines.length
+                    ? saved.lines.map(({ name, grams, rubKg }) => ({ name, grams, rubKg }))
+                    : [blankLine],
+                  yieldGrams: saved.yieldGrams,
+                  weight: String(saved.weight ?? ""),
+                  extra: saved.extra || "0",
+                  source: recipeSnapshot(saved),
+                });
+              }
+            }}
+          >
+            Обновить из рецептуры
+          </button>
+        </div>
       )}
       {lines.map((line, i) => (
         <fieldset key={i} className="border-border min-w-0 space-y-3 rounded-xl border p-3">
@@ -181,7 +219,7 @@ function RecipeCalculation({ saved }: { saved?: Saved }) {
       </p>
       <PriceCalculator
         practice
-        recipeCost={cost}
+        recipeCost={stale ? null : cost}
         itemPrice={saved?.price}
         draftKey={scope + "price"}
       />
@@ -192,7 +230,7 @@ function RecipeCalculation({ saved }: { saved?: Saved }) {
 export function PracticePricing({ saved }: { saved?: Saved }) {
   const { value: own, setValue: setOwn } = usePracticeDraft(
     publicDraft + "own-mode",
-    z.boolean(),
+    modeDraft,
     false
   );
   if (saved) return <RecipeCalculation saved={saved} />;

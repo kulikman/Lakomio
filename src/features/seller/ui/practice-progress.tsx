@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { z } from "zod";
+import { progressDraft } from "../lib/practice-schema";
+import { PracticeTransfer } from "./practice-transfer";
 import { clearPracticeDrafts, publicDraft, usePracticeDraft } from "../lib/practice-draft";
 
 const steps = {
@@ -10,7 +11,7 @@ const steps = {
   pricing: "Цена и расходы",
   finish: "Итог",
 };
-const progress = z.enum(["tax", "receipt", "pricing", "finish"]);
+const progress = progressDraft;
 
 export function PracticeProgress() {
   const { value, setValue, problem } = usePracticeDraft(publicDraft + "step", progress, "tax");
@@ -48,6 +49,7 @@ export function PracticeProgress() {
         Продолжить · {steps[value]}
       </a>
       {problem && <p role="status">{problem}</p>}
+      <PracticeTransfer />
       <div>
         <button
           type="button"

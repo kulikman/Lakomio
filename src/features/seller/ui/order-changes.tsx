@@ -1,36 +1,19 @@
 "use client";
 
-import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { publicDraft, usePracticeDraft } from "../lib/practice-draft";
-import { paymentBalance, rubles } from "../lib/practice-pricing";
-
-const draftSchema = z.object({
-  scenario: z.enum(["payment", "change", "partial"]),
-  newPrice: z.enum(["250000", "350000", "80000"]),
-  stage: z.enum(["start", "returned", "cancelled", "corrected", "paid"]),
-  answer: z.enum(["", "100000", "150000", "200000", "250000", "300000"]),
-  hint: z.string().max(300),
-});
+import { rubles } from "../lib/practice-pricing";
+import { addPracticePayment, initialOrder, orderDraft, orderState } from "../lib/practice-order";
 
 export function OrderChanges() {
   const {
     value: draft,
     setValue: setDraft,
     problem,
-  } = usePracticeDraft(publicDraft + "changes", draftSchema, {
-    scenario: "payment",
-    newPrice: "250000",
-    stage: "start",
-    answer: "",
-    hint: "",
-  });
-  const { scenario, newPrice, stage, answer, hint } = draft;
-  const price = scenario === "partial" ? 270000 : scenario === "change" ? Number(newPrice) : 300000;
-  const refund = scenario === "partial" ? 30000 : Math.max(0, 100000 - price);
-  const returned = refund && stage !== "start" ? refund : 0;
-  const before = paymentBalance(price, 100000, returned)!;
-  const balance = paymentBalance(price, 100000 + (stage === "paid" ? before.toPay : 0), returned)!;
+  } = usePracticeDraft(publicDraft + "changes", orderDraft, initialOrder);
+  const { scenario, newPrice, stage, answer, hint, payments, fullReturn, cancelledReceipts } =
+    draft;
+  const { price, refund, balance, receipts } = orderState(draft);
   const canPay = refund === 0 || stage === "corrected";
   const change = (patch: Partial<typeof draft>) => setDraft({ ...draft, ...patch });
   return (
@@ -50,6 +33,9 @@ export function OrderChanges() {
             change({
               scenario: event.target.value as typeof scenario,
               stage: "start",
+              payments: [],
+              fullReturn: false,
+              cancelledReceipts: [],
               answer: "",
               hint: "",
             })
@@ -71,6 +57,9 @@ export function OrderChanges() {
                 change({
                   newPrice: event.target.value as typeof newPrice,
                   stage: "start",
+                  payments: [],
+                  fullReturn: false,
+                  cancelledReceipts: [],
                   answer: "",
                   hint: "",
                 })
@@ -99,7 +88,7 @@ export function OrderChanges() {
         aria-label="Учебные расчёты по заказу"
       >
         {[
-          ["Согласованная цена", price],
+          [fullReturn ? "Цена отменённого заказа" : "Согласованная цена", fullReturn ? 0 : price],
           ["У вас после возвратов", balance.received],
           ["Осталось доплатить", balance.toPay],
           ["Нужно вернуть клиенту", balance.toReturn],
@@ -138,54 +127,98 @@ export function OrderChanges() {
           </Button>
         </div>
       )}
-      {refund > 0 && (stage === "corrected" || stage === "paid") && (
+      {refund > 0 && (stage === "corrected" || stage === "paid") && !fullReturn && (
         <p className="text-sm">
           Действующий чек на аванс — {rubles(100000 - refund)} от 8 июня. Исходный чек на 1 000 ₽
           аннулирован по причине возврата.
         </p>
       )}
-      {canPay && balance.toPay > 0 && stage !== "paid" && (
+      {canPay && balance.toPay > 0 && stage !== "paid" && !fullReturn && (
         <form
           className="space-y-2"
           onSubmit={(event) => {
             event.preventDefault();
-            if (Number(answer) !== before.toPay) {
-              change({
-                hint: "Сверьте остаток после аванса и возвратов. На всю цену второй чек выдавать не нужно.",
-              });
-              return;
-            }
-            change({ stage: "paid", hint: "" });
+            setDraft(addPracticePayment);
           }}
         >
           <label className="block text-sm font-bold">
-            Какую доплату получили 10 июня?
-            <select
+            Сколько доплатил клиент, ₽?
+            <input
               required
+              inputMode="decimal"
+              maxLength={10}
               value={answer}
               className="border-input bg-card mt-1 block min-h-11 w-full rounded-xl border px-3 text-base"
-              onChange={(event) =>
-                change({ answer: event.target.value as typeof answer, hint: "" })
-              }
-            >
-              <option value="">Выберите сумму</option>
-              {[100000, 150000, 200000, 250000, 300000].map((value) => (
-                <option key={value} value={value}>
-                  {rubles(value)}
-                </option>
-              ))}
-            </select>
+              onChange={(event) => change({ answer: event.target.value, hint: "" })}
+            />
           </label>
           <Button type="submit">Получить доплату и создать учебный чек</Button>
         </form>
       )}
-      {stage === "paid" && (
+      {payments.length > 0 && (
+        <ol className="space-y-2 text-sm" aria-label="Чеки на промежуточные платежи">
+          {payments.map((amount, index) => (
+            <li key={index}>
+              10 июня · доплата {index + 1} · {rubles(amount)} · отдельный учебный чек.
+            </li>
+          ))}
+        </ol>
+      )}
+      {stage === "paid" && !fullReturn && (
         <p role="status">
-          10 июня · доплата за заказ · {rubles(before.toPay)}. Два действующих чека вместе —{" "}
-          {rubles(price)}. Заказ полностью оплачен.
+          Чеки на аванс и доплаты вместе — {rubles(price)}. Заказ полностью оплачен.
         </p>
       )}
-      {stage === "corrected" && balance.toPay === 0 && (
+      {(stage === "paid" || (stage === "corrected" && balance.toPay === 0)) && !fullReturn && (
+        <details>
+          <summary className="text-primary cursor-pointer py-3 font-semibold">
+            Вернуть всю оплату после выполнения заказа
+          </summary>
+          <p className="text-sm">
+            По договорённости верните клиенту {rubles(price)}. После фактического перевода нужно
+            аннулировать каждый действующий чек по этому заказу с причиной возврата.
+          </p>
+          <Button
+            type="button"
+            className="mt-3"
+            onClick={() => change({ fullReturn: true, cancelledReceipts: [], hint: "" })}
+          >
+            Подтвердить учебный возврат {rubles(price)}
+          </Button>
+        </details>
+      )}
+      {fullReturn && (
+        <div className="space-y-3">
+          <p>
+            Клиенту вернули {rubles(price)}. Заказ отменён, доплата не нужна. Теперь отметьте
+            аннулирование каждого действующего чека.
+          </p>
+          {receipts.map((amount, index) => (
+            <Button
+              key={index}
+              type="button"
+              variant="outline"
+              disabled={cancelledReceipts.includes(index)}
+              onClick={() =>
+                setDraft((current) => ({
+                  ...current,
+                  cancelledReceipts: [...new Set([...current.cancelledReceipts, index])],
+                }))
+              }
+            >
+              {cancelledReceipts.includes(index) ? "Аннулирован" : "Аннулировать учебный чек"} №
+              {index + 1} · {rubles(amount)}
+            </Button>
+          ))}
+          {cancelledReceipts.length === receipts.length && (
+            <p role="status">
+              Все чеки аннулированы. Доход по заказу — 0 ₽. Сохраните подтверждение возврата.
+              Аннулирование чека само деньги не переводит.
+            </p>
+          )}
+        </div>
+      )}
+      {stage === "corrected" && balance.toPay === 0 && !fullReturn && (
         <p role="status">
           После возврата осталось {rubles(balance.received)}. Это вся новая цена заказа. Доплата не
           требуется.

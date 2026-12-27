@@ -74,7 +74,48 @@ export function usePracticeDraft<T>(key: string, schema: z.ZodType<T>, initial: 
     },
     [key, schema, defaults]
   );
-  return { value, setValue, problem };
+  return { value, setValue, problem, stored: raw.slice(raw.indexOf(":") + 1) !== "" };
+}
+
+export function readPracticeDraft(key: string) {
+  const raw = snapshot(key);
+  const data = raw.slice(raw.indexOf(":") + 1);
+  return data ? (JSON.parse(data) as unknown) : undefined;
+}
+
+export function replacePracticeDrafts(prefix: string, values: Record<string, unknown>) {
+  const next = Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [prefix + key, JSON.stringify(value)])
+  );
+  const keys = new Set(
+    [...Object.keys(next), ...memory.keys()].filter((key) => key.startsWith(prefix))
+  );
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key?.startsWith(prefix)) keys.add(key);
+  }
+  const backup = new Map([...keys].map((key) => [key, localStorage.getItem(key)]));
+  const staging = prefix + "__transfer";
+  localStorage.setItem(staging, JSON.stringify(next));
+  try {
+    for (const key of keys) localStorage.removeItem(key);
+    for (const [key, value] of Object.entries(next)) localStorage.setItem(key, value);
+  } catch (error) {
+    for (const key of keys) localStorage.removeItem(key);
+    for (const [key, value] of backup) {
+      try {
+        if (value !== null) localStorage.setItem(key, value);
+      } catch {
+        memory.set(key, value ?? "");
+      }
+    }
+    throw error;
+  } finally {
+    localStorage.removeItem(staging);
+    for (const key of keys) window.dispatchEvent(new CustomEvent(changed, { detail: key }));
+  }
+  for (const key of keys) memory.delete(key);
+  for (const key of keys) window.dispatchEvent(new CustomEvent(changed, { detail: key }));
 }
 
 export function clearPracticeDrafts(prefix: string) {

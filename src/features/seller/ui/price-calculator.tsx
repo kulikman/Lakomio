@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { z } from "zod";
+import { priceDraft } from "../lib/practice-schema";
 import { publicDraft, usePracticeDraft } from "../lib/practice-draft";
 import {
   discountedPrice,
@@ -45,21 +45,6 @@ const expenseFields = [
     "Укажите сумму комиссии для этого заказа в рублях.",
   ],
 ] as const;
-const input = z.string().max(10);
-const priceDraft = z.object({
-  values: z.object({ price: input, cost: input, hours: input, hourly: input }),
-  expenses: z.object({
-    packaging: input,
-    delivery: input,
-    utilities: input,
-    losses: input,
-    equipment: input,
-    commission: input,
-  }),
-  discount: z.string().max(6),
-  rate: z.union([z.literal(4), z.literal(6)]),
-});
-
 export function PriceCalculator({
   practice = false,
   recipeCost,

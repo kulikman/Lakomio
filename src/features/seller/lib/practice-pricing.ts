@@ -68,3 +68,25 @@ export function paymentBalance(price: number, paid: number, returned: number) {
     toReturn: Math.max(0, received - price),
   };
 }
+
+export function recipeSnapshot(value: {
+  lines: { name: string; grams: string; rubKg: string }[];
+  yieldGrams: string;
+  weight: string | number | null;
+  extra: string;
+}) {
+  const numeric = (text: string) => {
+    const parsed = hundredths(text || "0");
+    return Number.isFinite(parsed) ? parsed : text;
+  };
+  return JSON.stringify({
+    lines: value.lines.map((line) => ({
+      name: line.name.trim(),
+      grams: numeric(line.grams),
+      rubKg: line.rubKg.trim() === "" ? null : numeric(line.rubKg),
+    })),
+    yieldGrams: numeric(value.yieldGrams),
+    weight: numeric(String(value.weight ?? "")),
+    extra: numeric(value.extra),
+  });
+}
