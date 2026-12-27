@@ -13,3 +13,5 @@ export { customerCsv } from "./lib/customers";
 
 export { TaxGuideCard } from "./ui/tax-guide";
 export { sellerLessons } from "./lib/school";
+export { PriceCalculator } from "./ui/price-calculator";
+export { PracticePricing } from "./ui/practice-pricing";

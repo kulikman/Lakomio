@@ -26,6 +26,23 @@ export default function SchoolPage() {
         </p>
         <OpenLesson lessons={sellerLessons.map(({ slug, title }) => ({ slug, title }))} />
       </header>
+      <section
+        className="bg-card border-border mt-6 rounded-2xl border p-5 sm:p-6"
+        aria-labelledby="practice-title"
+      >
+        <h2 id="practice-title" className="text-2xl font-bold">
+          Мой первый заказ
+        </h2>
+        <p className="text-muted-foreground mt-2">
+          Учебный аванс, чек и скидка на свой торт. Можно попробовать до регистрации.
+        </p>
+        <Link
+          className="text-primary mt-2 inline-flex min-h-11 items-center font-bold underline underline-offset-4"
+          href="/seller/school/pervyi-zakaz"
+        >
+          Начать практикум
+        </Link>
+      </section>
       <section aria-labelledby="lessons-title" className="mt-8">
         <h2 id="lessons-title" className="text-2xl font-bold">
           Программа курса

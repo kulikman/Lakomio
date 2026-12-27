@@ -37,6 +37,7 @@ export default async function SellerCabinetPage({
     tab?: string;
     client?: string;
     recipe?: string;
+    practice?: string;
   }>;
 }): Promise<React.ReactElement> {
   const user = await getCurrentRoles();

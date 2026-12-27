@@ -147,6 +147,12 @@ export async function Inventory({ page }: { page: number }) {
             >
               Рецептура и этикетка
             </Link>
+            <Link
+              href={{ query: { tab: "items", recipe: item.id, practice: "price", page } }}
+              className="text-primary ml-3 inline-flex min-h-11 items-center text-sm font-bold underline"
+            >
+              Посчитать цену и скидку
+            </Link>
             {draft && (
               <details className="mt-4">
                 <summary className="cursor-pointer text-sm font-bold underline">

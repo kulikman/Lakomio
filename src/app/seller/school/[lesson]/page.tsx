@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
-import { sellerLessons } from "@/features/seller";
+import { PriceCalculator, sellerLessons } from "@/features/seller";
 import { BookmarkLesson } from "../_components/bookmark";
-import { PriceCalculator } from "../_components/price-calculator";
 
 type Props = { params: Promise<{ lesson: string }> };
 

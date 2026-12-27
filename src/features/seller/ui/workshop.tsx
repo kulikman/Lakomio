@@ -23,6 +23,7 @@ type Params = {
   month?: string;
   client?: string;
   recipe?: string;
+  practice?: string;
 };
 const verbs: Record<WorkStatus, string> = {
   request_submitted: "Новый запрос",
@@ -411,7 +412,7 @@ export async function Workshop({
         />
       ) : tab === "items" ? (
         params.recipe ? (
-          <RecipePage id={params.recipe} page={page} />
+          <RecipePage id={params.recipe} page={page} practice={params.practice === "price"} />
         ) : (
           <Inventory page={page} />
         )

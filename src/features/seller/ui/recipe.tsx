@@ -4,8 +4,17 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { emptyRecipe, recipeSchema } from "../lib/recipe";
 import { RecipeEditor } from "./recipe-editor";
+import { PracticePricing } from "./practice-pricing";
 
-export async function RecipePage({ id, page }: { id: string; page: number }) {
+export async function RecipePage({
+  id,
+  page,
+  practice,
+}: {
+  id: string;
+  page: number;
+  practice: boolean;
+}) {
   if (!z.uuid().safeParse(id).success) notFound();
   const db = await createClient();
   const [item, saved] = await Promise.all([
@@ -26,15 +35,45 @@ export async function RecipePage({ id, page }: { id: string; page: number }) {
       >
         ← К изделиям
       </Link>
-      <RecipeEditor
-        key={id}
-        item={id}
-        title={item.data.title}
-        weight={item.data.weight_grams}
-        initial={parsed.data ?? emptyRecipe}
-        approved={approved}
-        editable={item.data.status === "draft"}
-      />
+      {practice ? (
+        <section className="space-y-4">
+          <h2 className="text-2xl font-bold">Цена и скидка на своём рецепте</h2>
+          <p className="text-muted-foreground text-sm">
+            Учебный расчёт виден только вам. Цена на витрине и рецептура сохраняют прежние значения.
+          </p>
+          <PracticePricing
+            key={id}
+            saved={{
+              title: item.data.title,
+              price: item.data.price_kopecks,
+              weight: item.data.weight_grams,
+              yieldGrams: parsed.data?.yieldGrams ?? "",
+              extra: parsed.data?.extra ?? "",
+              lines: (parsed.data?.lines ?? []).map(({ name, grams, rubKg }) => ({
+                name,
+                grams,
+                rubKg,
+              })),
+            }}
+          />
+          <Link
+            className="text-primary inline-flex min-h-11 items-center font-bold underline"
+            href="/seller/school/pervyi-zakaz#finish"
+          >
+            К завершению практикума
+          </Link>
+        </section>
+      ) : (
+        <RecipeEditor
+          key={id}
+          item={id}
+          title={item.data.title}
+          weight={item.data.weight_grams}
+          initial={parsed.data ?? emptyRecipe}
+          approved={approved}
+          editable={item.data.status === "draft"}
+        />
+      )}
     </section>
   );
 }

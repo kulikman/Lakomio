@@ -473,6 +473,21 @@ try {
       await page.emulateMedia({ media: "screen" });
       await page.getByLabel("Масса, г", { exact: true }).fill("400");
       assert.ok(!(await page.getByRole("checkbox", { name: /Я проверил/ }).isChecked()));
+      await page.goto(route + "items");
+      await page.getByRole("link", {name:"Посчитать цену и скидку"}).click();
+      await expect(page.getByRole("heading", {name:"Цена и скидка на своём рецепте"})).toBeVisible();
+      await expect(page.getByRole("textbox", {name:"Продукт",exact:true})).toHaveValue("Вишня");
+      await page.getByLabel("Вес одного изделия, г").fill("100");
+      await expect(page.getByRole("status")).toContainText("на одно изделие — 22,58 ₽");
+      await expect(page.getByLabel("Цена для покупателя, ₽")).toHaveValue("1000,5");
+      await page.getByLabel("Время работы, часы").fill("1");
+      await page.getByLabel("Оплата своего часа, ₽").fill("400");
+      await expect(page.getByText(/Со скидкой — 441,85 ₽/)).toBeVisible();
+      await page.getByLabel("Стоимость килограмма, ₽").fill("");
+      await expect(page.getByRole("status")).toContainText("Добавьте цену за килограмм: Вишня");
+      assert.equal(saved.lines[0].rubKg, "150,50");
+      await page.getByRole("link", {name:"К завершению практикума"}).click();
+      await expect(page.getByRole("heading", {name:"Перед настоящим заказом"})).toBeInViewport();
     }
     if (tab === "items") {
       await page.getByText("＋ Добавить изделие", { exact: true }).click();

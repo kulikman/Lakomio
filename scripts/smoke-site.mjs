@@ -243,6 +243,7 @@ try {
       ["Какой десерт вы ищете?", "Вишнёвый торт 1", "Заявлено кондитером", "/catalog?page=2"],
     ],
     ["/seller/school", ["Школа кондитера", "Программа курса", "/seller/school/vitrina"]],
+    ["/seller/school/pervyi-zakaz", ["Мой первый заказ", "Учебный чек", "Проверить скидку"]],
     ["/catalog?page=abc", ["Вишнёвый торт 1"]],
     ["/catalog?page=2&tag=vegan", ["Вишнёвый торт 21", "tag=vegan"]],
     [
@@ -465,6 +466,66 @@ try {
     await page.getByRole("navigation", { name: "Навигация по курсу" }).getByRole("link").first().click();
   }
   await expect(page.getByRole("heading", { name: "Программа курса" })).toBeVisible();
+  await page.getByRole("link", { name: "Начать практикум" }).click();
+  await expect(page.getByRole("heading", { name: "Мой первый заказ" })).toBeVisible();
+  await expect(page.getByText("0 ₽", { exact: true })).toBeVisible();
+  await page.getByLabel("Покупатель перевёл аванс 1 000 ₽").check();
+  await expect(page.getByText("40 ₽ до вычета", { exact: true })).toBeVisible();
+  await page.getByLabel("Мама подарила 1 000 ₽").check();
+  await expect(page.getByText("0 ₽ по НПД")).toBeVisible();
+  await page.getByLabel("Сумма учебного чека").selectOption("3000");
+  await page.getByRole("button", { name: "Создать учебный чек" }).click();
+  await page.getByLabel("Почему аннулируете чек?").selectOption("refund");
+  await page.getByRole("button", { name: "Аннулировать учебный чек" }).click();
+  await expect(page.locator("#receipt-section").getByRole("alert")).toContainText("Клиент оставил аванс");
+  await page.getByLabel("Почему аннулируете чек?").selectOption("error");
+  await page.getByRole("button", { name: "Аннулировать учебный чек" }).click();
+  await page.getByLabel("Сумма учебного чека").selectOption("1000");
+  await page.getByRole("button", { name: "Создать исправленный учебный чек" }).click();
+  await expect(page.getByText(/8 июня · аванс за медовик · 1 000 ₽/)).toBeVisible();
+  await page.getByRole("button", { name: "А если я вернул весь аванс?" }).click();
+  await expect(page.getByText(/По этому авансу остаётся 0 ₽ дохода/)).toBeVisible();
+  await expect(page.getByText("Остаток без скидки — 480 ₽. Со скидкой — 192 ₽.", {exact:true})).toBeVisible();
+  await page.getByLabel("На чём посчитать цену?").selectOption("own");
+  const pricing = page.locator("#pricing");
+  await page.setViewportSize({ width: 320, height: 740 });
+  await pricing.getByRole("textbox", { name: "Продукт", exact: true }).fill("И".repeat(90));
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "long ingredient name overflows a narrow phone");
+  await pricing.getByRole("textbox", { name: "Продукт", exact: true }).fill("Вишня");
+  await expect(pricing.getByRole("status")).toContainText("Добавьте цену за килограмм: Вишня");
+  await pricing.getByLabel("На партию, г", {exact:true}).fill("1000");
+  await pricing.getByLabel("Стоимость килограмма, ₽").fill("900");
+  await pricing.getByLabel("Вес всей готовой партии, г").fill("1000");
+  await pricing.getByLabel("Вес одного изделия, г").fill("500");
+  await expect(pricing.getByRole("status")).toContainText("на одно изделие — 450 ₽");
+  const ownCalc = pricing.getByRole("region", {name:"Калькулятор цены на НПД"});
+  await ownCalc.getByLabel("Цена для покупателя, ₽").fill("1000");
+  await ownCalc.getByLabel("Время работы, часы").fill("1");
+  await ownCalc.getByLabel("Оплата своего часа, ₽").fill("400");
+  await expect(ownCalc.getByText("Остаток без скидки — 110 ₽. Со скидкой — 14 ₽.")).toBeVisible();
+  const discount = ownCalc.getByLabel("Скидка покупателю, %");
+  await discount.fill("50");
+  await expect(ownCalc.getByText("Скидка не применена. Введите от 0 до 11,45%.")).toBeVisible();
+  await expect(discount).toHaveAttribute("aria-invalid", "true");
+  await expect(ownCalc.getByText(/Цена со скидкой/)).toHaveCount(0);
+  await discount.fill("11,45");
+  await expect(ownCalc.getByText("Цена со скидкой — 885,50 ₽.")).toBeVisible();
+  await discount.fill("10");
+  const extra = ownCalc.getByLabel("Дополнительно на одно изделие, ₽");
+  await extra.fill("14");
+  await expect(ownCalc.getByText(/Со скидкой — 0 ₽\./)).toBeVisible();
+  await ownCalc.getByLabel("Кто покупает").selectOption("6");
+  await expect(ownCalc.getByText(/Скидка не применена/)).toBeVisible();
+  await ownCalc.getByLabel("Кто покупает").selectOption("4");
+  await extra.fill("110");
+  await expect(discount).toBeDisabled();
+  await expect(ownCalc.getByText("При этой цене скидка недоступна.")).toBeVisible();
+  await extra.fill("150");
+  await expect(ownCalc.getByText(/Исходная цена ниже минимума/)).toBeVisible();
+  await expect(ownCalc.getByText(/Цена со скидкой/)).toHaveCount(0);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.getByRole("link", {name:"Подвести итог ↓"}).click();
+  await expect(page.getByRole("heading", {name:"Перед настоящим заказом"})).toBeInViewport();
   assert.deepEqual(browserErrors, [], "browser errors: " + browserErrors.join("; "));
   console.log("site browser passed");
 } finally {
