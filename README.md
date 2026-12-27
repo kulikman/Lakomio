@@ -1,6 +1,6 @@
 # Lakomio
 
-[Стратегия](./docs/STRATEGY.md) · [Основное ТЗ 3.0](./docs/tz/PRODUCT_SPEC.md) · [Порядок разработки и приёмки](./docs/tz/DELIVERY.md)
+[Контроль задач](./docs/tz/CONTROL.md) · [Стратегия](./docs/STRATEGY.md) · [Основное ТЗ 3.0](./docs/tz/PRODUCT_SPEC.md) · [Порядок разработки и приёмки](./docs/tz/DELIVERY.md)
 
 Lakomio — операционная система для кондитеров и небольших кондитерских с последующим развитием каталога и транзакционного marketplace-слоя.
 

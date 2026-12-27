@@ -11,6 +11,14 @@ Before changing behavior:
 4. Do not bind domain logic directly to a payment, SMS or delivery vendor.
 5. Run `pnpm verify` before shipping.
 
+## Delivery tracking
+
+Start a delivery session with `pnpm progress`. Read the first open epic in
+`docs/tz/DELIVERY.md` and its checks in `docs/tz/CONTROL.md`. Reference the task ID
+in the change and update its working stage. Keep execution evidence outside Git.
+Report the first outstanding check and blocker when handing off. Only a trusted
+Beget acceptance record can close an epic. Never infer acceptance from unit tests.
+
 ## Verification protocol
 
 Details and the definition of done live in `docs/VERIFICATION.md`. These rules
