@@ -59,6 +59,7 @@ select '00000000-0000-4000-8000-000000000003',t,'2026-12-13' from unnest(array['
 set local role authenticated;
 set local "request.jwt.claim.sub"='00000000-0000-4000-8000-000000000003';
 \ir seller_acceptance.sql
+\ir seller_tax_guide.sql
 reset role;
 set local role service_role;
 do $$ declare token uuid := gen_random_uuid(); begin

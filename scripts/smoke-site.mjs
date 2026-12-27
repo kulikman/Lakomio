@@ -242,6 +242,7 @@ try {
       "/catalog",
       ["Какой десерт вы ищете?", "Вишнёвый торт 1", "Заявлено кондитером", "/catalog?page=2"],
     ],
+    ["/seller/school", ["Школа кондитера", "Программа курса", "/seller/school/vitrina"]],
     ["/catalog?page=abc", ["Вишнёвый торт 1"]],
     ["/catalog?page=2&tag=vegan", ["Вишнёвый торт 21", "tag=vegan"]],
     [
@@ -435,6 +436,35 @@ try {
       console.log("seller FAQ opens after click");
     }
   }
+  await page.goto(app + "/seller");
+  await page.getByRole("link", { name: /Школа кондитера · от первой/ }).click();
+  await page.getByRole("link", { name: "Начать с первого урока" }).click();
+  const schoolSlugs = ["vitrina", "samozanyatost", "schet", "cena", "pervyi-chek", "uchet", "prodvizhenie", "rost"];
+  for (const [index, slug] of schoolSlugs.entries()) {
+    await page.waitForURL(app + "/seller/school/" + slug);
+    await expect(page.getByText(`Урок ${index + 1} из 8`)).toBeVisible();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), slug);
+    if (slug === "cena") {
+      const calculator = page.getByRole("region", { name: "Калькулятор цены на НПД" });
+      await expect(calculator.getByText("480 ₽", { exact: true })).toBeVisible();
+      await expect(calculator.getByText("2 500 ₽", { exact: true })).toBeVisible();
+      await calculator.getByLabel("Кто покупает").selectOption("6");
+      await expect(calculator.getByText("420 ₽", { exact: true })).toBeVisible();
+      const hours = calculator.getByLabel("Время работы, часы");
+      await hours.fill("");
+      await expect(hours).toHaveAttribute("aria-invalid", "true");
+      await hours.fill("1,5");
+      await expect(calculator.getByText("600 ₽", { exact: true })).toBeVisible();
+      await calculator.getByLabel("Расходы на один заказ, ₽").fill("3000");
+      await expect(calculator.getByText("−780 ₽", { exact: true })).toBeVisible();
+      await page.getByRole("link", { name: "Все уроки" }).click();
+      await page.waitForURL(app + "/seller/school");
+      await page.reload();
+      await page.getByRole("link", { name: "Продолжить · Посчитать цену торта" }).click();
+    }
+    await page.getByRole("navigation", { name: "Навигация по курсу" }).getByRole("link").first().click();
+  }
+  await expect(page.getByRole("heading", { name: "Программа курса" })).toBeVisible();
   assert.deepEqual(browserErrors, [], "browser errors: " + browserErrors.join("; "));
   console.log("site browser passed");
 } finally {

@@ -1,6 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Workshop, ApplicationForm, getOwnApplication, listActiveCities } from "@/features/seller";
+import {
+  Workshop,
+  ApplicationForm,
+  TaxGuideCard,
+  getTaxGuide,
+  getOwnApplication,
+  listActiveCities,
+} from "@/features/seller";
 import { requireConsents } from "@/lib/consent-store";
 import { getCurrentRoles } from "@/lib/auth/roles";
 import type { SellerStatus } from "@/types/database";
@@ -37,6 +44,7 @@ export default async function SellerCabinetPage({
   await requireConsents(user.id, "/seller/cabinet");
   const [application, cities] = await Promise.all([getOwnApplication(), listActiveCities()]);
 
+  const guide = application ? await getTaxGuide(user.id) : null;
   const zone = cities.find((c) => c.id === application?.city_id)?.timezone;
   const hasSellerRole = user.roles.includes("seller");
   const verified = application?.status === "verified" && hasSellerRole && zone;
@@ -46,9 +54,16 @@ export default async function SellerCabinetPage({
         <h1 className="text-foreground text-3xl font-extrabold tracking-[-0.04em]">
           {application ? application.display_name : "Заявка на витрину"}
         </h1>
+        <Link
+          href="/seller/school"
+          className="text-primary inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+        >
+          Школа кондитера
+        </Link>
 
         {application && verified ? (
           <Workshop
+            guide={guide}
             seller={application.id}
             slug={application.slug}
             zone={verified}
@@ -75,6 +90,8 @@ export default async function SellerCabinetPage({
           </p>
         )}
 
+        {application?.status === "pending" && <TaxGuideCard guide={guide} pendingReview />}
+
         {application?.moderator_comment ? (
           <p className="bg-card text-muted-foreground mt-3 rounded-2xl px-4 py-3 text-sm">
             Комментарий модератора: {application.moderator_comment}
@@ -85,6 +102,7 @@ export default async function SellerCabinetPage({
           <ApplicationForm
             cities={cities}
             defaults={{
+              tax_status: guide?.tax_status,
               display_name: application?.display_name,
               slug: application?.slug,
               about: application?.about,

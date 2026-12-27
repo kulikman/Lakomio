@@ -71,6 +71,12 @@ export default function SellerPage(): React.ReactElement {
           <p className="text-muted-foreground mt-5 text-xl leading-8">
             Персональная витрина и запросы на десерты в одном кабинете.
           </p>
+          <Link
+            href="/seller/school"
+            className="text-primary mt-4 inline-flex min-h-11 items-center font-bold underline underline-offset-4"
+          >
+            Школа кондитера · от первой витрины до роста заказов
+          </Link>
         </div>
 
         <div className="grid gap-5 md:grid-cols-3">

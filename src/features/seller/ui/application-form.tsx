@@ -7,11 +7,14 @@ import { Button } from "@/components/ui/button";
 import { CURRENT_LEGAL_VERSION } from "@/lib/consent";
 import { submitApplication } from "../actions";
 import { INITIAL_APPLICATION_STATE } from "../lib/state";
+import { TaxStatusField } from "./tax-status-field";
+import type { TaxGuide } from "../lib/tax-guide";
 import { panel } from "./work-styles";
 
 interface ApplicationFormProps {
   cities: { id: string; name: string }[];
   defaults?: {
+    tax_status?: TaxGuide["tax_status"];
     display_name?: string;
     slug?: string;
     about?: string | null;
@@ -80,6 +83,7 @@ export function ApplicationForm({ cities, defaults }: ApplicationFormProps): Rea
         />
       </label>
 
+      <TaxStatusField initial={defaults?.tax_status} />
       <p className="text-muted-foreground text-sm">
         <Link
           href={`/legal/terms/${CURRENT_LEGAL_VERSION}#seller-terms`}

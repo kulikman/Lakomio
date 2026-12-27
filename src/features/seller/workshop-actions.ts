@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { limit } from "@/lib/rate-limit";
 import { getOwnApplication } from "./lib/repository";
-import { sellerApplicationSchema } from "./lib/schema";
+import { storefrontSchema } from "./lib/schema";
 import { amount, dessert, stages, nextSteps } from "./lib/workshop";
 import { normalizePhoto } from "./lib/photo";
 
@@ -68,7 +68,7 @@ export async function workshopAction(form: FormData) {
     return result(data);
   }
   if (action === "settings") {
-    const input = sellerApplicationSchema.safeParse({
+    const input = storefrontSchema.safeParse({
       display_name: form.get("display_name") ?? "",
       slug: form.get("slug") ?? "",
       about: form.get("about") ?? undefined,

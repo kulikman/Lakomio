@@ -9,6 +9,9 @@ import type { WorkStatus } from "@/types/database";
 import { getInbox } from "../lib/repository";
 import { monthGrid, nextSteps, stageLabels } from "../lib/workshop";
 import { Inventory } from "./inventory";
+import { TaxGuideCard } from "./tax-guide";
+import { ReceiptHelp } from "./receipt-help";
+import type { TaxGuide } from "../lib/tax-guide";
 import { Settings } from "./settings";
 import { WorkForm } from "./work-form";
 import { field, primary, quiet, panel } from "./work-styles";
@@ -88,11 +91,13 @@ function Move({ id, from, to }: { id: string; from: WorkStatus; to: WorkStatus }
 
 async function Orders({
   seller,
+  receiptHelp,
   page,
   day,
   customer,
 }: {
   seller: string;
+  receiptHelp: boolean;
   page: number;
   day?: string;
   customer?: string;
@@ -164,6 +169,10 @@ async function Orders({
               <Move key={order.stage + to} id={order.id} from={order.stage} to={to} />
             ))}
           </div>
+          {receiptHelp &&
+            ["confirmed", "in_production", "ready", "completed"].includes(order.stage) && (
+              <ReceiptHelp brief={order.brief} />
+            )}
           <details className="border-accent/25 mt-4 border-t pt-3 text-sm">
             <summary className="cursor-pointer font-bold">История заказа</summary>
             <ol className="mt-2 space-y-3">
@@ -196,12 +205,14 @@ async function Orders({
 }
 
 async function Calendar({
+  receiptHelp,
   seller,
   params,
   page,
   zone,
 }: {
   seller: string;
+  receiptHelp: boolean;
   params: Params;
   page: number;
   zone: string;
@@ -308,17 +319,19 @@ async function Calendar({
           </WorkForm>
         )}
       </section>
-      <Orders seller={seller} page={page} day={selected.day} />
+      <Orders receiptHelp={receiptHelp} seller={seller} page={page} day={selected.day} />
     </>
   );
 }
 
 export async function Workshop({
+  guide,
   seller,
   slug,
   zone,
   params,
 }: {
+  guide: TaxGuide | null;
   seller: string;
   slug: string;
   zone: string;
@@ -331,6 +344,7 @@ export async function Workshop({
     params.tab === "settings"
       ? params.tab
       : "orders";
+  const receiptHelp = guide?.tax_status === "npd" || guide?.tax_status === "ip_npd";
   const page = parsePageParam(params.page);
   let newRequests = 0;
   try {
@@ -375,6 +389,9 @@ export async function Workshop({
           </Link>
         ))}
       </nav>
+      {(tab === "orders" || tab === "settings") && (
+        <TaxGuideCard guide={guide} settings={tab === "settings"} />
+      )}
       {tab === "settings" ? (
         <Settings />
       ) : tab === "clients" ? (
@@ -382,7 +399,14 @@ export async function Workshop({
           page={page}
           customer={params.client}
           history={
-            params.client ? <Orders seller={seller} page={page} customer={params.client} /> : null
+            params.client ? (
+              <Orders
+                receiptHelp={receiptHelp}
+                seller={seller}
+                page={page}
+                customer={params.client}
+              />
+            ) : null
           }
         />
       ) : tab === "items" ? (
@@ -392,9 +416,15 @@ export async function Workshop({
           <Inventory page={page} />
         )
       ) : tab === "calendar" ? (
-        <Calendar seller={seller} page={page} params={params} zone={zone} />
+        <Calendar
+          receiptHelp={receiptHelp}
+          seller={seller}
+          page={page}
+          params={params}
+          zone={zone}
+        />
       ) : (
-        <Orders seller={seller} page={page} />
+        <Orders receiptHelp={receiptHelp} seller={seller} page={page} />
       )}
     </div>
   );
