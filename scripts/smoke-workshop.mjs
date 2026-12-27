@@ -107,8 +107,21 @@ const api = createServer(async (req, res) => {
   const search = new URL(req.url, "http://localhost").searchParams;
   if (path === "/rest/v1/rpc/apply_seller") {
     applicationSubmissions++;
-    res.statusCode = 403;
-    return res.end(JSON.stringify({ code: "42501", message: "insufficient_privilege" }));
+    const submission = JSON.parse(body);
+    assert.equal(submission.p_terms_version, "2026-12-13");
+    data["/rest/v1/rpc/my_application"] = [
+      {
+        id: shop,
+        city_id: submission.p_city,
+        display_name: submission.p_name,
+        slug: submission.p_slug,
+        about: submission.p_about,
+        status: "pending",
+        applied_at: day,
+        verified_at: null,
+      },
+    ];
+    return res.end(JSON.stringify(shop));
   }
   if (path.endsWith("my_customers") && search.get("customer_id")?.startsWith("gt."))
     return res.end("[]");
@@ -270,9 +283,23 @@ try {
   data["/rest/v1/rpc/my_application"] = [];
   data["/rest/v1/user_roles"] = [{ role: "buyer" }];
   await page.goto(cabinetUrl, { waitUntil: "networkidle" });
-  await page.getByLabel("Название витрины").fill("Пирожные Анны");
-  await page.getByLabel("Ссылка на витрину").fill("anna");
-  await page.getByLabel("Город").selectOption({ label: "Волгоград" });
+  const submitApplication = page.getByRole("button", {
+    name: "Принять условия и отправить заявку", exact: true,
+  });
+  const terms = page.getByRole("link", { name: /Условия для кондитера/ });
+  await expect(submitApplication).toBeVisible();
+  await expect(terms).toContainText("2026-12-13");
+  await expect(terms).toHaveAttribute("href", "/legal/terms/2026-12-13#seller-terms");
+  const [edition] = await Promise.all([context.waitForEvent("page"), terms.click()]);
+  await expect(edition.locator("#seller-terms")).toContainText("Кондитер отвечает");
+  await expect(edition.getByText(/Редакция 2026-12-13/)).toBeVisible();
+  await edition.close();
+  async function fillApplication() {
+    await page.getByLabel("Название витрины").fill("Пирожные Анны");
+    await page.getByLabel("Ссылка на витрину").fill("anna");
+    await page.getByLabel("Город").selectOption({ label: "Волгоград" });
+  }
+  await fillApplication();
   data["/rest/v1/user_consents"] = consents.filter(
     ({ consent_type }) => consent_type !== "personal_data"
   );
@@ -280,13 +307,31 @@ try {
     page.waitForResponse(
       (response) => response.url() === cabinetUrl && response.request().method() === "POST"
     ),
-    page.getByRole("button", { name: "Отправить заявку" }).click(),
+    submitApplication.click(),
   ]);
   assert.equal(applicationSubmissions, 0, "missing consents must prevent apply_seller");
   await expect(page).toHaveURL(consentUrl);
   console.log("application redirects without both consents and does not call apply_seller");
 
   data["/rest/v1/user_consents"] = consents;
+  await page.goto(cabinetUrl, { waitUntil: "networkidle" });
+  await fillApplication();
+  await submitApplication.click();
+  await expect(page.getByText("Заявка на проверке.", { exact: true })).toBeVisible();
+  assert.equal(applicationSubmissions, 1);
+  data["/rest/v1/rpc/my_application"] = [{ ...applications[0], status: "rejected", about: null }];
+  await page.goto(cabinetUrl, { waitUntil: "networkidle" });
+  // An old open form must never accept a newer edition on behalf of the applicant.
+  await page.locator('input[name="terms_version"]').evaluate((input) => { input.value = "2026-01-01"; });
+  await submitApplication.click();
+  await expect(page.locator("form").getByRole("alert")).toContainText("Обновите страницу");
+  assert.equal(applicationSubmissions, 1);
+  await page.reload({ waitUntil: "networkidle" });
+  await submitApplication.click();
+  await expect(page.getByText("Заявка на проверке.", { exact: true })).toBeVisible();
+  await expect(submitApplication).toHaveCount(0);
+  assert.equal(applicationSubmissions, 2);
+  console.log("seller reads the displayed edition, stale form is refused, resubmission accepts once");
   data["/rest/v1/user_roles"] = roles;
   data["/rest/v1/rpc/my_application"] = [
     {

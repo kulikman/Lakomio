@@ -84,7 +84,6 @@ export default async function SellerCabinetPage({
         {!application || application.status === "rejected" ? (
           <ApplicationForm
             cities={cities}
-            submitLabel={application ? "Отправить снова" : "Отправить заявку"}
             defaults={{
               display_name: application?.display_name,
               slug: application?.slug,
