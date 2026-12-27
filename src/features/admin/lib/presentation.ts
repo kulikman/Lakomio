@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { AppRole } from "@/types/database";
 
 export { parsePageParam as parseAdminPage } from "@/lib/navigation/pagination";
@@ -51,8 +52,10 @@ export function maskPhone(phone: string | null | undefined): string {
   return `${phone.slice(0, 2)} ••• ••• ${tail.slice(0, 2)} ${tail.slice(2)}`;
 }
 
+export const calendarDateSchema = z.iso.date().refine((value) => !value.startsWith("0000-"));
+
 export function moscowDayRange(date: string): { start: string; end: string } | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  if (!calendarDateSchema.safeParse(date).success) return null;
   const start = new Date(`${date}T00:00:00+03:00`);
   if (Number.isNaN(start.getTime())) return null;
   return {

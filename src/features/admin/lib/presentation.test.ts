@@ -52,4 +52,19 @@ describe("admin presentation helpers", () => {
     });
     expect(moscowDayRange("bad")).toBeNull();
   });
+
+  it.each(["0000-01-01", "2026-02-31", "2025-02-29", "1900-02-29", "2026-04-31", "2026-13-01"])(
+    "отклоняет несуществующую дату %s",
+    (date) => expect(moscowDayRange(date)).toBeNull()
+  );
+
+  it.each([
+    ["2000-02-29", "2000-02-28"],
+    ["2027-01-01", "2026-12-31"],
+  ])("возвращает обе границы московского дня %s", (date, utcStartDate) => {
+    expect(moscowDayRange(date)).toEqual({
+      start: utcStartDate + "T21:00:00.000Z",
+      end: date + "T21:00:00.000Z",
+    });
+  });
 });
