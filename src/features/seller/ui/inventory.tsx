@@ -1,3 +1,4 @@
+import { MAX_PAGE } from "@/lib/navigation/pagination";
 import Image from "next/image";
 import Link from "next/link";
 import { formatKopecks } from "@/domain/catalog/money";
@@ -235,7 +236,7 @@ export async function Inventory({ page }: { page: number }) {
       })}
       <nav className="flex gap-4 font-bold">
         {page > 1 && <Link href={{ query: { tab: "items", page: page - 1 } }}>Назад</Link>}
-        {items.data.length > 12 && (
+        {items.data.length > 12 && page < MAX_PAGE && (
           <Link href={{ query: { tab: "items", page: page + 1 } }}>Далее</Link>
         )}
       </nav>

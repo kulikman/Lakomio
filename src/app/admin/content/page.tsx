@@ -1,3 +1,4 @@
+import { MAX_PAGE } from "@/lib/navigation/pagination";
 import type { Metadata, Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -381,7 +382,7 @@ export default async function AdminContentPage({
           ) : (
             <span />
           )}
-          {result.hasMore ? (
+          {result.hasMore && page < MAX_PAGE ? (
             <Link
               href={pageHref(filters, page + 1)}
               className="text-primary text-sm font-bold underline"

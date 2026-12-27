@@ -1,4 +1,4 @@
-import { parsePageParam } from "@/lib/navigation/pagination";
+import { MAX_PAGE, parsePageParam } from "@/lib/navigation/pagination";
 import { ActionPanel } from "@/components/ui/action-panel";
 import { RecipePage } from "./recipe";
 import { Customers } from "./customers";
@@ -189,7 +189,7 @@ async function Orders({
       ))}
       <nav className="flex gap-4 font-bold">
         {page > 1 && <Link href={link(page - 1)}>Назад</Link>}
-        {rows.length > 20 && <Link href={link(page + 1)}>Далее</Link>}
+        {rows.length > 20 && page < MAX_PAGE && <Link href={link(page + 1)}>Далее</Link>}
       </nav>
     </section>
   );

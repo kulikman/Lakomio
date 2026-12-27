@@ -1,3 +1,4 @@
+import { MAX_PAGE } from "@/lib/navigation/pagination";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -118,7 +119,7 @@ export async function Customers({
       ))}
       <nav className="flex gap-4 font-bold">
         {page > 1 && <Link href={link(page - 1)}>Назад</Link>}
-        {data.length > 20 && <Link href={link(page + 1)}>Далее</Link>}
+        {data.length > 20 && page < MAX_PAGE && <Link href={link(page + 1)}>Далее</Link>}
       </nav>
     </section>
   );

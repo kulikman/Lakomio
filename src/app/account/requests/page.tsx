@@ -1,3 +1,4 @@
+import { MAX_PAGE } from "@/lib/navigation/pagination";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 
@@ -100,7 +101,7 @@ export default async function AccountRequestsPage({
           ) : (
             <span />
           )}
-          {hasMore ? (
+          {hasMore && page < MAX_PAGE ? (
             <Link
               href={listHref(filter, page + 1)}
               className="text-primary text-sm font-bold underline"

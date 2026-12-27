@@ -1,3 +1,4 @@
+import { MAX_PAGE } from "@/lib/navigation/pagination";
 import { buttonVariants } from "@/components/ui/button";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
@@ -98,7 +99,7 @@ export default async function CatalogPage({
               <span />
             )}
             <span className="text-muted-foreground text-xs">Страница {page}</span>
-            {hasMore ? (
+            {hasMore && page < MAX_PAGE ? (
               <Link href={pageHref(page + 1)} className="text-primary text-sm font-bold underline">
                 Далее →
               </Link>

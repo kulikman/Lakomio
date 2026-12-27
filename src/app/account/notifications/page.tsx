@@ -1,3 +1,4 @@
+import { MAX_PAGE } from "@/lib/navigation/pagination";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 
@@ -114,7 +115,7 @@ export default async function AccountNotificationsPage({
           ) : (
             <span />
           )}
-          {hasMore ? (
+          {hasMore && page < MAX_PAGE ? (
             <Link href={pageHref(page + 1)} className="text-primary text-sm font-bold underline">
               Далее →
             </Link>
