@@ -16,6 +16,7 @@ import { normalizePhoto } from "./lib/photo";
 import { externalCustomerSchema, manualOrderSchema } from "./lib/manual-order";
 import { taskSchema } from "./lib/tasks";
 import { bookingMessages, calendarSchema, repeatSchema } from "./lib/calendar";
+import { rescheduleMessages, rescheduleSchema } from "./lib/reschedule";
 
 const messages: Record<string, string> = {
   missing: "Проверьте доступ и обновите страницу.",
@@ -58,6 +59,46 @@ export async function workshopAction(form: FormData) {
   if (shop?.status !== "verified") return result("missing");
   const db = await createClient();
   const action = form.get("op");
+  if (action === "reschedule") {
+    const token = z.uuid().safeParse(form.get("submission"));
+    const { data: city } = await db
+      .from("cities")
+      .select("timezone")
+      .eq("id", shop.city_id)
+      .eq("active", true)
+      .maybeSingle();
+    if (!city) return result("missing");
+    const today = new Intl.DateTimeFormat("sv-SE", { timeZone: city.timezone }).format(new Date());
+    const input = rescheduleSchema(today).safeParse(Object.fromEntries(form));
+    if (!input.success || !token.success)
+      return { ok: false, message: "Проверьте новую дату, причину и согласование переноса." };
+    const p = input.data;
+    const { data, error } = await db.rpc("reschedule_order", {
+      p_id: p.id,
+      p_token: token.data,
+      p_version: p.version,
+      p_day: p.eventDate,
+      p_note: p.note,
+      p_agreed: true,
+    });
+    if (error)
+      return {
+        ok: false,
+        message: "Ответ не получен. Проверьте заказ или повторите сохранение с теми же данными.",
+      };
+    if (data !== "ok")
+      return {
+        ok: false,
+        message:
+          rescheduleMessages[data ?? "missing"] ?? "Не удалось перенести заказ. Обновите страницу.",
+      };
+    result("ok");
+    return {
+      ok: true,
+      message: "Дата перенесена. Проверьте сроки связанных дел.",
+      href: `/seller/cabinet?tab=orders&order=${p.id}` as const,
+    };
+  }
   if (
     ["calendar_rules", "vacation_create", "vacation_cancel", "repeat_order"].includes(
       String(action)

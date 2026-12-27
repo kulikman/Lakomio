@@ -152,6 +152,11 @@ export type Database = {
           actor: string | null;
           before_stage: WorkStatus;
           stage: WorkStatus;
+          kind: string;
+          previous_date: string | null;
+          next_date: string | null;
+          submission_id: string | null;
+          reschedule_input: Json | null;
           price_kopecks: number | null;
           note: string | null;
           created_at: string;
@@ -167,6 +172,7 @@ export type Database = {
           external_customer_id: string | null;
           repeat_of: string | null;
           repeat_customer_id: string | null;
+          work_version: number;
           source: "lakomio" | "phone" | "telegram" | "vk" | "in_person" | "other";
           event_time: string | null;
           manual_input: Json | null;
@@ -424,6 +430,18 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      reschedule_day: { Args: { p_id: string; p_day: string }; Returns: string };
+      reschedule_order: {
+        Args: {
+          p_id: string;
+          p_token: string;
+          p_version: number;
+          p_day: string;
+          p_note: string;
+          p_agreed: boolean;
+        };
+        Returns: string;
+      };
       set_day_override: {
         Args: { p_day: string; p_slots: number | null; p_version: number };
         Returns: string;
@@ -492,6 +510,9 @@ export type Database = {
         Returns: {
           id: number;
           stage: WorkStatus;
+          kind: string;
+          previous_date: string | null;
+          next_date: string | null;
           price_kopecks: number | null;
           note: string | null;
           created_at: string;

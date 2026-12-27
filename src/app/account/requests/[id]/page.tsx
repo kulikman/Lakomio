@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { formatKopecks } from "@/domain/catalog/money";
+import { formatScheduleChange } from "@/domain/orders/history";
 import { stageLabels } from "@/domain/orders/status";
 import {
   formatDateRu,
@@ -155,11 +156,18 @@ export default async function AccountRequestPage({
           </li>
           {events.map((event) => (
             <li key={event.id} className="border-border border-l-2 pl-4">
-              <p className="font-bold">{stageLabels[event.stage] ?? event.stage}</p>
+              <p className="font-bold">
+                {event.kind === "reschedule"
+                  ? "Дата перенесена"
+                  : (stageLabels[event.stage] ?? event.stage)}
+              </p>
               <p className="text-muted-foreground text-sm">
                 {formatDateTimeMoscow(event.created_at)}
               </p>
-              {event.price_kopecks !== null ? (
+              {formatScheduleChange(event) && (
+                <p className="mt-1 text-sm font-bold">{formatScheduleChange(event)}</p>
+              )}
+              {event.kind !== "reschedule" && event.price_kopecks !== null ? (
                 <p className="mt-1 text-sm font-bold">
                   {formatKopecks({ amountKopecks: event.price_kopecks, currency: "RUB" })}
                 </p>

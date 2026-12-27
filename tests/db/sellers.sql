@@ -91,3 +91,4 @@ rollback;
 \ir manual_orders.sql
 \ir tasks.sql
 \ir repeat_calendar.sql
+\ir reschedule.sql

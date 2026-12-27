@@ -1,17 +1,17 @@
 "use client";
 import { useId, useRef, useState } from "react";
-import { checkBookingDate } from "../inquiry";
+import { checkBookingDate, checkRescheduleDate } from "../inquiry";
 import { field } from "./work-styles";
 
 export function BookingDate({
   slug,
+  order,
   today,
   label,
 }: {
-  slug: string;
   today: string;
   label: string;
-}) {
+} & ({ slug: string; order?: never } | { slug?: never; order: string })) {
   const id = useId();
   const sequence = useRef(0);
   const [message, setMessage] = useState("");
@@ -34,7 +34,9 @@ export function BookingDate({
               return;
             }
             setMessage("Проверяем дату…");
-            const result = await checkBookingDate(slug, value).catch(() => ({
+            const result = await (
+              order ? checkRescheduleDate(order, value) : checkBookingDate(slug!, value)
+            ).catch(() => ({
               message: "Не удалось проверить дату. При сохранении проверим её ещё раз.",
             }));
             if (request === sequence.current) setMessage(result.message);

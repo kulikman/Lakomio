@@ -110,6 +110,8 @@ const commands = new Set([
   "add_workshop_vacation",
   "cancel_workshop_vacation",
   "booking_day",
+  "reschedule_day",
+  "reschedule_order",
   "repeat_order",
   "admin_reveal_inquiry_phone",
 ]);
@@ -199,6 +201,7 @@ const filteredQuery = (base, search) => {
 let loseCreateResponse = false;
 let loseTaskResponse = false;
 let loseRepeatResponse = false;
+let loseRescheduleResponse = false;
 const fixtureErrors = [];
 const api = createServer(async (req, res) => {
   const send = (data, status = 200) => {
@@ -238,6 +241,10 @@ const api = createServer(async (req, res) => {
       if (name === "repeat_order" && result?.code === "ok" && loseRepeatResponse) {
         loseRepeatResponse = false;
         return send({ message: "repeat reply lost after commit" }, 400);
+      }
+      if (name === "reschedule_order" && result === "ok" && loseRescheduleResponse) {
+        loseRescheduleResponse = false;
+        return send({ message: "reschedule reply lost after commit" }, 400);
       }
       return send(result);
     }
@@ -296,6 +303,7 @@ const child = spawn(
   }
 );
 let browser;
+let activePage;
 try {
   for (let i = 0; i < 80; i++) {
     assert.equal(child.exitCode, null);
@@ -336,23 +344,30 @@ try {
     );
     const [context, otherContext, buyerContext, adminContext] = contexts;
     const page = await context.newPage();
+    activePage = page;
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(message.text());
     });
-    const shot = async (name) => {
-      await expect(page.getByRole("heading", { name: "Мастер Анна", exact: true })).toBeVisible();
+    const shot = async (name, target = page) => {
+      const transferDialog = target.getByRole("dialog", { name: "Перенести дату", exact: true });
+      if (!(await transferDialog.isVisible()))
+        await expect(
+          target.getByRole("heading", { name: "Мастер Анна", exact: true })
+        ).toBeVisible();
       if (name.startsWith("today") || name.startsWith("task-"))
-        await expect(page.getByRole("region", { name: "Дела мастера", exact: true })).toBeVisible();
-      await page.evaluate(async () => {
+        await expect(
+          target.getByRole("region", { name: "Дела мастера", exact: true })
+        ).toBeVisible();
+      await target.evaluate(async () => {
         window.scrollTo(0, 0);
         await document.fonts.ready;
         await new Promise(requestAnimationFrame);
       });
-      if (process.env.LAKOMIO_AXE_PATH && /^(today|calendar|repeat)/.test(name)) {
-        await page.addScriptTag({ path: process.env.LAKOMIO_AXE_PATH });
-        const report = await page.evaluate(async () => window.axe.run());
+      if (process.env.LAKOMIO_AXE_PATH && /^(today|calendar|repeat|reschedule)/.test(name)) {
+        await target.addScriptTag({ path: process.env.LAKOMIO_AXE_PATH });
+        const report = await target.evaluate(async () => window.axe.run());
         if (process.env.LAKOMIO_QA_OUTPUT) {
           await mkdir(process.env.LAKOMIO_QA_OUTPUT, { recursive: true });
           await writeFile(
@@ -363,13 +378,13 @@ try {
         assert.deepEqual(report.violations, [], "accessibility violations");
       }
       assert.equal(
-        await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+        await target.evaluate(() => document.documentElement.scrollWidth > innerWidth),
         false,
         "horizontal overflow"
       );
       if (process.env.LAKOMIO_QA_OUTPUT) {
         await mkdir(process.env.LAKOMIO_QA_OUTPUT, { recursive: true });
-        await page.screenshot({
+        await target.screenshot({
           path: `${process.env.LAKOMIO_QA_OUTPUT}/${width}-${name}.png`,
           fullPage: true,
         });
@@ -470,7 +485,15 @@ try {
           })
         ).toBeVisible();
     }
-    await expect(card(second).getByText("Выдан", { exact: true }).first()).toBeVisible();
+    await expect
+      .poll(() => scalar(`(select stage from public.inquiries where brief=${quote(second)})`), {
+        timeout: 15000,
+        message: "handover committed in PostgreSQL",
+      })
+      .toBe("completed");
+    await expect(card(second).getByText("Выдан", { exact: true }).first()).toBeVisible({
+      timeout: 15000,
+    });
     await shot("completed");
     const manualId = await scalar(`(select id from public.inquiries where brief=${quote(second)})`);
     const contactId = await scalar(
@@ -963,6 +986,234 @@ try {
     console.log(
       `Repeat from history/external/native client, changed calendar retry, weekly limit, vacations and two-device settings passed at ${width}px`
     );
+    // Transfer the existing reservation without counting it twice in a full week.
+    const thursdayMove = await dateAt(3);
+    const fridayMove = await dateAt(4);
+    const nextMonday = await dateAt(7);
+    const linkedTask = await rpc("create_workshop_task", {
+      p_token: randomUUID(),
+      p_title: "Дело прежней даты",
+      p_due: monday + "T10:00",
+      p_kind: "order",
+      p_link: repeatedId,
+    });
+    const taskBefore = await scalar(
+      `(select due_at from public.workshop_tasks where id=${quote(linkedTask)})`
+    );
+    const transfer = async (date, reason) => {
+      await page.getByRole("button", { name: "Перенести дату", exact: true }).tap();
+      const dialog = page.getByRole("dialog", { name: "Перенести дату", exact: true });
+      await dialog.getByLabel("Новая дата выдачи", { exact: true }).fill(date);
+      await dialog.getByLabel("Причина переноса", { exact: true }).fill(reason);
+      await dialog.getByRole("checkbox").check();
+      return dialog;
+    };
+    await page.goto(app + `/seller/cabinet?tab=orders&order=${repeatedId}`);
+    let transferDialog = await transfer(thursdayMove, "Клиент перенёс праздник");
+    await expect(
+      transferDialog.getByRole("status").filter({ hasText: "Новая дата доступна" })
+    ).toBeVisible();
+    await transferDialog.getByRole("button", { name: "Сохранить новую дату", exact: true }).tap();
+    await expect(transferDialog).toBeHidden();
+    await expect(
+      card(repeatedLabel).getByRole("heading", {
+        name: thursdayMove.split("-").reverse().join("."),
+        exact: true,
+      })
+    ).toBeVisible();
+    await card(repeatedLabel).getByText("История заказа", { exact: true }).tap();
+    await expect(card(repeatedLabel).getByText("Дата перенесена", { exact: true })).toBeVisible();
+    await shot("reschedule-history");
+    assert.equal(
+      await scalar(`(select stage from public.inquiries where id=${quote(repeatedId)})`),
+      "confirmed"
+    );
+    assert.equal(
+      await scalar(`(select price_kopecks from public.inquiries where id=${quote(repeatedId)})`),
+      450050
+    );
+    assert.equal(
+      await scalar(
+        `(select used from public.workshop_month(${quote(monday)}) where day=${quote(monday)})`,
+        owner
+      ),
+      0
+    );
+    assert.equal(
+      await scalar(
+        `(select week_used from public.workshop_month(${quote(monday)}) where day=${quote(thursdayMove)})`,
+        owner
+      ),
+      3
+    );
+    assert.equal(
+      await scalar(`(select due_at from public.workshop_tasks where id=${quote(linkedTask)})`),
+      taskBefore
+    );
+    // Daily limit, different full week, and vacation all reject without changing the order.
+    await rpc("set_day_limit", { p_day: tuesday, p_slots: 1 });
+    transferDialog = await transfer(tuesday, "Полный день");
+    await transferDialog.getByRole("button", { name: "Сохранить новую дату", exact: true }).tap();
+    await expect(transferDialog.getByRole("alert")).toContainText("все места заняты");
+    await shot("reschedule-blocked");
+    for (const n of [14, 15, 16]) {
+      const id = await addOrder(`Полная другая неделя ${n}`, await dateAt(n));
+      assert.equal(
+        await rpc("move_order", {
+          p_id: id,
+          p_from: "quoted",
+          p_to: "confirmed",
+          p_price: null,
+          p_note: "Согласовано",
+        }),
+        "ok"
+      );
+    }
+    await transferDialog.getByLabel("Новая дата выдачи", { exact: true }).fill(await dateAt(17));
+    await transferDialog.getByRole("button", { name: "Сохранить новую дату", exact: true }).tap();
+    await expect(transferDialog.getByRole("alert")).toContainText("неделю все места заняты");
+    const vacationDate = await dateAt(21);
+    assert.equal(
+      await rpc("add_workshop_vacation", {
+        p_token: randomUUID(),
+        p_from: vacationDate,
+        p_to: vacationDate,
+      }),
+      "ok"
+    );
+    await transferDialog.getByLabel("Новая дата выдачи", { exact: true }).fill(vacationDate);
+    await transferDialog.getByRole("button", { name: "Сохранить новую дату", exact: true }).tap();
+    await expect(transferDialog.getByRole("alert")).toContainText("выходной или отпуск");
+    assert.equal(
+      await scalar(`(select event_date from public.inquiries where id=${quote(repeatedId)})`),
+      thursdayMove
+    );
+    await transferDialog.getByRole("button", { name: "Закрыть", exact: true }).tap();
+    // Two actual sessions keep stale transfers from overwriting the new reservation.
+    transferDialog = await transfer(nextMonday, "Первая старая форма");
+    const moveDevice = await browser.newContext({
+      storageState: await context.storageState(),
+      viewport: { width, height: 812 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const movePage = await moveDevice.newPage();
+    await movePage.goto(app + `/seller/cabinet?tab=orders&order=${repeatedId}`);
+    await movePage.getByRole("button", { name: "Перенести дату", exact: true }).tap();
+    const remoteDialog = movePage.getByRole("dialog", { name: "Перенести дату", exact: true });
+    await remoteDialog.getByLabel("Новая дата выдачи", { exact: true }).fill(fridayMove);
+    await remoteDialog
+      .getByLabel("Причина переноса", { exact: true })
+      .fill("Согласовано на пятницу");
+    await remoteDialog.getByRole("checkbox").check();
+    await remoteDialog.getByRole("button", { name: "Сохранить новую дату", exact: true }).tap();
+    await expect(remoteDialog).toBeHidden();
+    await transferDialog.getByRole("button", { name: "Сохранить новую дату", exact: true }).tap();
+    await expect(transferDialog.getByRole("alert")).toContainText("другом устройстве");
+    await moveDevice.close();
+    await page.reload();
+    transferDialog = await transfer(nextMonday, "Повтор после потери ответа");
+    loseRescheduleResponse = true;
+    await transferDialog.getByRole("button", { name: "Сохранить новую дату", exact: true }).tap();
+    await expect(transferDialog.getByRole("alert")).toContainText("Ответ не получен");
+    assert.equal(
+      await rpc("move_order", {
+        p_id: repeatedId,
+        p_from: "confirmed",
+        p_to: "in_production",
+        p_price: null,
+        p_note: null,
+      }),
+      "ok"
+    );
+    await transferDialog.getByRole("button", { name: "Сохранить новую дату", exact: true }).tap();
+    await expect(transferDialog).toBeHidden();
+    assert.equal(
+      await scalar(
+        `(select count(*) from public.order_events where inquiry_id=${quote(repeatedId)} and kind='reschedule')`
+      ),
+      3
+    );
+    await expect(
+      card(repeatedLabel).getByRole("button", { name: "Готов к выдаче", exact: true })
+    ).toBeVisible();
+    for (const action of ["Готов к выдаче", "Отметить выдачу"]) {
+      await card(repeatedLabel).getByRole("button", { name: action, exact: true }).tap();
+      await expect(
+        card(repeatedLabel)
+          .getByText(action === "Готов к выдаче" ? "К выдаче" : "Выдан", { exact: true })
+          .first()
+      ).toBeVisible();
+    }
+    await expect(
+      card(repeatedLabel).getByRole("button", { name: "Перенести дату", exact: true })
+    ).toHaveCount(0);
+    await shot("reschedule-completed");
+    const cancelledLabel = `Перенос и отмена ${width}`;
+    const cancellationId = await addOrder(cancelledLabel, await dateAt(8));
+    assert.equal(
+      await rpc("move_order", {
+        p_id: cancellationId,
+        p_from: "quoted",
+        p_to: "confirmed",
+        p_price: null,
+        p_note: "Согласовано",
+      }),
+      "ok"
+    );
+    await page.goto(app + `/seller/cabinet?tab=orders&order=${cancellationId}`);
+    transferDialog = await transfer(await dateAt(9), "Согласовано на среду");
+    await transferDialog.getByRole("button", { name: "Сохранить новую дату", exact: true }).tap();
+    await expect(transferDialog).toBeHidden();
+    const cancellation = await move(cancelledLabel, "Отменить заказ", (dialog) =>
+      dialog.getByLabel("Причина").fill("Клиент отменил встречу")
+    );
+    await expect(cancellation).toBeHidden();
+    assert.equal(
+      await scalar(
+        `(select used from public.workshop_month(${quote(nextMonday)}) where day=${quote(await dateAt(9))})`,
+        owner
+      ),
+      0
+    );
+    // Native buyers see the changed date, while internal reasons remain private.
+    const publicTransferDate = await dateAt(28);
+    const publicNewDate = await dateAt(29);
+    const publicTransferLabel = `Публичный перенос ${width}`;
+    await scalar(
+      `public.submit_inquiry('manual-anna',${quote(buyer)},gen_random_uuid(),'+79990000003',${quote(publicTransferDate)},8,null,${quote(publicTransferLabel)})`
+    );
+    const publicTransferId = await scalar(
+      `(select id from public.inquiries where brief=${quote(publicTransferLabel)})`
+    );
+    for (const [from, to, p_price, p_note] of [
+      ["request_submitted", "quoted", 250000, "Самовывоз"],
+      ["quoted", "confirmed", null, "Согласовано"],
+    ])
+      assert.equal(
+        await rpc("move_order", {
+          p_id: publicTransferId,
+          p_from: from,
+          p_to: to,
+          p_price,
+          p_note,
+        }),
+        "ok"
+      );
+    await page.goto(app + `/seller/cabinet?tab=orders&order=${publicTransferId}`);
+    const privateReason = `Внутренняя причина ${width}`;
+    transferDialog = await transfer(publicNewDate, privateReason);
+    await transferDialog.getByRole("button", { name: "Сохранить новую дату", exact: true }).tap();
+    await expect(transferDialog).toBeHidden();
+    const buyerPage = await buyerContext.newPage();
+    await buyerPage.goto(app + `/account/requests/${publicTransferId}`);
+    await expect(buyerPage.getByText("Дата перенесена", { exact: true })).toBeVisible();
+    await expect(buyerPage.getByText(privateReason, { exact: true })).toHaveCount(0);
+    await shot("reschedule-buyer", buyerPage);
+    await buyerPage.close();
+    console.log(
+      `Reschedule: own full week, daily/weekly/vacation rejection, history, stale device, lost reply, handover/cancel and buyer privacy passed at ${width}px`
+    );
     assert.deepEqual(errors, []);
     await Promise.all(contexts.map((ctx) => ctx.close()));
     console.log(
@@ -1128,6 +1379,25 @@ try {
   assert.ok(taskOutcomes.includes("stale") || taskOutcomes.includes("completed"));
   console.log("Concurrent task creation and complete/reschedule conflict passed");
   assert.deepEqual(fixtureErrors, [], "fixture query failures");
+} catch (error) {
+  if (process.env.LAKOMIO_QA_OUTPUT && activePage && !activePage.isClosed()) {
+    await mkdir(process.env.LAKOMIO_QA_OUTPUT, { recursive: true });
+    await activePage
+      .screenshot({ path: `${process.env.LAKOMIO_QA_OUTPUT}/failure.png`, fullPage: true })
+      .catch(() => {});
+    await writeFile(
+      `${process.env.LAKOMIO_QA_OUTPUT}/failure-orders.json`,
+      JSON.stringify(
+        await rows(
+          `select id,brief,stage,event_date,work_version from public.inquiries where seller_id=${quote(shop)}`,
+          "root"
+        ),
+        null,
+        2
+      )
+    );
+  }
+  throw error;
 } finally {
   await browser?.close();
   child.kill("SIGTERM");

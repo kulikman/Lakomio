@@ -28,7 +28,7 @@ export function WorkForm({
         const button = (event.nativeEvent as SubmitEvent).submitter;
         if (button instanceof HTMLButtonElement && button.name) data.set(button.name, button.value);
         if (
-          [
+          ([
             "save",
             "manual_order",
             "external_customer",
@@ -36,7 +36,8 @@ export function WorkForm({
             "repeat_order",
             "vacation_create",
           ].includes(String(data.get("op"))) &&
-          !data.has("id")
+            !data.has("id")) ||
+          data.get("op") === "reschedule"
         ) {
           const key = JSON.stringify(Array.from(data.entries()));
           if (draft.current?.key !== key) draft.current = { key, token: crypto.randomUUID() };

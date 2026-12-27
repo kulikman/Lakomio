@@ -75,7 +75,7 @@ export async function getInbox(
   const query = db
     .from("inquiries")
     .select(
-      "id,customer_id,repeat_customer_id,repeat_of,external_customer_id,source,event_time,brief,portions,budget_rub,phone,event_date,created_at,stage,price_kopecks,terms,external_customers(id,name,phone,contact)"
+      "id,work_version,customer_id,repeat_customer_id,repeat_of,external_customer_id,source,event_time,brief,portions,budget_rub,phone,event_date,created_at,stage,price_kopecks,terms,external_customers(id,name,phone,contact)"
     )
     .eq("seller_id", sellerId)
     .order("created_at", { ascending: false })

@@ -10,6 +10,23 @@ import { phoneSchema } from "@/lib/validations";
 import { getStorefront } from "./lib/repository";
 import { requestSchema, sellerApplicationSchema } from "./lib/schema";
 import { bookingMessages } from "./lib/calendar";
+import { rescheduleMessages } from "./lib/reschedule";
+
+export async function checkRescheduleDate(id: string, day: string) {
+  if (!z.uuid().safeParse(id).success || !z.iso.date().safeParse(day).success)
+    return { available: false, message: "Укажите корректную дату." };
+  const db = await createClient();
+  const { data, error } = await db.rpc("reschedule_day", { p_id: id, p_day: day });
+  if (error || !data)
+    return {
+      available: false,
+      message: "Не удалось проверить дату. При сохранении проверим её ещё раз.",
+    };
+  return {
+    available: data === "open",
+    message: rescheduleMessages[data] ?? rescheduleMessages.missing!,
+  };
+}
 
 export async function checkBookingDate(slug: string, day: string) {
   if (

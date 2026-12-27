@@ -23,6 +23,9 @@ import { Today } from "./today";
 import { CalendarSettings } from "./calendar-settings";
 import { RepeatOrder } from "./repeat-order";
 import { bookingMessages } from "../lib/calendar";
+import { RescheduleOrder } from "./reschedule-order";
+import { reschedulableStages } from "@/domain/orders/status";
+import { formatScheduleChange } from "@/domain/orders/history";
 
 type Params = {
   page?: string | string[];
@@ -160,7 +163,7 @@ async function Orders({
   const history = shown.length
     ? await db
         .from("order_events")
-        .select("id,inquiry_id,stage,price_kopecks,note,created_at")
+        .select("id,inquiry_id,stage,price_kopecks,note,created_at,kind,previous_date,next_date")
         .in(
           "inquiry_id",
           shown.map((r) => r.id)
@@ -277,6 +280,16 @@ async function Orders({
               </p>
             )}
             <div className="flex flex-wrap gap-3">
+              {reschedulableStages.includes(order.stage) && (
+                <RescheduleOrder
+                  key={order.work_version ?? 1}
+                  id={order.id}
+                  version={order.work_version ?? 1}
+                  date={order.event_date}
+                  time={order.event_time}
+                  today={today}
+                />
+              )}
               {nextSteps[order.stage].map((to) => (
                 <Move
                   key={order.stage + to}
@@ -299,7 +312,11 @@ async function Orders({
                   .map((e) => (
                     <li key={e.id} className="wrap-anywhere">
                       <strong>
-                        {manual && e.stage === "quoted" ? "Цена записана" : stageLabels[e.stage]}
+                        {e.kind === "reschedule"
+                          ? "Дата перенесена"
+                          : manual && e.stage === "quoted"
+                            ? "Цена записана"
+                            : stageLabels[e.stage]}
                       </strong>{" "}
                       ·{" "}
                       {new Date(e.created_at).toLocaleString("ru-RU", {
@@ -307,6 +324,9 @@ async function Orders({
                       })}{" "}
                       мск
                       {e.stage === "quoted" && e.price_kopecks && " · " + price(e.price_kopecks)}
+                      {formatScheduleChange(e) && (
+                        <p className="mt-1 font-bold">{formatScheduleChange(e)}</p>
+                      )}
                       <p>{e.note}</p>
                     </li>
                   ))}
