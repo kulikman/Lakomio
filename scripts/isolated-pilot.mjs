@@ -7,7 +7,7 @@ const api = "http://127.0.0.1:54321",
   app = "http://127.0.0.1:3000";
 assert.equal(process.env.NEXT_PUBLIC_SUPABASE_URL, api);
 assert.equal(process.env.NEXT_PUBLIC_APP_URL, app);
-assert.equal(process.env.LAKOMIO_CI_LOCATION, "timeweb-ru");
+assert.equal(process.env.LAKOMIO_CI_LOCATION, "beget-ru");
 assert.equal(process.env.LAKOMIO_TEST_ONLY, "1");
 assert.equal(process.env.LAKOMIO_NETWORK_ISOLATED, "1");
 assert.equal(process.env.GITHUB_ACTIONS, undefined);

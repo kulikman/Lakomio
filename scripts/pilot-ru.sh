@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 deny() { echo "Отказ. $1" >&2; exit 2; }
-[[ ${LAKOMIO_CI_LOCATION:-} == timeweb-ru && ${LAKOMIO_TEST_ONLY:-} == 1 ]] || deny 'Требуется тестовый узел в РФ'
+[[ ${LAKOMIO_CI_LOCATION:-} == beget-ru && ${LAKOMIO_TEST_ONLY:-} == 1 ]] || deny 'Требуется тестовый узел Beget в РФ'
 for key in GITHUB_ACTIONS VERCEL DATABASE_URL SUPABASE_SERVICE_ROLE_KEY NEXT_PUBLIC_SUPABASE_URL \
   NEXT_PUBLIC_SUPABASE_ANON_KEY NEXT_PUBLIC_APP_URL SUPABASE_URL SUPABASE_ACCESS_TOKEN \
   UPSTASH_REDIS_REST_TOKEN UPSTASH_REDIS_REST_URL DOCKER_CONTEXT DOCKER_HOST; do
