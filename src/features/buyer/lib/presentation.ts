@@ -1,7 +1,10 @@
 import { returnPath } from "@/lib/consent";
 import type { WorkStatus } from "@/types/database";
 
-export { MAX_PAGE as BUYER_MAX_PAGE, parsePageParam as parseBuyerPage } from "@/lib/navigation/pagination";
+export {
+  MAX_PAGE as BUYER_MAX_PAGE,
+  parsePageParam as parseBuyerPage,
+} from "@/lib/navigation/pagination";
 
 export type InquiryFilter = "active" | "completed" | "closed" | "all";
 
