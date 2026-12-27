@@ -773,11 +773,19 @@ try {
   ]) {
     await page.goto(app + path, { waitUntil: "networkidle" });
     await checkAdminLogo();
+    assert.equal(await page.getByRole("main").count(), 1, path + " main landmarks");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     console.log("mobile", path, { overflow });
     assert.ok(!overflow, path + " horizontal overflow");
   }
 
+  await page.goto(app + "/admin", { waitUntil: "networkidle" });
+  const nav = page.getByRole("navigation", { name: "Разделы админки" });
+  await nav.getByRole("link", { name: "Очередь заявок" }).focus();
+  await page.keyboard.press("Tab");
+  assert.equal(await nav.locator("a:focus").getAttribute("href"), "/admin/sellers");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(app + "/admin/sellers");
   await page.goto(app + "/admin", { waitUntil: "networkidle" });
   const approve = page.getByRole("button", { name: "Подтвердить", exact: true }).first();
   await page.screenshot({ path: "/tmp/lakomio-app-admin-mobile.png", fullPage: true });

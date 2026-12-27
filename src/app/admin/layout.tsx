@@ -91,7 +91,7 @@ export default async function AdminLayout({
         </div>
         <AdminNav items={items} />
       </header>
-      <main className="mt-6">{children}</main>
+      <div className="mt-6">{children}</div>
     </div>
   );
 }
