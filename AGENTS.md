@@ -18,6 +18,9 @@ Start a delivery session with `pnpm progress`. Read the first open epic in
 in the change and update its working stage. Keep execution evidence outside Git.
 Report the first outstanding check and blocker when handing off. Only a trusted
 Beget acceptance record can close an epic. Never infer acceptance from unit tests.
+After all primary checks, re-audit each epic on the same candidate per
+`docs/tz/CONTROL.md`. A separate passing re-audit record is mandatory before
+acceptance, merge or starting the next epic.
 
 ## Verification protocol
 

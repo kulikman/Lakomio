@@ -150,7 +150,19 @@ export function template(epic, { sha, base }) {
     location: "beget-ru",
     open: null,
     checks: ids.map((id) => ({ id, exit: null, proof: "" })),
+    reaudit: { exit: null, proof: "", inputs: "" },
   };
+}
+
+const validProof = (proof) =>
+  typeof proof === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._-]{2,99}$/.test(proof);
+
+// Identifies the exact evidence reviewed. Only the trusted controller can attest its origin.
+export function auditInputs({ epic, sha, base, scope, location, open, checks }) {
+  const evidence = checks.map((row) => [row?.id, row?.exit, row?.proof]);
+  return createHash("sha256")
+    .update(JSON.stringify([epic, sha, base, scope, location, open, evidence]))
+    .digest("hex");
 }
 
 export function inspect(epic, report, context) {
@@ -166,13 +178,17 @@ export function inspect(epic, report, context) {
   const required = new Set(expected.checks.map((c) => c.id));
   for (const row of checks) {
     if (!required.delete(row?.id)) issues.push("повтор или неизвестная проверка");
-    else if (
-      row.exit !== 0 ||
-      typeof row.proof !== "string" ||
-      !/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,99}$/.test(row.proof)
-    )
-      issues.push(row.id);
+    else if (row.exit !== 0 || !validProof(row.proof)) issues.push(row.id);
   }
+  const audit = report?.reaudit;
+  if (
+    audit?.exit !== 0 ||
+    !validProof(audit.proof) ||
+    checks.some((row) => row?.proof === audit.proof) ||
+    !Array.isArray(report.checks) ||
+    audit.inputs !== auditInputs(report)
+  )
+    issues.push("повторный аудит");
   return [...issues, ...required];
 }
 
@@ -206,6 +222,6 @@ export function evaluate(epics, reports, context) {
     const accepted = issues.length === 0;
     previousMerged = accepted && merged;
     previousSha = report?.sha;
-    return { epic, accepted, current: accepted && !historical, issues };
+    return { epic, accepted, historical, current: accepted && !historical, issues };
   });
 }

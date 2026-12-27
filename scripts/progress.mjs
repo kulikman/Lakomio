@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { evaluate, loadPlan, template } from "./lib/progress.mjs";
+import { auditInputs, evaluate, loadPlan, template } from "./lib/progress.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const git = (...args) =>
@@ -45,8 +45,11 @@ function run(args) {
   const epics = loadPlan((name) => readFileSync(join(root, "docs", name), "utf8"));
   const [mode, id] = args;
   const target = epics.find((e) => e.id === id);
-  if (args.length && (args.length !== 2 || !target || !["--template", "--accept"].includes(mode)))
-    throw Error("pnpm progress [--template E01 | --accept E01]");
+  if (
+    args.length &&
+    (args.length !== 2 || !target || !["--template", "--audit", "--accept"].includes(mode))
+  )
+    throw Error("pnpm progress [--template E01 | --audit E01 | --accept E01]");
   const context = {
     sha: git("rev-parse", "HEAD"),
     base: git("rev-parse", "--verify", "refs/remotes/origin/main"),
@@ -59,6 +62,22 @@ function run(args) {
   }
   const reports = readReports(epics);
   const rows = evaluate(epics, reports, context);
+  if (mode === "--audit") {
+    const row = rows.find((r) => r.epic === target);
+    const blockers = row.issues.filter((issue) => issue !== "повторный аудит");
+    if (row.historical || blockers.length)
+      throw Error(id + " — аудит заблокирован. " + (blockers.join(", ") || "историческая версия"));
+    console.log("Повторный аудит " + id + " · " + context.sha);
+    for (const task of target.tasks) {
+      console.log(task.id + " · " + task.requirement);
+      console.log([...task.scenarios, ...task.cases].join(" / "));
+    }
+    console.log(
+      "Сверить изменения с ТЗ, заново пройти оба исхода, проверить регрессии, доступы и план отката."
+    );
+    console.log("reaudit.inputs = " + auditInputs(reports[id]));
+    return;
+  }
   if (mode === "--accept") {
     const row = rows.find((r) => r.epic === target);
     if (!row.current)

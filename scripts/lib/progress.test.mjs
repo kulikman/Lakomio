@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { loadPlan, template, inspect, evaluate } from "./progress.mjs";
+import { loadPlan, template, inspect, evaluate, auditInputs } from "./progress.mjs";
 
 const sha = "a".repeat(40);
 const base = "b".repeat(40);
@@ -19,6 +19,7 @@ function passed(epic) {
     row.exit = 0;
     row.proof = "run-123";
   }
+  report.reaudit = { exit: 0, proof: "review-456", inputs: auditInputs(report) };
   return report;
 }
 
@@ -111,6 +112,7 @@ describe("Порядок эпиков", () => {
     const old = passed(one);
     old.sha = "d".repeat(40);
     old.base = "e".repeat(40);
+    old.reaudit.inputs = auditInputs(old);
     const reports = { E01: old, E02: passed(two) };
     const result = evaluate([one, two], reports, context);
     expect(result.map((r) => r.accepted)).toEqual([true, true]);
@@ -152,4 +154,32 @@ it("запрещает ручную отметку о приёмке", () => {
         : read(name)
     )
   ).toThrow();
+});
+
+describe("Повторный аудит", () => {
+  it("оставляет пустое место для отдельного заключения во всех эпиках", () => {
+    for (const epic of plan()) {
+      expect(template(epic, context).reaudit).toEqual({ exit: null, proof: "", inputs: "" });
+      const report = passed(epic);
+      expect(inspect(epic, report, context)).toEqual([]);
+      delete report.reaudit;
+      expect(inspect(epic, report, context)).toContain("повторный аудит");
+    }
+  });
+  it.each([
+    "отказ",
+    "повторное доказательство",
+    "изменение результата",
+    "другая версия",
+    "старые требования",
+  ])("отклоняет результат — %s", (reason) => {
+    const epic = plan()[0];
+    const report = passed(epic);
+    if (reason === "отказ") report.reaudit.exit = 1;
+    if (reason === "повторное доказательство") report.reaudit.proof = report.checks[0].proof;
+    if (reason === "изменение результата") report.checks[0].proof = "run-789";
+    if (reason === "другая версия") report.sha = "f".repeat(40);
+    if (reason === "старые требования") report.scope = "old";
+    expect(inspect(epic, report, context)).toContain("повторный аудит");
+  });
 });
