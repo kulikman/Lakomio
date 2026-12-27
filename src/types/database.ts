@@ -1,3 +1,14 @@
+export type WorkshopTask = {
+  id: string;
+  seller_id: string;
+  title: string;
+  due_at: string;
+  inquiry_id: string | null;
+  customer_id: string | null;
+  external_customer_id: string | null;
+  completed_at: string | null;
+  version: number;
+};
 export type Customer = {
   customer_id: string;
   phone: string | null;
@@ -26,7 +37,17 @@ export type WorkStatus =
   | "completed"
   | "declined"
   | "cancelled";
-export type WorkDay = { day: string; slots: number | null; used: number; requests: number };
+export type WorkDay = {
+  day: string;
+  slots: number | null;
+  used: number;
+  requests: number;
+  week_used: number;
+  week_slots: number | null;
+  availability: string;
+  override_slots: number | null;
+  override_version: number;
+};
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 export type AppRole = "buyer" | "seller" | "support" | "moderator" | "finance" | "admin";
 export type SellerStatus = "pending" | "verified" | "rejected" | "suspended";
@@ -56,6 +77,40 @@ type Table<
 export type Database = {
   public: {
     Tables: {
+      workshop_calendar: Table<
+        {
+          seller_id: string;
+          working_days: number[];
+          daily_slots: number | null;
+          weekly_slots: number | null;
+          notice_days: number;
+          version: number;
+        },
+        never,
+        never
+      >;
+      workshop_vacations: Table<
+        {
+          id: string;
+          seller_id: string;
+          submission_id: string;
+          from_day: string;
+          to_day: string;
+          cancelled_at: string | null;
+        },
+        never,
+        never
+      >;
+      workshop_tasks: Table<
+        WorkshopTask & {
+          submission_id: string;
+          creation_input: Json;
+          created_at: string;
+          updated_at: string;
+        },
+        never,
+        never
+      >;
       external_customers: Table<
         {
           id: string;
@@ -85,7 +140,11 @@ export type Database = {
       >;
       private_recipes: Table<{ product_id: string; data: Json; confirmed: boolean }, never, never>;
       product_labels: Table<ProductLabel, never, never>;
-      day_limits: Table<{ seller_id: string; day: string; slots: number }, never, never>;
+      day_limits: Table<
+        { seller_id: string; day: string; slots: number; version: number },
+        never,
+        never
+      >;
       order_events: Table<
         {
           id: number;
@@ -106,6 +165,8 @@ export type Database = {
           seller_id: string;
           customer_id: string | null;
           external_customer_id: string | null;
+          repeat_of: string | null;
+          repeat_customer_id: string | null;
           source: "lakomio" | "phone" | "telegram" | "vk" | "in_person" | "other";
           event_time: string | null;
           manual_input: Json | null;
@@ -363,6 +424,53 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      set_day_override: {
+        Args: { p_day: string; p_slots: number | null; p_version: number };
+        Returns: string;
+      };
+      booking_day: { Args: { p_slug: string; p_day: string }; Returns: string };
+      save_workshop_calendar: {
+        Args: {
+          p_days: number[];
+          p_daily: number | null;
+          p_weekly: number | null;
+          p_notice: number;
+          p_version: number;
+        };
+        Returns: string;
+      };
+      add_workshop_vacation: {
+        Args: { p_token: string; p_from: string; p_to: string };
+        Returns: string;
+      };
+      cancel_workshop_vacation: { Args: { p_id: string }; Returns: string };
+      repeat_order: {
+        Args: {
+          p_source: string;
+          p_token: string;
+          p_date: string;
+          p_time: string | null;
+          p_portions: number | null;
+          p_brief: string;
+          p_price: number;
+          p_terms: string;
+        };
+        Returns: { code: string; id?: string };
+      };
+      create_workshop_task: {
+        Args: {
+          p_token: string;
+          p_title: string;
+          p_due: string;
+          p_kind: string;
+          p_link: string | null;
+        };
+        Returns: string | null;
+      };
+      change_workshop_task: {
+        Args: { p_id: string; p_version: number; p_complete: boolean; p_due: string | null };
+        Returns: string;
+      };
       my_inquiries: {
         Args: Record<never, never>;
         Returns: {

@@ -84,6 +84,8 @@ const api = createServer(async (req, res) => {
       req.headers.accept?.includes("vnd.pgrst.object") ? (filtered[0] ?? null) : filtered
     );
   };
+  if (path.endsWith("/booking_day")) return send("open");
+  if (path.endsWith("/workshop_calendar") || path.endsWith("/workshop_vacations")) return send([]);
   if (path === "/auth/v1/user") return send(authUser(actor));
   if (path === "/rest/v1/user_roles") return send([{ role: actor === owner ? "seller" : "buyer" }]);
   if (path === "/rest/v1/user_consents")
@@ -151,7 +153,7 @@ const api = createServer(async (req, res) => {
             : 0,
       }))
     );
-  if (path.endsWith("/set_day_limit")) {
+  if ((path.endsWith("/set_day_limit") || path.endsWith("/set_day_override"))) {
     if (p.p_slots !== null && p.p_slots < used()) return send("busy");
     slots = p.p_slots;
     return send("ok");
@@ -343,12 +345,12 @@ try {
     await full.getByRole("button", { name: "Закрыть", exact: true }).click();
     await baker.goto(app + `/seller/cabinet?tab=calendar&month=${month}&day=${day}`);
     await expect(baker.getByRole("heading", { name: /занято 1 · запросов 1/ })).toBeVisible();
-    await baker.getByLabel("Заказов в день").fill("0");
+    await baker.getByLabel("Заказов в день", { exact: true }).fill("0");
     assert.equal(
-      await baker.getByLabel("Заказов в день").evaluate((input) => input.validity.rangeUnderflow),
+      await baker.getByLabel("Заказов в день", { exact: true }).evaluate((input) => input.validity.rangeUnderflow),
       true
     );
-    await baker.getByLabel("Заказов в день").fill("1");
+    await baker.getByLabel("Заказов в день", { exact: true }).fill("1");
     const before = transitionCalls;
     await card("Вишнёвый торт")
       .getByRole("button", { name: "Отменить заказ", exact: true })
@@ -364,7 +366,7 @@ try {
     await expect(cancel).toBeHidden();
     await expect(baker.getByRole("heading", { name: /занято 0 · запросов 1/ })).toBeVisible();
     assert.equal(used(), 0);
-    await baker.getByLabel("Заказов в день").fill("0");
+    await baker.getByLabel("Заказов в день", { exact: true }).fill("0");
     await baker.getByRole("button", { name: "Сохранить лимит" }).click();
     await expect.poll(() => slots).toBe(0);
     const closed = await move("Медовик", "Подтвердить заказ", (dialog) =>
@@ -372,7 +374,7 @@ try {
     );
     await expect(closed.getByRole("alert")).toContainText("Все места заняты");
     await closed.getByRole("button", { name: "Закрыть", exact: true }).click();
-    await baker.getByLabel("Заказов в день").fill("1");
+    await baker.getByLabel("Заказов в день", { exact: true }).fill("1");
     await baker.getByRole("button", { name: "Сохранить лимит" }).click();
     await expect.poll(() => slots).toBe(1);
     await customer.goto(app + "/account/requests/" + orders[0].id);

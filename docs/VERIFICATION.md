@@ -78,7 +78,7 @@
 - **SQL и RLS на одноразовой базе.** CI-джоба `database` поднимает чистый PostgreSQL 17,
   применяет `tests/db/bootstrap.sql`, все файлы `supabase/migrations` и `tests/db/sellers.sql`
   (включая `workshop.sql`, `customers_recipes.sql`, `buyer.sql`, `seller_settings.sql`,
-  `admin.sql`, `manual_orders.sql`), затем запускает `node scripts/check-capacity.mjs` на двух соединениях.
+  `admin.sql`, `manual_orders.sql`, `tasks.sql`, `repeat_calendar.sql`), затем запускает `node scripts/check-capacity.mjs` на двух соединениях.
   Это проверяет роли, RLS, аудит, идемпотентность и лимиты на уровне SQL, но не заменяет
   приёмку на staging.
 - **Staging / hosted Postgres.** История и содержимое миграций в каждой среде ещё не

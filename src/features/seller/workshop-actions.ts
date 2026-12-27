@@ -14,6 +14,8 @@ import { storefrontSchema } from "./lib/schema";
 import { amount, dessert, stages, nextSteps } from "./lib/workshop";
 import { normalizePhoto } from "./lib/photo";
 import { externalCustomerSchema, manualOrderSchema } from "./lib/manual-order";
+import { taskSchema } from "./lib/tasks";
+import { bookingMessages, calendarSchema, repeatSchema } from "./lib/calendar";
 
 const messages: Record<string, string> = {
   missing: "Проверьте доступ и обновите страницу.",
@@ -31,6 +33,9 @@ const messages: Record<string, string> = {
   retry: "Слишком много загрузок. Попробуйте позже.",
   cleanup: "Карточка обновлена. Очистку файла нужно повторить на сервере.",
   slug_taken: "Такая ссылка уже занята, выберите другую.",
+  closed: bookingMessages.closed!,
+  too_soon: bookingMessages.too_soon!,
+  week_full: bookingMessages.week_full!,
 };
 function result(code: string | null) {
   const ok = code === "ok";
@@ -53,6 +58,145 @@ export async function workshopAction(form: FormData) {
   if (shop?.status !== "verified") return result("missing");
   const db = await createClient();
   const action = form.get("op");
+  if (
+    ["calendar_rules", "vacation_create", "vacation_cancel", "repeat_order"].includes(
+      String(action)
+    )
+  ) {
+    const lost = {
+      ok: false,
+      message: "Ответ не получен. Обновите список или повторите сохранение с теми же данными.",
+    };
+    const finish = (code: string | null) => {
+      if (code === "busy")
+        return {
+          ok: false,
+          message:
+            "Есть уже принятые заказы. Нельзя закрыть их даты или поставить лимит ниже занятого. Проверьте календарь.",
+        };
+      if (code === "stale")
+        return {
+          ok: false,
+          message: "Настройки изменились на другом устройстве. Обновите страницу.",
+        };
+      if (code && code !== "open" && bookingMessages[code])
+        return { ok: false, message: bookingMessages[code] };
+      return result(code);
+    };
+    if (action === "calendar_rules") {
+      const input = calendarSchema.safeParse({
+        ...Object.fromEntries(form),
+        days: form.getAll("days"),
+      });
+      if (!input.success) return result("invalid");
+      const p = input.data;
+      const { data, error } = await db.rpc("save_workshop_calendar", {
+        p_days: p.days,
+        p_daily: p.daily,
+        p_weekly: p.weekly,
+        p_notice: p.notice,
+        p_version: p.version,
+      });
+      return error ? lost : finish(data);
+    }
+    if (action === "vacation_cancel") {
+      const id = z.uuid().safeParse(form.get("id"));
+      if (!id.success) return result("invalid");
+      const { data, error } = await db.rpc("cancel_workshop_vacation", { p_id: id.data });
+      return error ? lost : finish(data);
+    }
+    const token = z.uuid().safeParse(form.get("submission"));
+    if (!token.success) return result("invalid");
+    if (action === "vacation_create") {
+      const from = z.iso.date().safeParse(form.get("from"));
+      const to = z.iso.date().safeParse(form.get("to"));
+      if (!from.success || !to.success || to.data < from.data) return result("invalid");
+      const { data, error } = await db.rpc("add_workshop_vacation", {
+        p_token: token.data,
+        p_from: from.data,
+        p_to: to.data,
+      });
+      return error ? lost : finish(data);
+    }
+    const { data: city } = await db
+      .from("cities")
+      .select("timezone")
+      .eq("id", shop.city_id)
+      .eq("active", true)
+      .maybeSingle();
+    if (!city) return result("missing");
+    const today = new Intl.DateTimeFormat("sv-SE", { timeZone: city.timezone }).format(new Date());
+    const input = repeatSchema(today).safeParse(Object.fromEntries(form));
+    if (!input.success)
+      return {
+        ok: false,
+        message: "Проверьте новую дату, цену, условия и отметку о проверке деталей.",
+      };
+    const p = input.data;
+    const { data, error } = await db.rpc("repeat_order", {
+      p_source: p.source,
+      p_token: token.data,
+      p_date: p.eventDate,
+      p_time: p.eventTime,
+      p_portions: p.portions,
+      p_brief: p.brief,
+      p_price: p.price,
+      p_terms: p.terms,
+    });
+    if (error) return lost;
+    if (data?.code === "ok" && z.uuid().safeParse(data.id).success) {
+      result("ok");
+      return {
+        ok: true,
+        message: "Повтор записан. Подтвердите его после согласования.",
+        href: `/seller/cabinet?tab=orders&order=${data.id}` as const,
+      };
+    }
+    return finish(data?.code ?? "invalid");
+  }
+  if (action === "task_create" || action === "task_change") {
+    const retry = {
+      ok: false,
+      message: "Ответ не получен. Обновите список или повторите сохранение с теми же данными.",
+    };
+    if (action === "task_create") {
+      const input = taskSchema.safeParse(Object.fromEntries(form));
+      const token = z.uuid().safeParse(form.get("submission"));
+      if (!input.success || !token.success)
+        return { ok: false, message: "Укажите название и корректную дату и время дела." };
+      const [kind = "", link] = input.data.link.split(":");
+      const { data, error } = await db.rpc("create_workshop_task", {
+        p_token: token.data,
+        p_title: input.data.title,
+        p_due: input.data.due,
+        p_kind: kind,
+        p_link: link ?? null,
+      });
+      return error
+        ? retry
+        : data
+          ? result("ok")
+          : { ok: false, message: "Проверьте срок и доступ к связанному заказу или клиенту." };
+    }
+    const id = z.uuid().safeParse(form.get("id"));
+    const version = z.coerce.number().int().min(1).max(2147483646).safeParse(form.get("version"));
+    const complete = form.get("complete") === "yes";
+    const due = taskSchema.shape.due.safeParse(form.get("due"));
+    if (!id.success || !version.success || (!complete && !due.success)) return result("invalid");
+    const { data, error } = await db.rpc("change_workshop_task", {
+      p_id: id.data,
+      p_version: version.data,
+      p_complete: complete,
+      p_due: complete ? null : due.data!,
+    });
+    if (error) return retry;
+    if (data === "stale" || data === "completed")
+      return {
+        ok: false,
+        message: "Дело уже изменено или выполнено на другом устройстве. Обновите страницу.",
+      };
+    return result(data);
+  }
   if (action === "external_customer" || action === "manual_order") {
     const token = z.uuid().safeParse(form.get("submission"));
     const editing = action === "external_customer" && form.has("id");
@@ -128,7 +272,21 @@ export async function workshopAction(form: FormData) {
       ])
       .safeParse(form.get("slots"));
     if (!day.success || !slots.success) return result("invalid");
-    const { data } = await db.rpc("set_day_limit", { p_day: day.data, p_slots: slots.data });
+    const version = z.coerce.number().int().min(0).max(2147483646).safeParse(form.get("version"));
+    if (form.has("version") && !version.success) return result("invalid");
+    const { data } =
+      form.has("version") && version.success
+        ? await db.rpc("set_day_override", {
+            p_day: day.data,
+            p_slots: slots.data,
+            p_version: version.data,
+          })
+        : await db.rpc("set_day_limit", { p_day: day.data, p_slots: slots.data });
+    if (data === "stale")
+      return {
+        ok: false,
+        message: "Лимит этой даты изменился на другом устройстве. Обновите страницу.",
+      };
     return result(data);
   }
   if (action === "settings") {

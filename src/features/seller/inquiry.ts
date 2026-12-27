@@ -9,6 +9,23 @@ import { createClient } from "@/lib/supabase/server";
 import { phoneSchema } from "@/lib/validations";
 import { getStorefront } from "./lib/repository";
 import { requestSchema, sellerApplicationSchema } from "./lib/schema";
+import { bookingMessages } from "./lib/calendar";
+
+export async function checkBookingDate(slug: string, day: string) {
+  if (
+    !sellerApplicationSchema.shape.slug.safeParse(slug).success ||
+    !z.iso.date().safeParse(day).success
+  )
+    return { available: false, message: "Укажите корректную дату." };
+  const db = await createClient();
+  const { data, error } = await db.rpc("booking_day", { p_slug: slug, p_day: day });
+  if (error || !data)
+    return {
+      available: false,
+      message: "Не удалось проверить дату. При сохранении проверим её ещё раз.",
+    };
+  return { available: data === "open", message: bookingMessages[data] ?? bookingMessages.missing! };
+}
 
 export async function sendInquiry(
   slug: string,
@@ -49,6 +66,7 @@ export async function sendInquiry(
     p_brief: brief,
   });
   if (error?.message === "day_full") return fail("На эту дату нет мест. Выберите другой день.");
+  if (error && bookingMessages[error.message]) return fail(bookingMessages[error.message]!);
   if (error || !data)
     return fail("Не удалось отправить запрос. Проверьте дату и доступность витрины.");
   revalidatePath("/seller/cabinet");

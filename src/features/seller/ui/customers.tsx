@@ -53,6 +53,20 @@ export async function Customers({
             {kind === "external" ? "Заказов" : "Запросов"} — {card.requests} · Выдано заказов —{" "}
             {card.completed}
           </p>
+          <Link
+            className={quiet}
+            href={{ query: { tab: "today", taskClient: card.customer_id, kind } }}
+          >
+            Добавить дело
+          </Link>
+          {card.completed > 0 && (
+            <Link
+              className={quiet}
+              href={{ query: { tab: "orders", repeatClient: card.customer_id, kind } }}
+            >
+              Повторить заказ
+            </Link>
+          )}
           {kind === "external" ? (
             <div className="mt-4 space-y-4">
               <Link

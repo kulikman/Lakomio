@@ -19,6 +19,10 @@ import { z } from "zod";
 import { notFound } from "next/navigation";
 import { ManualOrderForm } from "./manual-order-form";
 import { manualSources } from "../lib/manual-order";
+import { Today } from "./today";
+import { CalendarSettings } from "./calendar-settings";
+import { RepeatOrder } from "./repeat-order";
+import { bookingMessages } from "../lib/calendar";
 
 type Params = {
   page?: string | string[];
@@ -30,6 +34,13 @@ type Params = {
   contact?: string;
   recipe?: string;
   practice?: string;
+  order?: string;
+  taskOrder?: string;
+  taskClient?: string;
+  tasks?: string;
+  repeat?: string;
+  repeatClient?: string;
+  vacationPage?: string | string[];
 };
 const verbs: Record<WorkStatus, string> = {
   request_submitted: "Новый запрос",
@@ -129,6 +140,7 @@ async function Orders({
   kind = "account",
   today,
   manualCustomer,
+  order: orderId,
 }: {
   seller: string;
   receiptHelp: boolean;
@@ -138,8 +150,11 @@ async function Orders({
   kind?: "account" | "external";
   today: string;
   manualCustomer?: { id: string; name: string };
+  order?: string;
 }) {
-  const rows = await getInbox(seller, page, day, customer, kind);
+  if (orderId && !z.uuid().safeParse(orderId).success) notFound();
+  const rows = await getInbox(seller, page, day, customer, kind, orderId);
+  if (orderId && !rows.length) notFound();
   const shown = rows.slice(0, 20);
   const db = await createClient();
   const history = shown.length
@@ -166,117 +181,148 @@ async function Orders({
       <h2 className="text-xl font-extrabold">
         {customer ? "История заказов" : day ? "Выдача " + display(day) : "Запросы и заказы"}
       </h2>
-      {!customer && <ManualOrderForm today={today} day={day} customer={manualCustomer} />}
+      {orderId && (
+        <Link className={quiet} href={{ query: { tab: "today" } }}>
+          ← Сегодня
+        </Link>
+      )}
+      {!customer && !orderId && (
+        <ManualOrderForm today={today} day={day} customer={manualCustomer} />
+      )}
       {!shown.length && (
         <p className={panel}>Здесь пока нет запросов. Поделитесь ссылкой на витрину с клиентами.</p>
       )}
-      {shown.map((order) => (
-        <article key={order.id} className={panel}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-extrabold">
-              {display(order.event_date)}
-              {order.event_time ? " · " + order.event_time.slice(0, 5) : ""}
-              {order.portions ? " · Порций — " + order.portions : ""}
-            </h3>
-            <span className="bg-accent/15 rounded-full px-3 py-1 text-sm font-bold">
-              {order.external_customer_id && order.stage === "request_submitted"
-                ? "Не подтверждён"
-                : order.external_customer_id && order.stage === "quoted"
-                  ? "Цена записана"
-                  : stageLabels[order.stage]}
-            </span>
-          </div>
-          {!customer && (
-            <Link
-              className="mt-2 inline-block text-sm font-bold underline"
-              href={{
-                query: {
-                  tab: "clients",
-                  client: order.external_customer_id ?? order.customer_id,
-                  kind: order.external_customer_id ? "external" : "account",
-                },
-              }}
-            >
-              Карточка клиента
-            </Link>
-          )}
-          <p className="mt-2 text-sm wrap-anywhere">
-            Источник:{" "}
-            {order.source && order.source !== "lakomio" ? manualSources[order.source] : "Lakomio"}
-            {order.external_customers ? " · " + order.external_customers.name : ""}
-          </p>
-          <p className="my-4 wrap-anywhere whitespace-pre-line">{order.brief}</p>
-          {order.budget_rub && <p>Бюджет до {order.budget_rub.toLocaleString("ru-RU")} ₽</p>}
-          {order.price_kopecks && (
-            <div className="bg-muted mt-3 rounded-xl p-3">
-              <strong>
-                {order.external_customer_id ? "Цена" : "Предложение"} · {price(order.price_kopecks)}
-              </strong>
-              {(!order.external_customer_id || order.terms !== order.brief) && (
-                <p className="wrap-anywhere whitespace-pre-line">{order.terms}</p>
-              )}
+      {shown.map((order) => {
+        const manual = order.customer_id === null;
+        return (
+          <article key={order.id} className={panel}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-extrabold">
+                {display(order.event_date)}
+                {order.event_time ? " · " + order.event_time.slice(0, 5) : ""}
+                {order.portions ? " · Порций — " + order.portions : ""}
+              </h3>
+              <span className="bg-accent/15 rounded-full px-3 py-1 text-sm font-bold">
+                {manual && order.stage === "request_submitted"
+                  ? "Не подтверждён"
+                  : manual && order.stage === "quoted"
+                    ? "Цена записана"
+                    : stageLabels[order.stage]}
+              </span>
             </div>
-          )}
-          {(order.external_customer_id ? order.external_customers?.phone : order.phone) && (
-            <a
-              className="text-primary my-4 inline-block font-bold underline"
-              href={
-                "tel:" +
-                (order.external_customer_id ? order.external_customers?.phone : order.phone)
-              }
-            >
-              Позвонить {order.external_customer_id ? order.external_customers?.phone : order.phone}
-            </a>
-          )}
-          {order.external_customers?.contact && (
-            <p className="my-3 text-sm wrap-anywhere">
-              Контакт: {order.external_customers.contact}
-            </p>
-          )}
-          <div className="flex flex-wrap gap-3">
-            {nextSteps[order.stage].map((to) => (
-              <Move
-                key={order.stage + to}
-                id={order.id}
-                from={order.stage}
-                to={to}
-                manual={Boolean(order.external_customer_id)}
-              />
-            ))}
-          </div>
-          {receiptHelp &&
-            ["confirmed", "in_production", "ready", "completed"].includes(order.stage) && (
-              <ReceiptHelp brief={order.brief} />
+            {!customer && (
+              <Link
+                className="mt-2 inline-block text-sm font-bold underline"
+                href={{
+                  query: {
+                    tab: "clients",
+                    client:
+                      order.external_customer_id ?? order.customer_id ?? order.repeat_customer_id,
+                    kind: order.external_customer_id ? "external" : "account",
+                  },
+                }}
+              >
+                Карточка клиента
+              </Link>
             )}
-          <details className="border-accent/25 mt-4 border-t pt-3 text-sm">
-            <summary className="cursor-pointer font-bold">История заказа</summary>
-            <ol className="mt-2 space-y-3">
-              {events
-                .filter((e) => e.inquiry_id === order.id)
-                .map((e) => (
-                  <li key={e.id} className="wrap-anywhere">
-                    <strong>
-                      {order.external_customer_id && e.stage === "quoted"
-                        ? "Цена записана"
-                        : stageLabels[e.stage]}
-                    </strong>{" "}
-                    ·{" "}
-                    {new Date(e.created_at).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" })}{" "}
-                    мск
-                    {e.stage === "quoted" && e.price_kopecks && " · " + price(e.price_kopecks)}
-                    <p>{e.note}</p>
-                  </li>
-                ))}
-              <li>
-                {order.external_customer_id ? "Заказ записан" : "Запрос получен"} ·{" "}
-                {new Date(order.created_at).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" })}{" "}
-                мск
-              </li>
-            </ol>
-          </details>
-        </article>
-      ))}
-      <nav className="flex gap-4 font-bold">
+            <p className="mt-2 text-sm wrap-anywhere">
+              Источник:{" "}
+              {order.repeat_of
+                ? "Повтор заказа"
+                : order.source && order.source !== "lakomio"
+                  ? manualSources[order.source]
+                  : "Lakomio"}
+              {order.external_customers ? " · " + order.external_customers.name : ""}
+            </p>
+            <p className="my-4 wrap-anywhere whitespace-pre-line">{order.brief}</p>
+            <Link className={quiet} href={{ query: { tab: "today", taskOrder: order.id } }}>
+              Добавить дело
+            </Link>
+            {order.stage === "completed" && (
+              <Link className={quiet} href={{ query: { tab: "orders", repeat: order.id } }}>
+                Повторить заказ
+              </Link>
+            )}
+            {order.repeat_of && (
+              <Link className={quiet} href={{ query: { tab: "orders", order: order.repeat_of } }}>
+                Исходный заказ
+              </Link>
+            )}
+            {order.budget_rub && <p>Бюджет до {order.budget_rub.toLocaleString("ru-RU")} ₽</p>}
+            {order.price_kopecks && (
+              <div className="bg-muted mt-3 rounded-xl p-3">
+                <strong>
+                  {manual ? "Цена" : "Предложение"} · {price(order.price_kopecks)}
+                </strong>
+                {(!manual || order.terms !== order.brief) && (
+                  <p className="wrap-anywhere whitespace-pre-line">{order.terms}</p>
+                )}
+              </div>
+            )}
+            {(order.external_customer_id ? order.external_customers?.phone : order.phone) && (
+              <a
+                className="text-primary my-4 inline-block font-bold underline"
+                href={
+                  "tel:" +
+                  (order.external_customer_id ? order.external_customers?.phone : order.phone)
+                }
+              >
+                Позвонить{" "}
+                {order.external_customer_id ? order.external_customers?.phone : order.phone}
+              </a>
+            )}
+            {order.external_customers?.contact && (
+              <p className="my-3 text-sm wrap-anywhere">
+                Контакт: {order.external_customers.contact}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-3">
+              {nextSteps[order.stage].map((to) => (
+                <Move
+                  key={order.stage + to}
+                  id={order.id}
+                  from={order.stage}
+                  to={to}
+                  manual={manual}
+                />
+              ))}
+            </div>
+            {receiptHelp &&
+              ["confirmed", "in_production", "ready", "completed"].includes(order.stage) && (
+                <ReceiptHelp brief={order.brief} />
+              )}
+            <details className="border-accent/25 mt-4 border-t pt-3 text-sm">
+              <summary className="cursor-pointer font-bold">История заказа</summary>
+              <ol className="mt-2 space-y-3">
+                {events
+                  .filter((e) => e.inquiry_id === order.id)
+                  .map((e) => (
+                    <li key={e.id} className="wrap-anywhere">
+                      <strong>
+                        {manual && e.stage === "quoted" ? "Цена записана" : stageLabels[e.stage]}
+                      </strong>{" "}
+                      ·{" "}
+                      {new Date(e.created_at).toLocaleString("ru-RU", {
+                        timeZone: "Europe/Moscow",
+                      })}{" "}
+                      мск
+                      {e.stage === "quoted" && e.price_kopecks && " · " + price(e.price_kopecks)}
+                      <p>{e.note}</p>
+                    </li>
+                  ))}
+                <li>
+                  {manual ? "Заказ записан" : "Запрос получен"} ·{" "}
+                  {new Date(order.created_at).toLocaleString("ru-RU", {
+                    timeZone: "Europe/Moscow",
+                  })}{" "}
+                  мск
+                </li>
+              </ol>
+            </details>
+          </article>
+        );
+      })}
+      <nav className="flex gap-4 font-bold" aria-label="Страницы заказов">
         {page > 1 && <Link href={link(page - 1)}>Назад</Link>}
         {rows.length > 20 && <Link href={link(page + 1)}>Далее</Link>}
       </nav>
@@ -308,8 +354,18 @@ async function Calendar({
   const link = (month: string, day?: string) => ({ query: { tab: "calendar", month, day } });
   return (
     <>
+      <div className="mb-4">
+        <CalendarSettings
+          seller={seller}
+          today={today}
+          zone={zone}
+          page={parsePageParam(params.vacationPage)}
+          month={grid.month}
+          day={selected.day}
+        />
+      </div>
       <section className={panel}>
-        <nav className="flex items-center justify-between gap-1">
+        <nav className="flex items-center justify-between gap-1" aria-label="Месяц календаря">
           <Link className={quiet} aria-label="Предыдущий месяц" href={link(grid.prev)}>
             ←
           </Link>
@@ -326,7 +382,9 @@ async function Calendar({
           ))}
           {days.map((d, i) => {
             const active = d.day === selected.day;
-            const full = d.slots !== null && d.used >= d.slots;
+            const full =
+              (d.slots !== null && d.used >= d.slots) ||
+              ["closed", "too_soon", "week_full"].includes(d.availability);
             const tone = active
               ? "bg-foreground text-background"
               : full
@@ -355,7 +413,15 @@ async function Calendar({
                 <strong className={d.day === today ? "text-base underline" : "text-base"}>
                   {i + 1}
                 </strong>
-                <span>{d.slots === 0 ? "закр." : d.used + "/" + (d.slots ?? "∞")}</span>
+                <span>
+                  {d.availability === "week_full"
+                    ? "нед."
+                    : d.availability === "too_soon"
+                      ? "срок"
+                      : d.slots === 0
+                        ? "закр."
+                        : d.used + "/" + (d.slots ?? "∞")}
+                </span>
                 <span className="min-h-4">{d.requests ? "+" + d.requests : ""}</span>
               </Link>
             );
@@ -363,7 +429,8 @@ async function Calendar({
         </div>
         <p className="mt-3 text-xs leading-5">
           Заказы / лимит · ∞ без лимита · + новые и несогласованные запросы. Розовым отмечены
-          закрытые и заполненные дни.
+          закрытые и заполненные дни. «нед.» — заполнена неделя, «срок» — слишком рано для нового
+          заказа.
         </p>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-extrabold">
@@ -373,10 +440,17 @@ async function Calendar({
             Сегодня
           </Link>
         </div>
+        <p className="mt-3 text-sm">
+          За неделю Пн–Вс занято {selected.week_used ?? 0} / {selected.week_slots ?? "без лимита"}.
+        </p>
+        {selected.availability && selected.availability !== "open" && (
+          <p className="my-2 text-sm">{bookingMessages[selected.availability]}</p>
+        )}
         {selected.day >= today && (
-          <WorkForm key={selected.day} className="mt-3">
+          <WorkForm key={selected.day + ":" + (selected.override_version ?? 0)} className="mt-3">
             <input type="hidden" name="op" value="capacity" />
             <input type="hidden" name="day" value={selected.day} />
+            <input type="hidden" name="version" value={selected.override_version ?? 0} />
             <div className="flex flex-wrap items-end gap-3">
               <label className="text-sm font-bold">
                 Заказов в день
@@ -386,15 +460,15 @@ async function Calendar({
                   type="number"
                   min={selected.used}
                   max={999}
-                  defaultValue={selected.slots ?? ""}
+                  defaultValue={selected.override_slots ?? ""}
                   placeholder="Без лимита"
                 />
               </label>
               <button className={primary}>Сохранить лимит</button>
             </div>
             <p className="mt-2 text-sm">
-              Укажите 0 для выходного или оставьте поле пустым для снятия лимита. Выданные заказы
-              учитываются в загрузке.
+              Исключение только для этой даты: 0 — выходной, пусто — вернуть общее расписание.
+              Отпуск и недельный лимит остаются в силе. Выданные заказы учитываются в загрузке.
             </p>
           </WorkForm>
         )}
@@ -424,6 +498,7 @@ export async function Workshop({
   params: Params;
 }) {
   const tab =
+    params.tab === "today" ||
     params.tab === "clients" ||
     params.tab === "items" ||
     params.tab === "calendar" ||
@@ -466,6 +541,7 @@ export async function Workshop({
       </Link>
       <nav className="my-6 flex flex-wrap gap-2" aria-label="Кабинет кондитера">
         {Object.entries({
+          today: "Сегодня",
           orders: "Заказы",
           calendar: "Календарь",
           items: "Изделия",
@@ -493,7 +569,17 @@ export async function Workshop({
       {(tab === "orders" || tab === "settings") && (
         <TaxGuideCard guide={guide} settings={tab === "settings"} />
       )}
-      {tab === "settings" ? (
+      {tab === "today" ? (
+        <Today
+          seller={seller}
+          zone={zone}
+          page={page}
+          done={params.tasks === "done"}
+          order={params.taskOrder}
+          client={params.taskClient}
+          kind={kind}
+        />
+      ) : tab === "settings" ? (
         <Settings />
       ) : tab === "clients" ? (
         <Customers
@@ -527,6 +613,15 @@ export async function Workshop({
           params={params}
           zone={zone}
         />
+      ) : params.repeat || params.repeatClient ? (
+        <RepeatOrder
+          seller={seller}
+          slug={slug}
+          today={today}
+          source={params.repeat}
+          client={params.repeatClient}
+          kind={kind}
+        />
       ) : (
         <Orders
           receiptHelp={receiptHelp}
@@ -534,6 +629,7 @@ export async function Workshop({
           page={page}
           today={today}
           manualCustomer={manualCustomer}
+          order={params.order}
         />
       )}
     </div>

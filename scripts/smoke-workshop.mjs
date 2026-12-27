@@ -27,6 +27,8 @@ let saved = null;
 let audit = "";
 let applicationSubmissions = 0;
 const data = {
+  "/rest/v1/workshop_calendar": [],
+  "/rest/v1/workshop_vacations": [],
   "/rest/v1/rpc/my_customers": [
     {
       customer_id: user.id,
@@ -178,7 +180,7 @@ const api = createServer(async (req, res) => {
     res.end(JSON.stringify(shop));
     return;
   }
-  if (path.endsWith("set_day_limit")) {
+  if ((path.endsWith("set_day_limit") || path.endsWith("set_day_override"))) {
     const { p_slots } = JSON.parse(body);
     data["/rest/v1/rpc/workshop_month"][25].slots = p_slots;
     res.end(JSON.stringify("ok"));
@@ -432,7 +434,7 @@ try {
     console.log("mobile", tab, { overflow });
     assert.ok(!overflow);
     if (tab.startsWith("calendar")) {
-      await page.getByLabel("Заказов в день").fill("3");
+      await page.getByLabel("Заказов в день", { exact: true }).fill("3");
       await page.getByText("Сохранить лимит").click();
       await page.getByText("Сохранено", { exact: true }).waitFor();
       assert.equal(data["/rest/v1/rpc/workshop_month"][25].slots, 3);

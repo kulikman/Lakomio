@@ -40,6 +40,13 @@ export default async function SellerCabinetPage({
     contact?: string;
     recipe?: string;
     practice?: string;
+    order?: string;
+    taskOrder?: string;
+    taskClient?: string;
+    tasks?: string;
+    repeat?: string;
+    repeatClient?: string;
+    vacationPage?: string | string[];
   }>;
 }): Promise<React.ReactElement> {
   const user = await getCurrentRoles();

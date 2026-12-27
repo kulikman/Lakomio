@@ -2,6 +2,7 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import { guideSchema } from "./tax-guide";
+import { z } from "zod";
 import type { Tables } from "@/types/database";
 
 /** The current user's own application; RLS guarantees nobody else's row is visible. */
@@ -67,19 +68,25 @@ export async function getInbox(
   page: number,
   day?: string,
   customer?: string,
-  kind: "account" | "external" = "account"
+  kind: "account" | "external" = "account",
+  order?: string
 ) {
   const db = await createClient();
   const query = db
     .from("inquiries")
     .select(
-      "id,customer_id,external_customer_id,source,event_time,brief,portions,budget_rub,phone,event_date,created_at,stage,price_kopecks,terms,external_customers(id,name,phone,contact)"
+      "id,customer_id,repeat_customer_id,repeat_of,external_customer_id,source,event_time,brief,portions,budget_rub,phone,event_date,created_at,stage,price_kopecks,terms,external_customers(id,name,phone,contact)"
     )
     .eq("seller_id", sellerId)
     .order("created_at", { ascending: false })
     .order("id")
     .range((page - 1) * 20, page * 20);
-  if (customer) query.eq(kind === "external" ? "external_customer_id" : "customer_id", customer);
+  if (customer) {
+    if (!z.uuid().safeParse(customer).success) throw new Error("Некорректная ссылка клиента.");
+    if (kind === "external") query.eq("external_customer_id", customer);
+    else query.or(`customer_id.eq.${customer},repeat_customer_id.eq.${customer}`);
+  }
+  if (order) query.eq("id", order);
   const { data, error } = await (day ? query.eq("event_date", day) : query);
   if (error) throw new Error("Не удалось загрузить входящие запросы");
   return data;

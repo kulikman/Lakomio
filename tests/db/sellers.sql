@@ -89,3 +89,5 @@ do $$ begin assert not exists(select from public.inquiries); end $$;
 reset role;
 rollback;
 \ir manual_orders.sql
+\ir tasks.sql
+\ir repeat_calendar.sql

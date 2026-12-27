@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium, expect } from "@playwright/test";
@@ -16,7 +16,12 @@ assert.equal(
   "http://127.0.0.1:54321"
 );
 const exec = promisify(execFile);
-const quote = (value) => (value == null ? "null" : "'" + String(value).replaceAll("'", "''") + "'");
+const quote = (value) =>
+  value == null
+    ? "null"
+    : "'" +
+      String(Array.isArray(value) ? "{" + value.join(",") + "}" : value).replaceAll("'", "''") +
+      "'";
 const ids = Array.from(
   { length: 4 },
   (_, n) => `40000000-0000-4000-8000-${String(n + 1).padStart(12, "0")}`
@@ -98,6 +103,14 @@ const commands = new Set([
   "create_manual_order",
   "move_order",
   "set_day_limit",
+  "set_day_override",
+  "create_workshop_task",
+  "change_workshop_task",
+  "save_workshop_calendar",
+  "add_workshop_vacation",
+  "cancel_workshop_vacation",
+  "booking_day",
+  "repeat_order",
   "admin_reveal_inquiry_phone",
 ]);
 const tables = new Set([
@@ -108,6 +121,9 @@ const tables = new Set([
   "profiles",
   "inquiries",
   "order_events",
+  "workshop_tasks",
+  "workshop_calendar",
+  "workshop_vacations",
   "seller_tax_guides",
   "notifications",
   "audit_logs",
@@ -116,6 +132,17 @@ const filteredQuery = (base, search) => {
   const conditions = [];
   for (const [key, value] of search) {
     if (["select", "order", "offset", "limit"].includes(key)) continue;
+    if (
+      key === "or" &&
+      /^\(customer_id\.eq\.[a-f0-9-]+,repeat_customer_id\.eq\.[a-f0-9-]+\)$/.test(value)
+    ) {
+      const [a, b] = value
+        .slice(1, -1)
+        .split(",")
+        .map((part) => part.split(".").at(-1));
+      conditions.push(`(customer_id=${quote(a)} or repeat_customer_id=${quote(b)})`);
+      continue;
+    }
     if (key === "or") {
       const match =
         /^\(customer_id\.gt\.([a-f0-9-]+),and\(customer_id\.eq\.([a-f0-9-]+),customer_kind\.gt\.(account|external)\)\)$/.exec(
@@ -132,6 +159,9 @@ const filteredQuery = (base, search) => {
     else if (value === "is.null") conditions.push(`${key} is null`);
     else if (value.startsWith("eq.")) conditions.push(`${key}=${quote(value.slice(3))}`);
     else if (value.startsWith("gt.")) conditions.push(`${key}>${quote(value.slice(3))}`);
+    else if (value.startsWith("gte.")) conditions.push(`${key}>=${quote(value.slice(4))}`);
+    else if (value.startsWith("lte.")) conditions.push(`${key}<=${quote(value.slice(4))}`);
+    else if (value.startsWith("lt.")) conditions.push(`${key}<${quote(value.slice(3))}`);
     else if (value.startsWith("in.("))
       conditions.push(
         `${key} in (${value
@@ -145,8 +175,19 @@ const filteredQuery = (base, search) => {
   let query = `select * from (${base}) q${conditions.length ? " where " + conditions.join(" and ") : ""}`;
   if (search.has("order")) {
     const order = search.get("order");
-    assert.match(order, /^[a-z_]+\.(?:asc|desc)(?:,[a-z_]+\.(?:asc|desc))*$/);
-    query += " order by " + order.replaceAll(".", " ");
+    assert.match(
+      order,
+      /^[a-z_]+\.(?:asc|desc)(?:\.nulls(?:first|last))?(?:,[a-z_]+\.(?:asc|desc)(?:\.nulls(?:first|last))?)*$/
+    );
+    query +=
+      " order by " +
+      order
+        .split(",")
+        .map((item) => {
+          const [column, direction, nulls] = item.split(".");
+          return `${column} ${direction}${nulls ? " nulls " + nulls.slice(5) : ""}`;
+        })
+        .join(",");
   }
   for (const key of ["limit", "offset"])
     if (search.has(key)) {
@@ -156,6 +197,8 @@ const filteredQuery = (base, search) => {
   return query;
 };
 let loseCreateResponse = false;
+let loseTaskResponse = false;
+let loseRepeatResponse = false;
 const fixtureErrors = [];
 const api = createServer(async (req, res) => {
   const send = (data, status = 200) => {
@@ -187,6 +230,14 @@ const api = createServer(async (req, res) => {
       if (name === "create_manual_order" && result && loseCreateResponse) {
         loseCreateResponse = false;
         return send({ message: "simulated response lost after commit" }, 400);
+      }
+      if (name === "create_workshop_task" && result && loseTaskResponse) {
+        loseTaskResponse = false;
+        return send({ message: "simulated task response lost after commit" }, 400);
+      }
+      if (name === "repeat_order" && result?.code === "ok" && loseRepeatResponse) {
+        loseRepeatResponse = false;
+        return send({ message: "repeat reply lost after commit" }, 400);
       }
       return send(result);
     }
@@ -264,6 +315,7 @@ try {
           viewport: { width, height: 812 },
           isMobile: true,
           hasTouch: true,
+          timezoneId: "America/New_York",
         });
         const auth = {
           user: { id, aud: "authenticated", role: "authenticated" },
@@ -290,6 +342,26 @@ try {
       if (message.type() === "error") errors.push(message.text());
     });
     const shot = async (name) => {
+      await expect(page.getByRole("heading", { name: "Мастер Анна", exact: true })).toBeVisible();
+      if (name.startsWith("today") || name.startsWith("task-"))
+        await expect(page.getByRole("region", { name: "Дела мастера", exact: true })).toBeVisible();
+      await page.evaluate(async () => {
+        window.scrollTo(0, 0);
+        await document.fonts.ready;
+        await new Promise(requestAnimationFrame);
+      });
+      if (process.env.LAKOMIO_AXE_PATH && /^(today|calendar|repeat)/.test(name)) {
+        await page.addScriptTag({ path: process.env.LAKOMIO_AXE_PATH });
+        const report = await page.evaluate(async () => window.axe.run());
+        if (process.env.LAKOMIO_QA_OUTPUT) {
+          await mkdir(process.env.LAKOMIO_QA_OUTPUT, { recursive: true });
+          await writeFile(
+            `${process.env.LAKOMIO_QA_OUTPUT}/${width}-${name}-axe.json`,
+            JSON.stringify(report.violations, null, 2)
+          );
+        }
+        assert.deepEqual(report.violations, [], "accessibility violations");
+      }
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
         false,
@@ -489,12 +561,427 @@ try {
       await scalar(`(select count(*) from auth.users where id in (${ids.map(quote).join(",")}))`),
       4
     );
+    // Today/tasks use the same actual DB/RLS with two independent mobile sessions.
+    const localToday = await scalar("(now() at time zone 'Europe/Moscow')::date");
+    const localTomorrow = await scalar("(now() at time zone 'Europe/Moscow')::date+1");
+    const yesterday = await scalar("(now() at time zone 'Europe/Moscow')::date-1");
+    const addOrder = async (label, date) =>
+      rpc("create_manual_order", {
+        p_token: randomUUID(),
+        p_customer: contactId,
+        p_name: "",
+        p_phone: null,
+        p_contact: null,
+        p_preferences: "",
+        p_source: "phone",
+        p_date: date,
+        p_time: null,
+        p_portions: null,
+        p_brief: label,
+        p_price: 500000,
+      });
+    const todayLabel = `Выдача сегодня ${width}`;
+    const tomorrowLabel = `Выдача завтра ${width}`;
+    const todayId = await addOrder(todayLabel, localToday);
+    const tomorrowId = await addOrder(tomorrowLabel, localTomorrow);
+    for (const id of [todayId, tomorrowId])
+      assert.equal(
+        await rpc("move_order", {
+          p_id: id,
+          p_from: "quoted",
+          p_to: "confirmed",
+          p_price: null,
+          p_note: "Согласовано",
+        }),
+        "ok"
+      );
+    const cancelledId = await addOrder(`Отменён сегодня ${width}`, localToday);
+    for (const [from, to, note] of [
+      ["quoted", "confirmed", "Согласовано"],
+      ["confirmed", "cancelled", "Отмена"],
+    ])
+      assert.equal(
+        await rpc("move_order", {
+          p_id: cancelledId,
+          p_from: from,
+          p_to: to,
+          p_price: null,
+          p_note: note,
+        }),
+        "ok"
+      );
+    await page.goto(app + "/seller/cabinet?tab=today");
+    await expect(
+      page
+        .getByRole("region", { name: "Выдачи сегодня", exact: true })
+        .getByText(todayLabel, { exact: true })
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole("region", { name: "Выдачи завтра", exact: true })
+        .getByText(tomorrowLabel, { exact: true })
+    ).toBeVisible();
+    await expect(page.getByText(`Отменён сегодня ${width}`, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(second, { exact: true })).toHaveCount(0);
+    await shot("today-handovers");
+    await card(todayLabel).getByRole("link", { name: "Открыть заказ" }).tap();
+    await expect(
+      card(todayLabel).getByRole("button", { name: "Начать работу", exact: true })
+    ).toBeVisible();
+    await card(todayLabel).getByRole("link", { name: "Добавить дело", exact: true }).tap();
+    const linkedTitle = `Уточнить украшение ${width}`;
+    await page.getByLabel("Что сделать", { exact: true }).fill(linkedTitle);
+    await page.getByLabel("Срок дела", { exact: true }).fill(localTomorrow + "T10:00");
+    await page.getByRole("button", { name: "Добавить дело", exact: true }).tap();
+    await expect(card(linkedTitle).getByRole("link", { name: "Связанный заказ" })).toBeVisible();
+    // Lost reply after commit keeps token/input; repeat creates exactly one task.
+    await page.goto(app + "/seller/cabinet?tab=today");
+    await page.getByText("Новое дело", { exact: true }).tap();
+    const taskTitle = `КупитьКоробку${"ДляТорта".repeat(10)}${width}`;
+    await page.getByLabel("Что сделать", { exact: true }).fill(taskTitle);
+    await page.getByLabel("Срок дела", { exact: true }).fill(yesterday + "T10:00");
+    loseTaskResponse = true;
+    await page.getByRole("button", { name: "Добавить дело", exact: true }).tap();
+    await expect(page.getByRole("alert").filter({ hasText: "Ответ не получен" })).toBeVisible();
+    await expect(page.getByLabel("Что сделать", { exact: true })).toHaveValue(taskTitle);
+    await page.getByRole("button", { name: "Добавить дело", exact: true }).tap();
+    await expect(card(taskTitle).getByText(/Просрочено/)).toBeVisible();
+    const taskId = await scalar(
+      `(select id from public.workshop_tasks where title=${quote(taskTitle)} and seller_id=${quote(shop)})`
+    );
+    assert.equal(
+      await scalar(`(select count(*) from public.workshop_tasks where title=${quote(taskTitle)})`),
+      1
+    );
+    await expect(page.getByRole("link", { name: "Просрочено дел: 1", exact: true })).toBeVisible();
+    await shot("task-overdue");
+    await page.getByRole("link", { name: "Просрочено дел: 1", exact: true }).tap();
+    await expect(page).toHaveURL(/#tasks$/);
+    await expect(
+      card(taskTitle).getByRole("button", { name: "Выполнить", exact: true })
+    ).toBeVisible();
+    const device = await browser.newContext({
+      storageState: await context.storageState(),
+      viewport: { width, height: 812 },
+      isMobile: true,
+      hasTouch: true,
+      timezoneId: "Asia/Tokyo",
+    });
+    const secondPage = await device.newPage();
+    secondPage.on("pageerror", (error) => errors.push(error.message));
+    await secondPage.goto(app + "/seller/cabinet?tab=today");
+    const secondCard = secondPage
+      .getByRole("article")
+      .filter({ has: secondPage.getByText(taskTitle, { exact: true }) });
+    await expect(secondCard.getByText(/Просрочено/)).toBeVisible();
+    await secondCard.getByText("Перенести", { exact: true }).tap();
+    await secondCard.getByLabel("Новый срок", { exact: true }).fill(localTomorrow + "T11:00");
+    await secondCard.getByRole("button", { name: "Сохранить срок", exact: true }).tap();
+    await expect(secondCard.locator('input[name="version"]').first()).toHaveValue("2");
+    await card(taskTitle).getByRole("button", { name: "Выполнить", exact: true }).tap();
+    await expect(card(taskTitle).getByRole("alert")).toContainText("другом устройстве");
+    assert.equal(
+      await scalar(`(select completed_at from public.workshop_tasks where id=${quote(taskId)})`),
+      null
+    );
+    await page.getByRole("link", { name: "Обновить список", exact: true }).tap();
+    await expect(card(taskTitle).getByText(/Просрочено/)).toHaveCount(0);
+    await card(taskTitle).getByRole("button", { name: "Выполнить", exact: true }).tap();
+    await expect(card(taskTitle)).toHaveCount(0);
+    await page
+      .getByRole("navigation", { name: "Состояние дел" })
+      .getByRole("link", { name: "Выполненные", exact: true })
+      .tap();
+    await expect(card(taskTitle).getByText(/Выполнено/)).toBeVisible();
+    await expect(card(taskTitle).getByText("Перенести", { exact: true })).toHaveCount(0);
+    await shot("task-done");
+    await secondPage.reload();
+    await expect(secondCard).toHaveCount(0);
+    await device.close();
+    // Both client kinds can own tasks without copying contacts into task payloads.
+    for (const [kind, clientId, title] of [
+      ["external", contactId, `Позвонить Марии ${width}`],
+      ["account", buyer, `Ответить покупателю ${width}`],
+    ]) {
+      await page.goto(app + `/seller/cabinet?tab=clients&kind=${kind}&client=${clientId}`);
+      await page.getByRole("link", { name: "Добавить дело", exact: true }).first().tap();
+      await page.getByLabel("Что сделать", { exact: true }).fill(title);
+      await page.getByLabel("Срок дела", { exact: true }).fill(localTomorrow + "T09:00");
+      await page.getByRole("button", { name: "Добавить дело", exact: true }).tap();
+      await expect(
+        card(title).getByRole("link", { name: "Карточка клиента", exact: true })
+      ).toBeVisible();
+    }
+    await page.goto(app + "/seller/cabinet?tab=today");
+    await shot("today-tasks");
+    // Issuing from Today opens the original state machine, then removes the handover.
+    await card(todayLabel).getByRole("link", { name: "Открыть заказ", exact: true }).tap();
+    for (const action of ["Начать работу", "Готов к выдаче", "Отметить выдачу"]) {
+      await card(todayLabel).getByRole("button", { name: action, exact: true }).tap();
+      await expect(
+        card(todayLabel)
+          .getByText(
+            action === "Начать работу"
+              ? "В работе"
+              : action === "Готов к выдаче"
+                ? "К выдаче"
+                : "Выдан",
+            { exact: true }
+          )
+          .first()
+      ).toBeVisible();
+    }
+    await page.goto(app + "/seller/cabinet?tab=today");
+    await expect(page.getByText(todayLabel, { exact: true })).toHaveCount(0);
+    for (const ctx of [otherContext, buyerContext, adminContext]) {
+      const denied = await ctx.request.get(app + `/seller/cabinet?tab=today&taskOrder=${todayId}`);
+      assert.ok(!(await denied.text()).includes(linkedTitle));
+    }
+    // A second page keeps the task state filter and makes every saved task reachable.
+    for (let n = 0; n < 20; n++)
+      await rpc("create_workshop_task", {
+        p_token: randomUUID(),
+        p_title: `План ${String(n).padStart(2, "0")}`,
+        p_due: localTomorrow + "T23:00",
+        p_kind: "",
+        p_link: null,
+      });
+    await page.reload();
+    await page.getByRole("link", { name: "Следующие дела", exact: true }).tap();
+    await expect(page.getByRole("link", { name: "Предыдущие дела", exact: true })).toBeVisible();
+    await expect(
+      page
+        .getByRole("navigation", { name: "Состояние дел" })
+        .getByRole("link", { name: "Активные", exact: true })
+    ).toHaveAttribute("aria-current", "page");
+    await page.getByRole("link", { name: "Предыдущие дела", exact: true }).tap();
+    const otherToday = await otherContext.request.get(app + "/seller/cabinet?tab=today");
+    assert.ok(!(await otherToday.text()).includes(linkedTitle));
+    console.log(
+      `Today, private tasks, lost-reply retry, two devices, stale form, reschedule, completion and linked clients passed at ${width}px`
+    );
+    // Repeat + weekly rules/vacations share the live PostgreSQL capacity checks.
+    const monday = await scalar("date_trunc('week',current_date+21)::date");
+    const dateAt = async (n) => scalar(`${quote(monday)}::date+${n}`);
+    const saturday = await dateAt(5);
+    const tuesday = await dateAt(1);
+    await rpc("set_day_limit", { p_day: localToday, p_slots: 10 });
+    const openCalendar = async (date) => {
+      await page.goto(app + `/seller/cabinet?tab=calendar&month=${date.slice(0, 7)}&day=${date}`);
+      await page.getByText("Настроить расписание", { exact: true }).tap();
+    };
+    await openCalendar(monday);
+    await page.getByLabel("Суббота", { exact: true }).uncheck();
+    await page.getByLabel("Воскресенье", { exact: true }).uncheck();
+    await page.getByLabel("Обычно заказов в день", { exact: true }).fill("2");
+    await page.getByLabel("Заказов в неделю", { exact: true }).fill("3");
+    await page.getByLabel("За сколько дней принимать заказ", { exact: true }).fill("1");
+    await page.getByRole("button", { name: "Сохранить расписание", exact: true }).tap();
+    await expect(page.locator('input[name="version"]').first()).toHaveValue("1");
+    assert.equal(await rpc("booking_day", { p_slug: "manual-anna", p_day: saturday }), "closed");
+    await page.getByLabel("Начало отпуска", { exact: true }).fill(monday);
+    await page.getByLabel("Последний день отпуска", { exact: true }).fill(tuesday);
+    await page.getByRole("button", { name: "Добавить отпуск", exact: true }).tap();
+    await expect(page.getByRole("button", { name: "Отменить отпуск", exact: true })).toBeVisible();
+    assert.equal(await rpc("booking_day", { p_slug: "manual-anna", p_day: monday }), "closed");
+    await shot("calendar-vacation");
+    await page.getByRole("button", { name: "Отменить отпуск", exact: true }).tap();
+    await expect(page.getByRole("button", { name: "Отменить отпуск", exact: true })).toHaveCount(0);
+    const scheduleDevice = await browser.newContext({
+      storageState: await context.storageState(),
+      viewport: { width, height: 812 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const schedulePage = await scheduleDevice.newPage();
+    await schedulePage.goto(
+      app + `/seller/cabinet?tab=calendar&month=${monday.slice(0, 7)}&day=${monday}`
+    );
+    await schedulePage.getByText("Настроить расписание", { exact: true }).tap();
+    await expect(schedulePage.getByLabel("Обычно заказов в день", { exact: true })).toHaveValue(
+      "2"
+    );
+    await schedulePage.getByLabel("Обычно заказов в день", { exact: true }).fill("3");
+    await schedulePage.getByRole("button", { name: "Сохранить расписание", exact: true }).tap();
+    await expect(schedulePage.locator('input[name="version"]').first()).toHaveValue("2");
+    await page.getByLabel("Обычно заказов в день", { exact: true }).fill("4");
+    await page.getByRole("button", { name: "Сохранить расписание", exact: true }).tap();
+    await expect(page.getByRole("alert").filter({ hasText: "другом устройстве" })).toBeVisible();
+    await scheduleDevice.close();
+    await page.goto(app + `/seller/cabinet?tab=orders&order=${manualId}`);
+    await card(second).getByRole("link", { name: "Повторить заказ", exact: true }).tap();
+    await expect(page.getByRole("heading", { name: "Повторить заказ", exact: true })).toBeVisible();
+    await expect(page.getByLabel("Новая цена, ₽", { exact: true })).toHaveValue("");
+    await expect(page.getByLabel("Новая дата выдачи", { exact: true })).toHaveValue("");
+    const fillRepeat = async (date, label) => {
+      await page.getByLabel("Что приготовить", { exact: true }).fill(label);
+      await page.getByLabel("Новая дата выдачи", { exact: true }).fill(date);
+      await page.getByLabel("Новая цена, ₽", { exact: true }).fill("4500,50");
+      await page
+        .getByLabel("Условия нового заказа", { exact: true })
+        .fill("Новый самовывоз и оформление согласуем отдельно");
+      await page.locator('input[name="checked"]').check();
+    };
+    const repeatedLabel = `Повтор из истории ${width}`;
+    await fillRepeat(saturday, repeatedLabel);
+    await expect(page.getByRole("status").filter({ hasText: "выходной или отпуск" })).toBeVisible();
+    await page.getByRole("button", { name: "Записать повтор", exact: true }).tap();
+    await expect(page.getByRole("alert").filter({ hasText: "выходной или отпуск" })).toBeVisible();
+    await shot("repeat-closed-day");
+    await page.getByLabel("Новая дата выдачи", { exact: true }).fill(monday);
+    await expect(page.getByRole("status").filter({ hasText: "Дата доступна" })).toBeVisible();
+    loseRepeatResponse = true;
+    await page.getByRole("button", { name: "Записать повтор", exact: true }).tap();
+    await expect(page.getByRole("alert").filter({ hasText: "Ответ не получен" })).toBeVisible();
+    // Calendar changed after commit: retry must return the already saved order.
+    await rpc("set_day_limit", { p_day: monday, p_slots: 0 });
+    await page.getByRole("button", { name: "Записать повтор", exact: true }).tap();
+    await expect(
+      card(repeatedLabel).getByRole("link", { name: "Исходный заказ", exact: true })
+    ).toBeVisible();
+    assert.equal(
+      await scalar(`(select count(*) from public.inquiries where brief=${quote(repeatedLabel)})`),
+      1
+    );
+    const repeatedId = await scalar(
+      `(select id from public.inquiries where brief=${quote(repeatedLabel)})`
+    );
+    assert.equal(
+      await scalar(`(select price_kopecks from public.inquiries where id=${quote(repeatedId)})`),
+      450050
+    );
+    const calendarClosed = await move(repeatedLabel, "Подтвердить заказ", (dialog) =>
+      dialog.getByRole("checkbox").check()
+    );
+    await expect(calendarClosed.getByRole("alert")).toContainText("выходной или отпуск");
+    await calendarClosed.getByRole("button", { name: "Закрыть", exact: true }).tap();
+    await rpc("set_day_limit", { p_day: monday, p_slots: null });
+    await move(repeatedLabel, "Подтвердить заказ", (dialog) =>
+      dialog.getByRole("checkbox").check()
+    );
+    await expect(
+      card(repeatedLabel).getByText("Подтверждён", { exact: true }).first()
+    ).toBeVisible();
+    await shot("repeat-created");
+    for (const n of [1, 2]) {
+      const id = await addOrder(`Недельная загрузка ${n}`, await dateAt(n));
+      assert.equal(
+        await rpc("move_order", {
+          p_id: id,
+          p_from: "quoted",
+          p_to: "confirmed",
+          p_price: null,
+          p_note: "Согласовано",
+        }),
+        "ok"
+      );
+    }
+    const thursday = await dateAt(3);
+    await openCalendar(thursday);
+    await expect(page.getByText("За неделю Пн–Вс занято 3 / 3.", { exact: true })).toBeVisible();
+    await shot("calendar-week-full");
+    await page.getByLabel("Начало отпуска", { exact: true }).fill(monday);
+    await page.getByLabel("Последний день отпуска", { exact: true }).fill(tuesday);
+    await page.getByRole("button", { name: "Добавить отпуск", exact: true }).tap();
+    await expect(page.getByRole("alert").filter({ hasText: "уже принятые заказы" })).toBeVisible();
+    await page.goto(app + `/seller/cabinet?tab=clients&kind=external&client=${contactId}`);
+    await page.getByRole("link", { name: "Повторить заказ", exact: true }).first().tap();
+    const clientRepeat = `Повтор из клиента ${width}`;
+    await fillRepeat(thursday, clientRepeat);
+    await page.getByRole("button", { name: "Записать повтор", exact: true }).tap();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "неделю все места заняты" })
+    ).toBeVisible();
+    await page.getByLabel("Новая дата выдачи", { exact: true }).fill(await dateAt(7));
+    await page.getByRole("button", { name: "Записать повтор", exact: true }).tap();
+    await expect(card(clientRepeat)).toBeVisible();
+    await move(clientRepeat, "Подтвердить заказ", (dialog) => dialog.getByRole("checkbox").check());
+    const cancelledRepeat = await move(clientRepeat, "Отменить заказ", (dialog) =>
+      dialog.getByLabel("Причина").fill("Клиент перенёс встречу")
+    );
+    await expect(cancelledRepeat).toBeHidden();
+    assert.equal(
+      await rpc("booking_day", { p_slug: "manual-anna", p_day: await dateAt(7) }),
+      "open"
+    );
+    // Repeat a native client's handed-over order without giving the buyer a fabricated request.
+    const nativeId = await scalar(
+      `(select id from public.inquiries where brief='Запрос с витрины')`
+    );
+    await rpc("set_day_limit", { p_day: day, p_slots: 2 });
+    for (const [from, to] of [
+      ["quoted", "confirmed"],
+      ["confirmed", "in_production"],
+      ["in_production", "ready"],
+      ["ready", "completed"],
+    ])
+      assert.equal(
+        await rpc("move_order", {
+          p_id: nativeId,
+          p_from: from,
+          p_to: to,
+          p_price: null,
+          p_note: to === "confirmed" ? "Согласовано" : null,
+        }),
+        "ok"
+      );
+    await page.goto(app + `/seller/cabinet?tab=clients&kind=account&client=${buyer}`);
+    await page.getByRole("link", { name: "Повторить заказ", exact: true }).first().tap();
+    const nativeRepeat = `Повтор клиента Lakomio ${width}`;
+    await fillRepeat(await dateAt(8), nativeRepeat);
+    await page.getByRole("button", { name: "Записать повтор", exact: true }).tap();
+    await expect(card(nativeRepeat)).toBeVisible();
+    const nativeRepeatId = await scalar(
+      `(select id from public.inquiries where brief=${quote(nativeRepeat)})`
+    );
+    assert.equal(
+      await scalar(`(select customer_id from public.inquiries where id=${quote(nativeRepeatId)})`),
+      null
+    );
+    assert.equal(
+      await scalar(
+        `(select repeat_customer_id from public.inquiries where id=${quote(nativeRepeatId)})`
+      ),
+      buyer
+    );
+    await card(nativeRepeat).getByRole("link", { name: "Карточка клиента", exact: true }).tap();
+    await expect(card(nativeRepeat)).toBeVisible();
+    for (const [ctx, url] of [
+      [buyerContext, `/account/requests/${nativeRepeatId}`],
+      [adminContext, `/admin/inquiries/${nativeRepeatId}`],
+      [otherContext, `/seller/cabinet?tab=orders&repeat=${manualId}`],
+    ]) {
+      const denied = await ctx.request.get(app + url);
+      assert.ok(!(await denied.text()).includes(nativeRepeat));
+    }
+    assert.equal(
+      await scalar(
+        `(select count(*) from public.external_customers where seller_id=${quote(shop)})`
+      ),
+      2
+    );
+    console.log(
+      `Repeat from history/external/native client, changed calendar retry, weekly limit, vacations and two-device settings passed at ${width}px`
+    );
     assert.deepEqual(errors, []);
     await Promise.all(contexts.map((ctx) => ctx.close()));
     console.log(
       `Manual create/retry, shared capacity, cancellation, repeat, handover and private access passed at ${width}px`
     );
   }
+  const finalVersion = await scalar(
+    `(select version from public.workshop_calendar where seller_id=${quote(shop)})`
+  );
+  assert.equal(
+    await rpc("save_workshop_calendar", {
+      p_days: [1, 2, 3, 4, 5, 6, 7],
+      p_daily: null,
+      p_weekly: null,
+      p_notice: 0,
+      p_version: finalVersion,
+    }),
+    "ok"
+  );
   // Two real database connections compete for a single slot with different sources.
   const future = await scalar("current_date+5");
   const token = randomUUID();
@@ -551,6 +1038,95 @@ try {
     1
   );
   console.log("Concurrent manual retries and mixed-source confirmations passed");
+  const newRepeatSource = await scalar(
+    `(select id from public.inquiries where seller_id=${quote(shop)} and stage='completed' order by created_at desc,id limit 1)`
+  );
+  const repeatArgs = {
+    p_source: newRepeatSource,
+    p_token: randomUUID(),
+    p_date: await scalar("current_date+200"),
+    p_time: null,
+    p_portions: 8,
+    p_brief: "Конкурентный повтор",
+    p_price: 150000,
+    p_terms: "Новые условия",
+  };
+  const repetitions = await Promise.all([
+    rpc("repeat_order", repeatArgs),
+    rpc("repeat_order", repeatArgs),
+  ]);
+  assert.equal(repetitions[0].code, "ok");
+  assert.deepEqual(repetitions[0], repetitions[1]);
+  assert.equal(
+    await scalar(
+      `(select count(*) from public.order_events where inquiry_id=${quote(repetitions[0].id)})`
+    ),
+    1
+  );
+  assert.equal(
+    await rpc(
+      "save_workshop_calendar",
+      { p_days: [1, 2, 3, 4, 5, 6, 7], p_daily: null, p_weekly: 1, p_notice: 0, p_version: 0 },
+      other
+    ),
+    "ok"
+  );
+  const raceMonday = await scalar("date_trunc('week',current_date+90)::date");
+  const otherOrder = (date, label) =>
+    rpc(
+      "create_manual_order",
+      { ...params, p_token: randomUUID(), p_date: date, p_brief: label },
+      other
+    );
+  const weeklyOrders = await Promise.all([
+    otherOrder(raceMonday, "Неделя A"),
+    otherOrder(await scalar(`${quote(raceMonday)}::date+1`), "Неделя Б"),
+  ]);
+  const otherConfirm = (id) =>
+    rpc(
+      "move_order",
+      { p_id: id, p_from: "quoted", p_to: "confirmed", p_price: null, p_note: "Согласовано" },
+      other
+    );
+  assert.deepEqual((await Promise.all(weeklyOrders.map(otherConfirm))).sort(), ["ok", "week_full"]);
+  const raceDate = await scalar(`${quote(raceMonday)}::date+7`);
+  const racingOrder = await otherOrder(raceDate, "Отпуск против подтверждения");
+  const closure = await Promise.all([
+    otherConfirm(racingOrder),
+    rpc(
+      "add_workshop_vacation",
+      { p_token: randomUUID(), p_from: raceDate, p_to: raceDate },
+      other
+    ),
+  ]);
+  assert.equal(closure.filter((value) => value === "ok").length, 1);
+  assert.ok(closure.includes("closed") || closure.includes("busy"));
+  console.log("Concurrent repeats, weekly last slot, and vacation/confirmation race passed");
+  const taskArgs = {
+    p_token: randomUUID(),
+    p_title: "Одновременное дело",
+    p_due: future + "T12:00",
+    p_kind: "",
+    p_link: null,
+  };
+  const taskIds = await Promise.all([
+    rpc("create_workshop_task", taskArgs),
+    rpc("create_workshop_task", taskArgs),
+  ]);
+  assert.ok(taskIds[0]);
+  assert.equal(taskIds[0], taskIds[1]);
+  const taskOutcomes = await Promise.all([
+    rpc("change_workshop_task", {
+      p_id: taskIds[0],
+      p_version: 1,
+      p_complete: false,
+      p_due: future + "T13:00",
+    }),
+    rpc("change_workshop_task", { p_id: taskIds[0], p_version: 1, p_complete: true, p_due: null }),
+  ]);
+  assert.equal(taskOutcomes.filter((value) => value === "ok").length, 1);
+  assert.ok(taskOutcomes.includes("stale") || taskOutcomes.includes("completed"));
+  console.log("Concurrent task creation and complete/reschedule conflict passed");
   assert.deepEqual(fixtureErrors, [], "fixture query failures");
 } finally {
   await browser?.close();

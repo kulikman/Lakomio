@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useActionState } from "react";
 import Link from "next/link";
 import { sendInquiry } from "../inquiry";
+import { BookingDate } from "./booking-date";
 
 const field =
   "mt-2 block w-full min-w-0 rounded-xl border border-input bg-white px-3 py-3 font-normal focus:outline-ring";
@@ -49,10 +50,7 @@ export function InquiryForm({
         />
       </label>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label>
-          К какой дате
-          <input type="date" name="eventDate" required min={today} className={field} />
-        </label>
+        <BookingDate slug={slug} today={today} label="К какой дате" />
         <label>
           Сколько порций
           <input type="number" name="portions" min={1} max={1000} required className={field} />
