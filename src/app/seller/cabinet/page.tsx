@@ -24,7 +24,7 @@ export default async function SellerCabinetPage({
   searchParams,
 }: {
   searchParams: Promise<{
-    page?: string;
+    page?: string | string[];
     day?: string;
     month?: string;
     tab?: string;

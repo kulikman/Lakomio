@@ -3,6 +3,14 @@ import { describe, expect, it } from "vitest";
 import { parsePageParam } from "./pagination";
 
 describe("parsePageParam", () => {
+  it("использует только целый номер из первого значения page", () => {
+    for (const raw of ["2x", "2.5", "3e2", " 3", "+3", "-3", "0", ""]) {
+      expect(parsePageParam([raw, "4"])).toBe(1);
+    }
+    expect(parsePageParam(["003", "9"])).toBe(3);
+    expect(parsePageParam("9".repeat(400))).toBe(10_000);
+  });
+
   it("принимает положительное целое", () => {
     expect(parsePageParam("3")).toBe(3);
   });

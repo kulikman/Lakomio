@@ -11,6 +11,11 @@ import {
 } from "./presentation";
 
 describe("admin presentation helpers", () => {
+  it("использует только целый номер из первого значения page", () => {
+    expect(parseAdminPage(["2x", "4"])).toBe(1);
+    expect(parseAdminPage(["003", "9"])).toBe(3);
+  });
+
   it("маскирует телефон", () => {
     expect(maskPhone("+79991234567")).toBe("+7 ••• ••• 45 67");
     expect(maskPhone(null)).toBe("—");

@@ -1,5 +1,7 @@
 import type { AppRole } from "@/types/database";
 
+export { parsePageParam as parseAdminPage } from "@/lib/navigation/pagination";
+
 export const ROLE_LABELS: Record<AppRole, string> = {
   buyer: "Покупатель",
   seller: "Кондитер",
@@ -32,14 +34,6 @@ export const AUDIT_ACTION_PREFIXES = [
   "customers.exported",
   "admin.*",
 ] as const;
-
-export function parseAdminPage(value: string | string[] | undefined): number {
-  const raw = Array.isArray(value) ? value[0] : value;
-  if (typeof raw !== "string") return 1;
-  const parsed = Number.parseInt(raw, 10);
-  if (!Number.isInteger(parsed) || parsed < 1) return 1;
-  return Math.min(parsed, 10_000);
-}
 
 export function cleanSearch(value: unknown): string {
   if (typeof value !== "string") return "";

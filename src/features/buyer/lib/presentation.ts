@@ -1,6 +1,8 @@
 import { returnPath } from "@/lib/consent";
 import type { WorkStatus } from "@/types/database";
 
+export { MAX_PAGE as BUYER_MAX_PAGE, parsePageParam as parseBuyerPage } from "@/lib/navigation/pagination";
+
 export type InquiryFilter = "active" | "completed" | "closed" | "all";
 
 export const INQUIRY_FILTERS: { value: InquiryFilter; label: string }[] = [
@@ -11,7 +13,6 @@ export const INQUIRY_FILTERS: { value: InquiryFilter; label: string }[] = [
 ];
 
 export const BUYER_PAGE_SIZE = 20;
-export const BUYER_MAX_PAGE = 10_000;
 
 const FILTER_STAGES: Record<InquiryFilter, WorkStatus[] | null> = {
   active: ["request_submitted", "clarification", "quoted", "confirmed", "in_production", "ready"],
@@ -29,14 +30,6 @@ export function parseInquiryFilter(value: string | string[] | undefined): Inquir
 
 export function filterStages(filter: InquiryFilter): WorkStatus[] | null {
   return FILTER_STAGES[filter];
-}
-
-export function parseBuyerPage(value: string | string[] | undefined): number {
-  const raw = Array.isArray(value) ? value[0] : value;
-  if (typeof raw !== "string") return 1;
-  const parsed = Number.parseInt(raw, 10);
-  if (!Number.isInteger(parsed) || parsed < 1) return 1;
-  return Math.min(parsed, BUYER_MAX_PAGE);
 }
 
 /** Masks a phone while keeping the country code and the last two digit pairs. */

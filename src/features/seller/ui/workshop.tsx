@@ -1,3 +1,4 @@
+import { parsePageParam } from "@/lib/navigation/pagination";
 import { ActionPanel } from "@/components/ui/action-panel";
 import { RecipePage } from "./recipe";
 import { Customers } from "./customers";
@@ -13,7 +14,7 @@ import { WorkForm } from "./work-form";
 import { field, primary, quiet, panel } from "./work-styles";
 
 type Params = {
-  page?: string;
+  page?: string | string[];
   day?: string;
   tab?: string;
   month?: string;
@@ -330,7 +331,7 @@ export async function Workshop({
     params.tab === "settings"
       ? params.tab
       : "orders";
-  const page = Math.min(10000, Math.max(1, parseInt(params.page ?? "1", 10) || 1));
+  const page = parsePageParam(params.page);
   let newRequests = 0;
   try {
     const db = await createClient();
