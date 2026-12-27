@@ -23,7 +23,11 @@ case "${1:-}" in
       build)
         pnpm build
         pnpm test:smoke
+        # These fixtures share one loopback port and must run sequentially.
+        node scripts/smoke-site.mjs
+        node scripts/smoke-buyer.mjs
         node scripts/smoke-workshop.mjs
+        node scripts/smoke-admin.mjs
         ;;
     esac
     ;;
