@@ -76,8 +76,8 @@
 ## 7. Что проверяется и что пока не покрыто
 
 - **SQL и RLS на одноразовой базе.** CI-джоба `database` поднимает чистый PostgreSQL 17,
-  применяет `tests/db/bootstrap.sql`, все миграции `0001`–`0019` и `tests/db/sellers.sql`
-  (включая `workshop.sql`, `customers_recipes.sql`, `buyer.sql`, `seller_settings.sql`,
+  применяет `tests/db/bootstrap.sql`, все миграции из `supabase/migrations` и `tests/db/sellers.sql`
+  (включая `seller_acceptance.sql`, `workshop.sql`, `customers_recipes.sql`, `buyer.sql`, `seller_settings.sql`,
   `admin.sql`), затем запускает `node scripts/check-capacity.mjs` на двух соединениях.
   Это проверяет роли, RLS, аудит, идемпотентность и лимиты на уровне SQL, но не заменяет
   приёмку на staging.
@@ -112,7 +112,7 @@
    [требованиям размещения](./RU_DEPLOYMENT.md), отключить тестовые коды и подтвердить T-05.
 2. **Redis.** Указать адрес собственного шлюза и токен. Проверить общий лимит на нескольких
    узлах и отказ при недоступности шлюза.
-3. **Миграции `0001`–`0019` в staging/production.** Применить в проверяемом порядке после
+3. **Миграции из `supabase/migrations` в staging/production.** Применить в проверяемом порядке после
    резервной копии, сверить историю и содержимое миграций (T-26), проверить RLS, Storage,
    роли, запросы, админку и восстановление копии на изолированном стенде.
 4. **Первая учётка администратора.** Проверка ролей ничего не пропустит, пока в
