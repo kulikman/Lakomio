@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Run only inside a disposable, isolated Timeweb CI machine. No deploy credentials.
+# Run only inside a disposable, isolated Beget CI machine. No deploy credentials.
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
-if [[ ${LAKOMIO_CI_LOCATION:-} != timeweb-ru || -n ${GITHUB_ACTIONS:-} || -n ${VERCEL:-} ]]; then
-  echo 'CI разрешён только на проверенном узле Timeweb Cloud в РФ' >&2
+if [[ ${LAKOMIO_CI_LOCATION:-} != beget-ru || -n ${GITHUB_ACTIONS:-} || -n ${VERCEL:-} ]]; then
+  echo 'CI разрешён только на проверенном узле Beget в РФ' >&2
   exit 2
 fi
 if [[ -n ${SUPABASE_SERVICE_ROLE_KEY:-} || -n ${DATABASE_URL:-} || -f .env || -f .env.local ]]; then
