@@ -1,6 +1,7 @@
 "use client";
 import { Button } from "@/components/ui/button";
 import { useActionState } from "react";
+import Link from "next/link";
 import { sendInquiry } from "../inquiry";
 
 const field =
@@ -20,10 +21,18 @@ export function InquiryForm({
   });
   if (state.sent)
     return (
-      <p role="status" className="bg-secondary mt-6 rounded-xl p-5">
-        Запрос отправлен. Кондитер свяжется с вами для уточнения деталей. Дата пока не
-        забронирована.
-      </p>
+      <div role="status" className="bg-secondary mt-6 rounded-xl p-5">
+        <p>
+          Запрос отправлен. Кондитер свяжется с вами для уточнения деталей. Дата пока не
+          забронирована.
+        </p>
+        <Link
+          href="/account/requests"
+          className="mt-3 inline-flex min-h-11 items-center font-bold underline"
+        >
+          Открыть мои запросы
+        </Link>
+      </div>
     );
   return (
     <form action={submit} className="mt-6 space-y-5 font-semibold">

@@ -67,16 +67,26 @@ function Move({ id, from, to }: { id: string; from: WorkStatus; to: WorkStatus }
         </div>
       )}
       {cancel && (
-        <label className="mb-3 block">
-          Причина
-          <textarea className={field} name="note" maxLength={500} required />
-        </label>
+        <div className="mb-3 space-y-3">
+          <p className="text-sm">
+            {to === "cancelled"
+              ? "Место в календаре освободится. Покупатель увидит причину отмены."
+              : "Покупатель увидит причину отказа."}
+          </p>
+          <label className="block">
+            Причина
+            <textarea className={field} name="note" maxLength={500} required />
+          </label>
+        </div>
       )}
       {to === "confirmed" && (
-        <label className="mb-3 flex items-start gap-3">
-          <input type="checkbox" className="size-5 shrink-0" name="agreed" required />
-          Клиент подтвердил дату, цену и условия вне платформы. Оплата здесь не проводится.
-        </label>
+        <div className="mb-3 space-y-3">
+          <p className="text-sm">Заказ займёт одно место в календаре на дату выдачи.</p>
+          <label className="flex items-start gap-3">
+            <input type="checkbox" className="size-5 shrink-0" name="agreed" required />
+            Клиент подтвердил дату, цену и условия вне платформы. Оплата здесь не проводится.
+          </label>
+        </div>
       )}
       <button className={cancel ? quiet : primary}>{verbs[to]}</button>
     </WorkForm>

@@ -20,11 +20,11 @@ export const metadata: Metadata = { title: "Запрос" };
 function currentStepText(inquiry: BuyerInquiry): string {
   switch (inquiry.stage) {
     case "request_submitted":
-      return "Запрос отправлен кондитеру. Ожидайте ответа.";
+      return "Запрос отправлен кондитеру. Ожидайте ответа. Дата пока не забронирована.";
     case "clarification":
       return "Кондитер уточняет детали и может связаться с вами по подтверждённому номеру.";
     case "quoted":
-      return "Кондитер свяжется с вами по подтверждённому номеру, чтобы согласовать заказ.";
+      return "Кондитер свяжется с вами по подтверждённому номеру, чтобы согласовать заказ. До подтверждения дата не забронирована.";
     case "confirmed":
       return "Заказ подтверждён.";
     case "in_production":
@@ -62,7 +62,7 @@ export default async function AccountRequestPage({
     .at(-1)?.note;
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6 wrap-anywhere">
       <Link href="/account/requests" className="text-primary text-sm font-bold underline">
         ← Мои запросы
       </Link>
@@ -87,6 +87,12 @@ export default async function AccountRequestPage({
       <section className="border-border bg-card rounded-3xl border p-5">
         <h2 className="text-lg font-extrabold">Текущий шаг</h2>
         <p className="mt-2 leading-7">{currentStepText(inquiry)}</p>
+        {!isClosed && (
+          <p className="text-muted-foreground mt-2 text-sm">
+            Изменение и отмену оформляет кондитер. Согласуйте с ним новые условия или сообщите, что
+            передумали.
+          </p>
+        )}
         {inquiry.stage === "declined" || inquiry.stage === "cancelled" ? (
           lastNote ? (
             <p className="bg-destructive/10 text-destructive mt-2 rounded-2xl p-3 text-sm">
