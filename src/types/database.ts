@@ -1,6 +1,9 @@
 export type Customer = {
   customer_id: string;
-  phone: string;
+  phone: string | null;
+  customer_kind: "account" | "external";
+  contact: string | null;
+  version: number | null;
   name: string;
   preferences: string;
   requests: number;
@@ -53,6 +56,23 @@ type Table<
 export type Database = {
   public: {
     Tables: {
+      external_customers: Table<
+        {
+          id: string;
+          seller_id: string;
+          submission_id: string;
+          name: string;
+          phone: string | null;
+          contact: string | null;
+          preferences: string;
+          creation_input: Json;
+          version: number;
+          created_at: string;
+          updated_at: string;
+        },
+        never,
+        never
+      >;
       seller_tax_guides: Table<
         { owner_id: string; tax_status: string; step: string },
         never,
@@ -84,20 +104,33 @@ export type Database = {
         {
           id: string;
           seller_id: string;
-          customer_id: string;
+          customer_id: string | null;
+          external_customer_id: string | null;
+          source: "lakomio" | "phone" | "telegram" | "vk" | "in_person" | "other";
+          event_time: string | null;
+          manual_input: Json | null;
           submission_id: string;
           stage: WorkStatus;
           price_kopecks: number | null;
           terms: string | null;
-          phone: string;
+          phone: string | null;
           event_date: string;
-          portions: number;
+          portions: number | null;
           budget_rub: number | null;
           brief: string;
           created_at: string;
         },
         never,
-        never
+        never,
+        [
+          {
+            foreignKeyName: "inquiries_external_customer_fk";
+            columns: ["seller_id", "external_customer_id"];
+            isOneToOne: false;
+            referencedRelation: "external_customers";
+            referencedColumns: ["seller_id", "id"];
+          },
+        ]
       >;
       cities: Table<{
         id: string;
@@ -357,6 +390,35 @@ export type Database = {
         }[];
       };
       my_customers: { Args: Record<never, never>; Returns: Customer[] };
+      save_external_customer: {
+        Args: {
+          p_id: string | null;
+          p_token: string | null;
+          p_name: string;
+          p_phone: string | null;
+          p_contact: string | null;
+          p_preferences: string;
+          p_version: number | null;
+        };
+        Returns: string | null;
+      };
+      create_manual_order: {
+        Args: {
+          p_token: string;
+          p_customer: string | null;
+          p_name: string;
+          p_phone: string | null;
+          p_contact: string | null;
+          p_preferences: string;
+          p_source: string;
+          p_date: string;
+          p_time: string | null;
+          p_portions: number | null;
+          p_brief: string;
+          p_price: number | null;
+        };
+        Returns: string | null;
+      };
       save_customer: {
         Args: { p_customer: string; p_name: string; p_preferences: string };
         Returns: boolean;

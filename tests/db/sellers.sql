@@ -88,3 +88,4 @@ set local role authenticated;
 do $$ begin assert not exists(select from public.inquiries); end $$;
 reset role;
 rollback;
+\ir manual_orders.sql

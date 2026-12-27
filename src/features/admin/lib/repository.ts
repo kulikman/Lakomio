@@ -157,6 +157,7 @@ export async function getAdminSeller(id: string): Promise<AdminSellerDetail | nu
     supabase
       .from("inquiries")
       .select("id, event_date, stage, price_kopecks, created_at")
+      .not("customer_id", "is", null)
       .eq("seller_id", id)
       .order("created_at", { ascending: false })
       .order("id", { ascending: true })
@@ -270,7 +271,7 @@ export interface AdminInquiryRow {
   seller_display_name: string;
   seller_slug: string;
   event_date: string;
-  portions: number;
+  portions: number | null;
   budget_rub: number | null;
   stage: WorkStatus;
   price_kopecks: number | null;
@@ -285,6 +286,7 @@ export async function listAdminInquiries(
   let query = supabase
     .from("inquiries")
     .select("id, seller_id, event_date, portions, budget_rub, stage, price_kopecks, created_at")
+    .not("customer_id", "is", null)
     .order("created_at", { ascending: false })
     .order("id", { ascending: true });
   if (filters.id && UUID_RE.test(filters.id)) query = query.eq("id", filters.id);

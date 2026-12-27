@@ -15,6 +15,10 @@ import type { TaxGuide } from "../lib/tax-guide";
 import { Settings } from "./settings";
 import { WorkForm } from "./work-form";
 import { field, primary, quiet, panel } from "./work-styles";
+import { z } from "zod";
+import { notFound } from "next/navigation";
+import { ManualOrderForm } from "./manual-order-form";
+import { manualSources } from "../lib/manual-order";
 
 type Params = {
   page?: string | string[];
@@ -22,6 +26,8 @@ type Params = {
   tab?: string;
   month?: string;
   client?: string;
+  kind?: string;
+  contact?: string;
   recipe?: string;
   practice?: string;
 };
@@ -38,7 +44,17 @@ const verbs: Record<WorkStatus, string> = {
 };
 const price = (amountKopecks: number) => formatKopecks({ amountKopecks, currency: "RUB" });
 const display = (day: string) => day.split("-").reverse().join(".");
-function Move({ id, from, to }: { id: string; from: WorkStatus; to: WorkStatus }) {
+function Move({
+  id,
+  from,
+  to,
+  manual = false,
+}: {
+  id: string;
+  from: WorkStatus;
+  to: WorkStatus;
+  manual?: boolean;
+}) {
   const cancel = to === "cancelled" || to === "declined";
   const form = (
     <WorkForm>
@@ -69,9 +85,13 @@ function Move({ id, from, to }: { id: string; from: WorkStatus; to: WorkStatus }
       {cancel && (
         <div className="mb-3 space-y-3">
           <p className="text-sm">
-            {to === "cancelled"
-              ? "Место в календаре освободится. Покупатель увидит причину отмены."
-              : "Покупатель увидит причину отказа."}
+            {manual
+              ? to === "cancelled"
+                ? "Место в календаре освободится. Сообщите клиенту об отмене самостоятельно."
+                : "Сообщите клиенту об отказе и причине."
+              : to === "cancelled"
+                ? "Место в календаре освободится. Покупатель увидит причину отмены."
+                : "Покупатель увидит причину отказа."}
           </p>
           <label className="block">
             Причина
@@ -106,14 +126,20 @@ async function Orders({
   page,
   day,
   customer,
+  kind = "account",
+  today,
+  manualCustomer,
 }: {
   seller: string;
   receiptHelp: boolean;
   page: number;
   day?: string;
   customer?: string;
+  kind?: "account" | "external";
+  today: string;
+  manualCustomer?: { id: string; name: string };
 }) {
-  const rows = await getInbox(seller, page, day, customer);
+  const rows = await getInbox(seller, page, day, customer, kind);
   const shown = rows.slice(0, 20);
   const db = await createClient();
   const history = shown.length
@@ -130,7 +156,7 @@ async function Orders({
   const events = history.data;
   const link = (n: number) => ({
     query: customer
-      ? { tab: "clients", client: customer, page: n }
+      ? { tab: "clients", client: customer, kind, page: n }
       : day
         ? { tab: "calendar", month: day.slice(0, 7), day, page: n }
         : { tab: "orders", page: n },
@@ -140,6 +166,7 @@ async function Orders({
       <h2 className="text-xl font-extrabold">
         {customer ? "История заказов" : day ? "Выдача " + display(day) : "Запросы и заказы"}
       </h2>
+      {!customer && <ManualOrderForm today={today} day={day} customer={manualCustomer} />}
       {!shown.length && (
         <p className={panel}>Здесь пока нет запросов. Поделитесь ссылкой на витрину с клиентами.</p>
       )}
@@ -147,37 +174,74 @@ async function Orders({
         <article key={order.id} className={panel}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-extrabold">
-              {display(order.event_date)} · Порций — {order.portions}
+              {display(order.event_date)}
+              {order.event_time ? " · " + order.event_time.slice(0, 5) : ""}
+              {order.portions ? " · Порций — " + order.portions : ""}
             </h3>
             <span className="bg-accent/15 rounded-full px-3 py-1 text-sm font-bold">
-              {stageLabels[order.stage]}
+              {order.external_customer_id && order.stage === "request_submitted"
+                ? "Не подтверждён"
+                : order.external_customer_id && order.stage === "quoted"
+                  ? "Цена записана"
+                  : stageLabels[order.stage]}
             </span>
           </div>
           {!customer && (
             <Link
               className="mt-2 inline-block text-sm font-bold underline"
-              href={{ query: { tab: "clients", client: order.customer_id } }}
+              href={{
+                query: {
+                  tab: "clients",
+                  client: order.external_customer_id ?? order.customer_id,
+                  kind: order.external_customer_id ? "external" : "account",
+                },
+              }}
             >
               Карточка клиента
             </Link>
           )}
+          <p className="mt-2 text-sm wrap-anywhere">
+            Источник:{" "}
+            {order.source && order.source !== "lakomio" ? manualSources[order.source] : "Lakomio"}
+            {order.external_customers ? " · " + order.external_customers.name : ""}
+          </p>
           <p className="my-4 wrap-anywhere whitespace-pre-line">{order.brief}</p>
           {order.budget_rub && <p>Бюджет до {order.budget_rub.toLocaleString("ru-RU")} ₽</p>}
           {order.price_kopecks && (
             <div className="bg-muted mt-3 rounded-xl p-3">
-              <strong>Предложение · {price(order.price_kopecks)}</strong>
-              <p className="wrap-anywhere whitespace-pre-line">{order.terms}</p>
+              <strong>
+                {order.external_customer_id ? "Цена" : "Предложение"} · {price(order.price_kopecks)}
+              </strong>
+              {(!order.external_customer_id || order.terms !== order.brief) && (
+                <p className="wrap-anywhere whitespace-pre-line">{order.terms}</p>
+              )}
             </div>
           )}
-          <a
-            className="text-primary my-4 inline-block font-bold underline"
-            href={"tel:" + order.phone}
-          >
-            Позвонить {order.phone}
-          </a>
+          {(order.external_customer_id ? order.external_customers?.phone : order.phone) && (
+            <a
+              className="text-primary my-4 inline-block font-bold underline"
+              href={
+                "tel:" +
+                (order.external_customer_id ? order.external_customers?.phone : order.phone)
+              }
+            >
+              Позвонить {order.external_customer_id ? order.external_customers?.phone : order.phone}
+            </a>
+          )}
+          {order.external_customers?.contact && (
+            <p className="my-3 text-sm wrap-anywhere">
+              Контакт: {order.external_customers.contact}
+            </p>
+          )}
           <div className="flex flex-wrap gap-3">
             {nextSteps[order.stage].map((to) => (
-              <Move key={order.stage + to} id={order.id} from={order.stage} to={to} />
+              <Move
+                key={order.stage + to}
+                id={order.id}
+                from={order.stage}
+                to={to}
+                manual={Boolean(order.external_customer_id)}
+              />
             ))}
           </div>
           {receiptHelp &&
@@ -191,7 +255,12 @@ async function Orders({
                 .filter((e) => e.inquiry_id === order.id)
                 .map((e) => (
                   <li key={e.id} className="wrap-anywhere">
-                    <strong>{stageLabels[e.stage]}</strong> ·{" "}
+                    <strong>
+                      {order.external_customer_id && e.stage === "quoted"
+                        ? "Цена записана"
+                        : stageLabels[e.stage]}
+                    </strong>{" "}
+                    ·{" "}
                     {new Date(e.created_at).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" })}{" "}
                     мск
                     {e.stage === "quoted" && e.price_kopecks && " · " + price(e.price_kopecks)}
@@ -199,7 +268,7 @@ async function Orders({
                   </li>
                 ))}
               <li>
-                Запрос получен ·{" "}
+                {order.external_customer_id ? "Заказ записан" : "Запрос получен"} ·{" "}
                 {new Date(order.created_at).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" })}{" "}
                 мск
               </li>
@@ -330,7 +399,13 @@ async function Calendar({
           </WorkForm>
         )}
       </section>
-      <Orders receiptHelp={receiptHelp} seller={seller} page={page} day={selected.day} />
+      <Orders
+        receiptHelp={receiptHelp}
+        seller={seller}
+        page={page}
+        day={selected.day}
+        today={today}
+      />
     </>
   );
 }
@@ -357,6 +432,21 @@ export async function Workshop({
       : "orders";
   const receiptHelp = guide?.tax_status === "npd" || guide?.tax_status === "ip_npd";
   const page = parsePageParam(params.page);
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(new Date());
+  const kind = params.kind === "external" ? "external" : "account";
+  let manualCustomer: { id: string; name: string } | undefined;
+  if (params.contact && tab === "orders") {
+    if (!z.uuid().safeParse(params.contact).success) notFound();
+    const db = await createClient();
+    const { data: contact, error } = await db
+      .rpc("my_customers", {})
+      .eq("customer_kind", "external")
+      .eq("customer_id", params.contact)
+      .maybeSingle();
+    if (error) throw new Error("Не удалось загрузить клиента.");
+    if (!contact) notFound();
+    manualCustomer = { id: contact.customer_id, name: contact.name };
+  }
   let newRequests = 0;
   try {
     const db = await createClient();
@@ -409,6 +499,7 @@ export async function Workshop({
         <Customers
           page={page}
           customer={params.client}
+          kind={kind}
           history={
             params.client ? (
               <Orders
@@ -416,6 +507,8 @@ export async function Workshop({
                 seller={seller}
                 page={page}
                 customer={params.client}
+                kind={kind}
+                today={today}
               />
             ) : null
           }
@@ -435,7 +528,13 @@ export async function Workshop({
           zone={zone}
         />
       ) : (
-        <Orders receiptHelp={receiptHelp} seller={seller} page={page} />
+        <Orders
+          receiptHelp={receiptHelp}
+          seller={seller}
+          page={page}
+          today={today}
+          manualCustomer={manualCustomer}
+        />
       )}
     </div>
   );

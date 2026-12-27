@@ -30,6 +30,8 @@ const data = {
   "/rest/v1/rpc/my_customers": [
     {
       customer_id: user.id,
+      customer_kind: "account",
+      contact: null,
       name: "Алёна",
       preferences: "",
       phone: "+70000000000",
@@ -132,7 +134,7 @@ const api = createServer(async (req, res) => {
     data["/rest/v1/seller_tax_guides"] = [{ tax_status: next.p_status, step: next.p_step }];
     return res.end("true");
   }
-  if (path.endsWith("my_customers") && search.get("customer_id")?.startsWith("gt."))
+  if (path.endsWith("my_customers") && (search.get("customer_id")?.startsWith("gt.") || search.get("or")?.includes("customer_id.gt.")))
     return res.end("[]");
   if (path.endsWith("save_customer")) {
     const p = JSON.parse(body);

@@ -13,6 +13,7 @@ import { getOwnApplication } from "./lib/repository";
 import { storefrontSchema } from "./lib/schema";
 import { amount, dessert, stages, nextSteps } from "./lib/workshop";
 import { normalizePhoto } from "./lib/photo";
+import { externalCustomerSchema, manualOrderSchema } from "./lib/manual-order";
 
 const messages: Record<string, string> = {
   missing: "Проверьте доступ и обновите страницу.",
@@ -52,6 +53,69 @@ export async function workshopAction(form: FormData) {
   if (shop?.status !== "verified") return result("missing");
   const db = await createClient();
   const action = form.get("op");
+  if (action === "external_customer" || action === "manual_order") {
+    const token = z.uuid().safeParse(form.get("submission"));
+    const editing = action === "external_customer" && form.has("id");
+    const id = z.uuid().safeParse(form.get("id"));
+    if ((!editing && !token.success) || (editing && !id.success)) return result("invalid");
+    if (action === "external_customer") {
+      const version = z.coerce.number().int().min(1).max(2147483647).safeParse(form.get("version"));
+      if (editing && !version.success) return result("invalid");
+      const input = externalCustomerSchema.safeParse(Object.fromEntries(form));
+      if (!input.success)
+        return { ok: false, message: "Проверьте имя, телефон и длину контактов." };
+      const { name, phone, contact, preferences } = input.data;
+      const { data, error } = await db.rpc("save_external_customer", {
+        p_id: editing ? id.data! : null,
+        p_token: token.data ?? null,
+        p_name: name,
+        p_phone: phone,
+        p_contact: contact,
+        p_preferences: preferences,
+        p_version: editing ? version.data! : null,
+      });
+      if (!error && editing && !data)
+        return {
+          ok: false,
+          message: "Карточка изменилась или недоступна. Обновите страницу перед повтором.",
+        };
+      return error
+        ? { ok: false, message: "Ответ не получен. Повторите сохранение с теми же данными." }
+        : result(data ? "ok" : "invalid");
+    }
+    const { data: city } = await db
+      .from("cities")
+      .select("timezone")
+      .eq("id", shop.city_id)
+      .eq("active", true)
+      .maybeSingle();
+    if (!city) return result("missing");
+    const today = new Intl.DateTimeFormat("sv-SE", { timeZone: city.timezone }).format(new Date());
+    const input = manualOrderSchema(today).safeParse(Object.fromEntries(form));
+    if (!input.success)
+      return { ok: false, message: "Проверьте клиента, источник, дату, время, описание и цену." };
+    const p = input.data;
+    const { data, error } = await db.rpc("create_manual_order", {
+      p_token: token.data!,
+      p_customer: p.customer,
+      p_name: p.name,
+      p_phone: p.phone,
+      p_contact: p.contact,
+      p_preferences: p.preferences,
+      p_source: p.source,
+      p_date: p.eventDate,
+      p_time: p.eventTime,
+      p_portions: p.portions,
+      p_brief: p.brief,
+      p_price: p.price,
+    });
+    return error
+      ? {
+          ok: false,
+          message: "Ответ не получен. Проверьте очередь и повторите сохранение с теми же данными.",
+        }
+      : result(data ? "ok" : "invalid");
+  }
   if (action === "capacity") {
     const day = z.iso.date().safeParse(form.get("day"));
     const slots = z

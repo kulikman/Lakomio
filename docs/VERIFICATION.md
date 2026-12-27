@@ -76,9 +76,9 @@
 ## 7. Что проверяется и что пока не покрыто
 
 - **SQL и RLS на одноразовой базе.** CI-джоба `database` поднимает чистый PostgreSQL 17,
-  применяет `tests/db/bootstrap.sql`, все миграции `0001`–`0019` и `tests/db/sellers.sql`
+  применяет `tests/db/bootstrap.sql`, все файлы `supabase/migrations` и `tests/db/sellers.sql`
   (включая `workshop.sql`, `customers_recipes.sql`, `buyer.sql`, `seller_settings.sql`,
-  `admin.sql`), затем запускает `node scripts/check-capacity.mjs` на двух соединениях.
+  `admin.sql`, `manual_orders.sql`), затем запускает `node scripts/check-capacity.mjs` на двух соединениях.
   Это проверяет роли, RLS, аудит, идемпотентность и лимиты на уровне SQL, но не заменяет
   приёмку на staging.
 - **Staging / hosted Postgres.** История и содержимое миграций в каждой среде ещё не
@@ -99,6 +99,15 @@
   `x-forwarded-for` и лимиты Auth (T-05), отсутствие внешних запросов (T-06), проверка
   фото-хоста (T-09) и `/api/health` + CSP в процессе (T-10) остаются открытыми задачами
   приёмки на стенде.
+- **Ручные заказы с настоящей тестовой PostgreSQL.** После bootstrap, всех миграций и
+  сборки с `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321` доступен
+  `scripts/smoke-manual-orders.mjs`. Нужны Chrome, `psql` в PATH, свободный loopback-порт
+  54321 и одноразовая база `lakomio_test`. Из корня репозитория запустить
+  `LAKOMIO_TEST_ONLY=1 PGHOST=127.0.0.1 PGPORT=55494 PGDATABASE=lakomio_test node scripts/smoke-manual-orders.mjs`,
+  указав порт своей тестовой БД. Сценарий использует настоящие SQL-функции и RLS,
+  две мобильные ширины, независимые сессии, потерю ответа после записи, устаревшую форму
+  клиента и конкурентное подтверждение ручного заказа и заявки за последнее место.
+  Auth и HTTP-транспорт PostgREST в нём имитируются; живой стенд проверяется отдельно.
 
 ## 8. Перед запуском (сознательно отложено)
 

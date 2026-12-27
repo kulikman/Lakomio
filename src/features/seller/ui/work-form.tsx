@@ -25,7 +25,10 @@ export function WorkForm({
         const data = new FormData(form);
         const button = (event.nativeEvent as SubmitEvent).submitter;
         if (button instanceof HTMLButtonElement && button.name) data.set(button.name, button.value);
-        if (data.get("op") === "save" && !data.has("id")) {
+        if (
+          ["save", "manual_order", "external_customer"].includes(String(data.get("op"))) &&
+          !data.has("id")
+        ) {
           const key = JSON.stringify(Array.from(data.entries()));
           if (draft.current?.key !== key) draft.current = { key, token: crypto.randomUUID() };
           data.set("submission", draft.current.token);
