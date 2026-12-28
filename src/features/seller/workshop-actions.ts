@@ -18,7 +18,8 @@ import { taskSchema } from "./lib/tasks";
 import { bookingMessages, calendarSchema, repeatSchema } from "./lib/calendar";
 import { rescheduleMessages, rescheduleSchema } from "./lib/reschedule";
 import { calculateOrder, costingFormSchema, costingInputSchema } from "./lib/order-costing";
-import { rubles } from "./lib/practice-pricing";
+import { purchaseSchema } from "./lib/purchase";
+import { hundredths, rubles } from "./lib/practice-pricing";
 
 const messages: Record<string, string> = {
   missing: "Проверьте доступ и обновите страницу.",
@@ -64,6 +65,41 @@ export async function workshopAction(form: FormData) {
   if (shop?.status !== "verified") return result("missing");
   const db = await createClient();
   const action = form.get("op");
+  if (action === "purchase") {
+    const input = purchaseSchema.safeParse(Object.fromEntries(form));
+    if (!input.success)
+      return { ok: false, message: "Проверьте название, фасовку, сумму и причину исправления." };
+    const p = input.data;
+    const { data, error } = await db.rpc("record_purchase", {
+      p_token: p.submission,
+      p_receipt: p.receipt ?? null,
+      p_version: p.version,
+      p_day: p.date,
+      p_kind: p.kind,
+      p_name: p.name,
+      p_supplier: p.supplier,
+      p_packs: Number(p.packs),
+      p_unit: p.unit,
+      p_size: hundredths(p.size),
+      p_amount: hundredths(p.total),
+      p_free: p.free === "on",
+      p_reason: p.reason,
+    });
+    if (error)
+      return { ok: false, message: "Ответ не получен. Повторите сохранение с теми же данными." };
+    if (data === "stale")
+      return {
+        ok: false,
+        message: "Покупка уже исправлена. Откройте её заново и проверьте последнюю версию.",
+      };
+    if (data !== "ok") return result(data);
+    revalidatePath("/seller/cabinet");
+    return {
+      ok: true,
+      message: "Покупка записана",
+      href: `/seller/cabinet?tab=materials&receipt=${p.receipt ?? p.submission}` as const,
+    };
+  }
   if (action === "order_calculation") {
     const parsed = costingFormSchema.safeParse(Object.fromEntries(form));
     const expected = String(form.get("recipe") ?? "");

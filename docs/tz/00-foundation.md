@@ -168,7 +168,7 @@ Lakomio развивается по модели **seller-first**: сначал�
 | SEL-13 | `/seller/cabinet?tab=results` | Бизнес за месяц | проект CRM |
 | SEL-14 | `/seller/cabinet?tab=wholesale` | Поставки организациям | проект CRM |
 | SEL-15 | `/seller/cabinet?tab=quality` | Качество и возвраты | проект CRM |
-| SEL-16 | `/seller/cabinet?tab=materials` | Сырьё, закупки и себестоимость | проект CRM |
+| SEL-16 | `/seller/cabinet?tab=materials` | Сырьё и упаковка, ручные закупки, остатки и история исправлений | веб-итерация |
 | SEL-17 | `/seller/cabinet?tab=plan` | Тариф бизнеса | проект после пилота |
 | SEL-18 | `/seller/cabinet?tab=loyalty` | Лояльность своей витрины | проект после пилота |
 | — | `/seller/cabinet/customers` | Выгрузка клиентов CSV (маршрут, не экран) | есть |
@@ -593,6 +593,7 @@ Orders + история переходов; платежи — Payments (поз�
 | Календарь/заказы | `day_limits`, `order_events`, RPC `workshop_month`, `set_day_limit`, `move_order`, trigger `check_available_day` | 0014 | Только кондитер (`workshop_id`); переходы с историей и блокировкой |
 | Клиенты | `customer_notes`, RPC `my_customers`, `save_customer` | 0015 | Только кондитер; заметки недоступны напрямую (RLS `using(false)`) |
 | Рецептуры/этикетки | `private_recipes`, `product_labels`, RPC `my_recipe`, `save_recipe` (service_role) | 0016 | Рецепт — только владелец; этикетка публична только у `published` изделия |
+| Закупки и остатки | `purchase_revisions`, `record_purchase`, `purchase_receipts`, `purchase_stock` | 0034 | Действующий владелец видит свои записи. Каждое исправление добавляет версию. В остатке учитывается действующая версия покупки. |
 | Расчёт предложения | `order_calculations`, ссылки в `inquiries`/`order_events`, RPC `costing_recipes`, `save_order_calculation` (service_role) | 0033 (локальная итерация) | Неизменяемые снимки — только текущий владелец мастерской; сервер пересчитывает цену из закрытого рецепта. Запись вместе с предложением/историей/аудитом; клиентская запись запрещена. Покупательские проекции не содержат себестоимость и рецепт. |
 
 Полный список RPC — `src/types/database.ts:327-509`. Правила миграций: новая таблица — RLS

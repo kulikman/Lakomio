@@ -1,3 +1,4 @@
+import { checkPurchases } from "./purchase-flow.mjs";
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -97,6 +98,8 @@ const seed = async () => {
 };
 
 const functions = new Set([
+  "purchase_receipts",
+  "purchase_stock",
   "my_items",
   "costing_recipes",
   "my_application",
@@ -107,6 +110,7 @@ const functions = new Set([
   "admin_inquiry",
 ]);
 const commands = new Set([
+  "record_purchase",
   "save_order_calculation",
   "my_recipe",
   "save_external_customer",
@@ -126,6 +130,7 @@ const commands = new Set([
   "admin_reveal_inquiry_phone",
 ]);
 const tables = new Set([
+  "purchase_revisions",
   "user_roles",
   "user_consents",
   "cities",
@@ -209,6 +214,7 @@ const filteredQuery = (base, search) => {
     }
   return query;
 };
+let losePurchaseResponse = false;
 let loseCreateResponse = false;
 let loseTaskResponse = false;
 let loseRepeatResponse = false;
@@ -265,6 +271,10 @@ const api = createServer(async (req, res) => {
           "root"
         );
         return send({ message: "calculation reply lost after commit and source changed" }, 400);
+      }
+      if (name === "record_purchase" && losePurchaseResponse && result === "ok") {
+        losePurchaseResponse = false;
+        return send({ message: "purchase reply lost after commit" }, 400);
       }
       return send(result);
     }
@@ -393,7 +403,10 @@ try {
             .map((a) => a.finished.catch(() => {}))
         );
       });
-      if (process.env.LAKOMIO_AXE_PATH && /^(today|calendar|repeat|reschedule|cost)/.test(name)) {
+      if (
+        process.env.LAKOMIO_AXE_PATH &&
+        /^(today|calendar|repeat|reschedule|cost|purchase)/.test(name)
+      ) {
         await target.addScriptTag({ path: process.env.LAKOMIO_AXE_PATH });
         const report = await target.evaluate(async () => window.axe.run());
         if (process.env.LAKOMIO_QA_OUTPUT) {
@@ -418,6 +431,21 @@ try {
         });
       }
     };
+    await checkPurchases({
+      page,
+      app,
+      width,
+      context,
+      otherContext,
+      owner,
+      shot,
+      rpc,
+      scalar,
+      quote,
+      loseReply: () => {
+        losePurchaseResponse = true;
+      },
+    });
     const card = (brief) =>
       page.getByRole("article").filter({ has: page.getByText(brief, { exact: true }) });
     const move = async (brief, title, fill) => {

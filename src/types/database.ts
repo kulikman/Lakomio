@@ -48,6 +48,24 @@ export type WorkDay = {
   override_slots: number | null;
   override_version: number;
 };
+export type PurchaseRevision = {
+  seller_id: string;
+  receipt_id: string;
+  version: number;
+  submission_id: string;
+  actor: string | null;
+  recorded_at: string;
+  bought_on: string;
+  kind: "ingredient" | "packaging";
+  name: string;
+  supplier: string;
+  packs: number;
+  pack_unit: "g" | "kg" | "ml" | "l" | "pc";
+  pack_size100: number;
+  amount_kopecks: number;
+  reason: string;
+  quantity100: number;
+};
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 export type AppRole = "buyer" | "seller" | "support" | "moderator" | "finance" | "admin";
 export type SellerStatus = "pending" | "verified" | "rejected" | "suspended";
@@ -77,6 +95,7 @@ type Table<
 export type Database = {
   public: {
     Tables: {
+      purchase_revisions: Table<PurchaseRevision, never, never>;
       order_calculations: Table<
         {
           id: string;
@@ -452,6 +471,36 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      purchase_receipts: { Args: Record<never, never>; Returns: PurchaseRevision[] };
+      purchase_stock: {
+        Args: Record<never, never>;
+        Returns: {
+          name: string;
+          kind: "ingredient" | "packaging";
+          base_unit: "g" | "ml" | "pc";
+          quantity100: string;
+          unit_kopecks: number;
+        }[];
+      };
+      record_purchase: {
+        Args: {
+          p_token: string;
+          p_receipt: string | null;
+          p_version: number;
+          p_day: string;
+          p_kind: string;
+          p_name: string;
+          p_supplier: string;
+          p_packs: number;
+          p_unit: string;
+          p_size: number;
+          p_amount: number;
+          p_free: boolean;
+          p_reason: string;
+        };
+        Returns: string;
+      };
+
       reschedule_day: { Args: { p_id: string; p_day: string }; Returns: string };
       reschedule_order: {
         Args: {

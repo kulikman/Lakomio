@@ -37,7 +37,7 @@ export function WorkForm({
             "vacation_create",
           ].includes(String(data.get("op"))) &&
             !data.has("id")) ||
-          ["reschedule", "order_calculation"].includes(String(data.get("op")))
+          ["reschedule", "order_calculation", "purchase"].includes(String(data.get("op")))
         ) {
           const key = JSON.stringify(Array.from(data.entries()));
           if (draft.current?.key !== key) draft.current = { key, token: crypto.randomUUID() };

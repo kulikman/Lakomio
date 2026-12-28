@@ -93,3 +93,4 @@ rollback;
 \ir repeat_calendar.sql
 \ir reschedule.sql
 \ir order_costing.sql
+\ir purchases.sql

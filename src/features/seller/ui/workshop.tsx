@@ -1,5 +1,6 @@
 import { parsePageParam } from "@/lib/navigation/pagination";
 import { ActionPanel } from "@/components/ui/action-panel";
+import { Purchases } from "./purchases";
 import { RecipePage } from "./recipe";
 import { Customers } from "./customers";
 import Link from "next/link";
@@ -35,6 +36,8 @@ type Params = {
   page?: string | string[];
   day?: string;
   tab?: string;
+  purchases?: string;
+  receipt?: string;
   month?: string;
   client?: string;
   kind?: string;
@@ -552,6 +555,7 @@ export async function Workshop({
   params: Params;
 }) {
   const tab =
+    params.tab === "materials" ||
     params.tab === "today" ||
     params.tab === "clients" ||
     params.tab === "items" ||
@@ -599,6 +603,7 @@ export async function Workshop({
           orders: "Заказы",
           calendar: "Календарь",
           items: "Изделия",
+          materials: "Закупки",
           clients: "Клиенты",
           settings: "Настройки",
         }).map(([id, label]) => (
@@ -623,7 +628,15 @@ export async function Workshop({
       {(tab === "orders" || tab === "settings") && (
         <TaxGuideCard guide={guide} settings={tab === "settings"} />
       )}
-      {tab === "today" ? (
+      {tab === "materials" ? (
+        <Purchases
+          today={today}
+          zone={zone}
+          page={page}
+          view={params.purchases}
+          receipt={params.receipt}
+        />
+      ) : tab === "today" ? (
         <Today
           seller={seller}
           zone={zone}
