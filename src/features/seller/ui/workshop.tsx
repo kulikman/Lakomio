@@ -27,6 +27,7 @@ import { bookingMessages } from "../lib/calendar";
 import { RescheduleOrder } from "./reschedule-order";
 import { reschedulableStages } from "@/domain/orders/status";
 import { formatScheduleChange } from "@/domain/orders/history";
+import { OrderMaterials } from "./order-materials";
 import { OrderCosting } from "./order-costing";
 
 type Params = {
@@ -70,12 +71,14 @@ function Move({
   from,
   to,
   manual = false,
+  calculated,
   version,
 }: {
   id: string;
   from: WorkStatus;
   to: WorkStatus;
   manual?: boolean;
+  calculated: boolean;
   version: number;
 }) {
   const cancel = to === "cancelled" || to === "declined";
@@ -117,6 +120,13 @@ function Move({
                 ? "Место в календаре освободится. Покупатель увидит причину отмены."
                 : "Покупатель увидит причину отказа."}
           </p>
+          {calculated && to === "cancelled" && (
+            <p className="text-sm">
+              {from === "confirmed"
+                ? "Резерв ингредиентов и упаковки освободится для других заказов."
+                : "Материалы, закреплённые к началу приготовления, останутся за этим заказом."}
+            </p>
+          )}
           <label className="block">
             Причина
             <textarea className={field} name="note" maxLength={500} required />
@@ -125,7 +135,11 @@ function Move({
       )}
       {to === "confirmed" && (
         <div className="mb-3 space-y-3">
-          <p className="text-sm">Заказ займёт одно место в календаре на дату выдачи.</p>
+          <p className="text-sm">
+            Заказ займёт одно место в календаре на дату выдачи.{" "}
+            {calculated &&
+              "Доступные ингредиенты и упаковка перейдут в резерв. Недостачу можно посмотреть в карточке заказа."}
+          </p>
           <label className="flex items-start gap-3">
             <input type="checkbox" className="size-5 shrink-0" name="agreed" required />
             Клиент подтвердил дату, цену и условия вне платформы. Оплата здесь не проводится.
@@ -286,6 +300,22 @@ async function Orders({
                 )}
               </div>
             )}
+            {orderId ? (
+              <OrderMaterials
+                id={order.id}
+                stage={order.stage}
+                calculated={!!order.calculation_id}
+                started={events.some(
+                  (e) => e.inquiry_id === order.id && e.stage === "in_production"
+                )}
+              />
+            ) : (
+              order.calculation_id && (
+                <Link className={quiet} href={{ query: { tab: "orders", order: order.id } }}>
+                  Потребность по рецепту
+                </Link>
+              )
+            )}
             {(order.external_customer_id ? order.external_customers?.phone : order.phone) && (
               <a
                 className="text-primary my-4 inline-block font-bold underline"
@@ -323,6 +353,7 @@ async function Orders({
                     from={order.stage}
                     to={to}
                     manual={manual}
+                    calculated={!!order.calculation_id}
                     version={order.work_version ?? 1}
                   />
                 ))}

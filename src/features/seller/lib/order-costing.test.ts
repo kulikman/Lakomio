@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blankLine, emptyRecipe } from "./recipe";
-import { calculateOrder, costingInputSchema } from "./order-costing";
+import { calculateOrder, costingInputSchema, packagingForWeight } from "./order-costing";
 
 const recipe = {
   ...emptyRecipe,
@@ -19,6 +19,30 @@ const input = {
   discount: "10",
 };
 describe("расчёт реального заказа", () => {
+  it("подставляет целые штуки из рецепта на выбранный вес", () => {
+    const packagingLines = [{ name: "Коробка", pieces: "1" }];
+    expect(packagingForWeight({ ...recipe, packagingLines }, "375")).toEqual([
+      { name: "Коробка", pieces: "2" },
+    ]);
+    expect(packagingForWeight(recipe, "375")).toEqual([]);
+  });
+  it("сохраняет количество упаковки на весь заказ отдельно от её цены", () => {
+    const packagingLines = [{ name: "Коробка 20 × 20", pieces: "2" }];
+    const checked = costingInputSchema.parse({ ...input, packagingLines });
+    expect(checked).toHaveProperty("packagingLines", packagingLines);
+    expect(calculateOrder(recipe, checked)?.packaging).toBe(15000);
+    expect(costingInputSchema.parse(input)).not.toHaveProperty("packagingLines");
+    for (const pieces of ["", "0", "1,5", "-1", "1000000"]) {
+      expect(
+        costingInputSchema.safeParse({ ...input, packagingLines: [{ name: "Коробка", pieces }] })
+          .success
+      ).toBe(false);
+    }
+    expect(
+      costingInputSchema.safeParse({ ...input, packagingLines: [{ name: "  ", pieces: "2" }] })
+        .success
+    ).toBe(false);
+  });
   it("масштабирует рецепт по готовому весу, остальные расходы учитывает один раз", () => {
     expect(calculateOrder(recipe, input)).toMatchObject({
       lines: [{ name: "Мука", grams: 160000, cost: 10008 }],

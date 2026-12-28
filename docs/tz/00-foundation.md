@@ -593,6 +593,7 @@ Orders + история переходов; платежи — Payments (поз�
 | Календарь/заказы | `day_limits`, `order_events`, RPC `workshop_month`, `set_day_limit`, `move_order`, trigger `check_available_day` | 0014 | Только кондитер (`workshop_id`); переходы с историей и блокировкой |
 | Клиенты | `customer_notes`, RPC `my_customers`, `save_customer` | 0015 | Только кондитер; заметки недоступны напрямую (RLS `using(false)`) |
 | Рецептуры/этикетки | `private_recipes`, `product_labels`, RPC `my_recipe`, `save_recipe` (service_role) | 0016 | Рецепт — только владелец; этикетка публична только у `published` изделия |
+| Потребность материалов заказа | `order_material_needs`, `private.production_materials` | 0035 | Потребность и резерв доступны действующему владельцу. Стадия и событие подтверждения задают очередь, начало приготовления фиксирует выделенную долю. |
 | Закупки и остатки | `purchase_revisions`, `record_purchase`, `purchase_receipts`, `purchase_stock` | 0034 | Действующий владелец видит свои записи. Каждое исправление добавляет версию. В остатке учитывается действующая версия покупки. |
 | Расчёт предложения | `order_calculations`, ссылки в `inquiries`/`order_events`, RPC `costing_recipes`, `save_order_calculation` (service_role) | 0033 (локальная итерация) | Неизменяемые снимки — только текущий владелец мастерской; сервер пересчитывает цену из закрытого рецепта. Запись вместе с предложением/историей/аудитом; клиентская запись запрещена. Покупательские проекции не содержат себестоимость и рецепт. |
 

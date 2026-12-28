@@ -471,6 +471,20 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      order_material_needs: {
+        Args: { p_order: string };
+        Returns: {
+          name: string;
+          kind: "ingredient" | "packaging";
+          base_unit: "g" | "pc";
+          need100: string;
+          free100: string;
+          held100: string;
+          buy100: string;
+          stock_known: boolean;
+          frozen_known: boolean;
+        }[];
+      };
       purchase_receipts: { Args: Record<never, never>; Returns: PurchaseRevision[] };
       purchase_stock: {
         Args: Record<never, never>;

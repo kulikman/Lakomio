@@ -4,9 +4,15 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Json } from "@/types/database";
 import type { Recipe } from "../lib/recipe";
-import { calculateOrder, type CostingInput, type OrderCalculation } from "../lib/order-costing";
+import {
+  calculateOrder,
+  packagingForWeight,
+  type CostingInput,
+  type OrderCalculation,
+} from "../lib/order-costing";
 import { rubles } from "../lib/practice-pricing";
 import { field, panel, primary, quiet } from "./work-styles";
+import { PackagingFields } from "./packaging-fields";
 import { WorkForm } from "./work-form";
 
 export function CostSummary({ value }: { value: OrderCalculation }) {
@@ -74,6 +80,7 @@ export function OrderCalculator({
   base,
   note,
   initial,
+  packagingNames,
 }: {
   id: string;
   version: number;
@@ -85,6 +92,7 @@ export function OrderCalculator({
   base: string;
   note: string;
   initial?: CostingInput;
+  packagingNames: string[];
 }) {
   const router = useRouter();
   const [input, set] = useState<CostingInput>(
@@ -99,8 +107,11 @@ export function OrderCalculator({
       discount: "0",
     }
   );
+  const [packages, setPackages] = useState<CostingInput["packagingLines"]>(
+    initial ? (initial.packagingLines ?? []) : undefined
+  );
   const value = calculateOrder(recipe, input);
-  const labels: Record<keyof CostingInput, string> = {
+  const labels: Record<Exclude<keyof CostingInput, "packagingLines">, string> = {
     weight: "Вес готового заказа, г",
     packaging: "Упаковка на весь заказ, ₽",
     delivery: "Доставка на весь заказ, ₽",
@@ -110,7 +121,7 @@ export function OrderCalculator({
     base: "Цена до скидки, ₽",
     discount: "Скидка, %",
   };
-  const hints: Partial<Record<keyof CostingInput, string>> = {
+  const hints: Partial<Record<Exclude<keyof CostingInput, "packagingLines">, string>> = {
     weight: "2000 г = 2 кг. Ингредиенты пересчитаются по выходу готовой партии.",
     packaging:
       "Коробка, подложка, лента, пакет и этикетка. Не считайте повторно то, что уже есть в рецепте.",
@@ -133,7 +144,7 @@ export function OrderCalculator({
         партию. Они пересчитаются вместе с ингредиентами.
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
-        {(Object.keys(labels) as (keyof CostingInput)[]).map((name) => (
+        {(Object.keys(labels) as (keyof typeof labels)[]).map((name) => (
           <div key={name}>
             <label className="block" htmlFor={"cost-" + name}>
               {labels[name]}
@@ -156,6 +167,22 @@ export function OrderCalculator({
           </div>
         ))}
       </div>
+      <PackagingFields
+        title="Упаковка для заказа, шт."
+        names={packagingNames}
+        rows={packages ?? packagingForWeight(recipe, input.weight)}
+        onChange={setPackages}
+      >
+        <p>
+          Проверьте количество для этого заказа. Упаковка из рецепта пересчитывается на вес и
+          округляется до целых штук. Стоимость всей упаковки учитывается в поле выше.
+        </p>
+        {packages && !!recipe.packagingLines?.length && (
+          <button className={quiet} type="button" onClick={() => setPackages(undefined)}>
+            Взять упаковку из рецепта
+          </button>
+        )}
+      </PackagingFields>
       <div className="my-4" aria-live="polite">
         {value ? (
           <CostSummary value={value} />

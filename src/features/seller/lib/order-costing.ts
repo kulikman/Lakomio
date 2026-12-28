@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { recipeSchema, type Recipe } from "./recipe";
+import { packagingSchema, recipeSchema, type Recipe } from "./recipe";
 import { discountedPrice, hundredths, maximumDiscount } from "./practice-pricing";
 
 const decimal = (max: number, positive = false) =>
@@ -13,6 +13,7 @@ const decimal = (max: number, positive = false) =>
 export const costingInputSchema = z.object({
   weight: decimal(1000000, true),
   packaging: decimal(1000000),
+  packagingLines: packagingSchema,
   delivery: decimal(1000000),
   other: decimal(1000000),
   hours: decimal(10000),
@@ -29,6 +30,16 @@ export const costingFormSchema = costingInputSchema.extend({
   note: z.string().trim().min(3).max(500),
 });
 const up = (value: bigint, divisor: bigint) => (value + divisor - BigInt(1)) / divisor;
+
+export function packagingForWeight(recipe: Recipe, weight: string) {
+  const grams = hundredths(weight);
+  const batch = hundredths(recipe.yieldGrams);
+  if (!(grams > 0 && grams <= 100000000 && batch > 0)) return [];
+  return (recipe.packagingLines ?? []).map(({ name, pieces }) => ({
+    name,
+    pieces: String(up(BigInt(pieces) * BigInt(grams), BigInt(batch))),
+  }));
+}
 
 /** All quantities are hundredths of grams; money is integer kopecks. */
 export function calculateOrder(rawRecipe: Recipe, rawInput: CostingInput) {

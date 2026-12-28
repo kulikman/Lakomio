@@ -52,6 +52,11 @@ export async function OrderCosting({
   const product = chosen ? await db.rpc("my_items", {}).eq("id", chosen).maybeSingle() : null;
   if (product?.error) throw new Error("Не удалось загрузить изделие");
   if (chosen && !product?.data) notFound();
+  const packages =
+    chosen && editable
+      ? await db.rpc("purchase_stock", {}).eq("kind", "packaging").order("name").limit(50)
+      : null;
+  if (packages?.error) throw new Error("Не удалось загрузить названия упаковки");
   const raw = chosen ? await db.rpc("my_recipe", { p_item: chosen }) : null;
   if (raw?.error) throw new Error("Не удалось загрузить рецепт");
   const recipe = recipeSchema.safeParse(raw?.data);
@@ -78,6 +83,15 @@ export async function OrderCosting({
             расчёт.
           </p>
           <CostSummary value={stored.result} />
+          {!!stored.input.packagingLines?.length && (
+            <ul aria-label="Упаковка в снимке" className="space-y-1">
+              {stored.input.packagingLines.map((row, i) => (
+                <li key={i} className="wrap-anywhere">
+                  {row.name} · {row.pieces} шт.
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="wrap-anywhere whitespace-pre-line">{saved.data.note}</p>
           <details className={panel}>
             <summary className="cursor-pointer font-bold">Исходный рецепт и ставки</summary>
@@ -166,6 +180,7 @@ export async function OrderCosting({
                 }
                 base={String((order.price_kopecks ?? product.data.price_kopecks) / 100)}
                 note={order.terms ?? ""}
+                packagingNames={(packages?.data ?? []).map((row) => row.name)}
                 initial={chosen === saved?.data?.product_id ? stored?.input : undefined}
               />
             ) : (

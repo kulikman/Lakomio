@@ -1,3 +1,4 @@
+import { checkOrderMaterials } from "./order-materials-flow.mjs";
 import { checkPurchases } from "./purchase-flow.mjs";
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
@@ -98,6 +99,7 @@ const seed = async () => {
 };
 
 const functions = new Set([
+  "order_material_needs",
   "purchase_receipts",
   "purchase_stock",
   "my_items",
@@ -110,6 +112,7 @@ const functions = new Set([
   "admin_inquiry",
 ]);
 const commands = new Set([
+  "save_recipe",
   "record_purchase",
   "save_order_calculation",
   "my_recipe",
@@ -405,7 +408,7 @@ try {
       });
       if (
         process.env.LAKOMIO_AXE_PATH &&
-        /^(today|calendar|repeat|reschedule|cost|purchase)/.test(name)
+        /^(today|calendar|repeat|reschedule|cost|purchase|materials)/.test(name)
       ) {
         await target.addScriptTag({ path: process.env.LAKOMIO_AXE_PATH });
         const report = await target.evaluate(async () => window.axe.run());
@@ -1310,6 +1313,17 @@ try {
       `select public.save_recipe(${quote(owner)},${quote(productId)},${quote(recipe)}::jsonb,'Мука','Пшеница',null,false)`,
       "root"
     );
+    await page.goto(app + `/seller/cabinet?tab=items&recipe=${productId}`);
+    await page.getByRole("button", { name: "Добавить вид упаковки", exact: true }).tap();
+    const packagingName = "Коробка 20 × 20";
+    await page.getByLabel("Название упаковки 1", { exact: true }).fill(packagingName);
+    await page.getByRole("button", { name: "Сохранить рецептуру", exact: true }).tap();
+    await expect(page.getByRole("status").filter({ hasText: "Сохранено" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel("Название упаковки 1", { exact: true })).toHaveValue(
+      packagingName
+    );
+    recipe.packagingLines = [{ name: packagingName, pieces: "1" }];
     const longProduct = await rpc("save_item", {
       p_id: null,
       p_token: randomUUID(),
@@ -1344,7 +1358,12 @@ try {
       base: "2500",
       discount: "10",
     };
+    await expect(page.getByLabel("Количество упаковки 1, шт.", { exact: true })).toHaveValue("8");
     const fillCost = async (target) => {
+      await expect(target.getByLabel("Название упаковки 1", { exact: true })).toHaveValue(
+        packagingName
+      );
+      await target.getByLabel("Количество упаковки 1, шт.", { exact: true }).fill("2");
       for (const [name, value] of Object.entries(costInputs))
         await target.locator(`input[name="${name}"]`).fill(value);
       await target
@@ -1437,6 +1456,7 @@ try {
     await oldConfirmation.getByRole("checkbox").check();
     // A second quote keeps both historical calculations.
     await card(costLabel).getByRole("link", { name: "Расчёт заказа", exact: true }).tap();
+    await expect(page.getByLabel("Количество упаковки 1, шт.", { exact: true })).toHaveValue("2");
     for (const [name, value] of Object.entries(costInputs))
       await expect(page.locator(`input[name="${name}"]`)).toHaveValue(value);
     await fillCost(page);
@@ -1466,6 +1486,9 @@ try {
     await expect(
       page.getByRole("button", { name: "Сохранить расчёт и предложение", exact: true })
     ).toHaveCount(0);
+    await expect(page.getByRole("list", { name: "Упаковка в снимке" })).toContainText(
+      packagingName + " · 2 шт."
+    );
     await shot("cost-history");
     await page.getByRole("link", { name: "← К заказу", exact: true }).tap();
     const confirmCost = await move(costLabel, "Подтвердить заказ", (dialog) =>
@@ -1596,6 +1619,21 @@ try {
       ),
       2
     );
+    await checkOrderMaterials({
+      page,
+      context,
+      otherContext,
+      app,
+      width,
+      dateAt,
+      addOrder,
+      rpc,
+      rows,
+      quote,
+      owner,
+      quoteArgs,
+      shot,
+    });
     console.log(
       `Order costing, server floor, stale recipe/device, lost reply, history, privacy and handover passed at ${width}px`
     );

@@ -101,7 +101,16 @@ export async function workshopAction(form: FormData) {
     };
   }
   if (action === "order_calculation") {
-    const parsed = costingFormSchema.safeParse(Object.fromEntries(form));
+    const names = form.getAll("packagingName");
+    const quantities = form.getAll("packagingPieces");
+    if (names.length !== quantities.length)
+      return { ok: false, message: "Проверьте название и количество каждой упаковки." };
+    const parsed = costingFormSchema.safeParse({
+      ...Object.fromEntries(form),
+      ...(names.length && {
+        packagingLines: names.map((name, i) => ({ name, pieces: quantities[i] })),
+      }),
+    });
     const expected = String(form.get("recipe") ?? "");
     if (!parsed.success || form.get("reviewed") !== "on" || expected.length > 200000)
       return { ok: false, message: "Проверьте вес, расходы, труд, скидку и условия предложения." };
