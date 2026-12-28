@@ -84,6 +84,8 @@ export default async function SellerCabinetPage({
             guide={guide}
             seller={application.id}
             slug={application.slug}
+            name={application.display_name}
+            about={application.about}
             zone={verified}
             params={await searchParams}
           />

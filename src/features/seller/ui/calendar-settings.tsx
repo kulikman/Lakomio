@@ -38,7 +38,7 @@ export async function CalendarSettings({
   const display = (value: string) => value.split("-").reverse().join(".");
   const href = (n: number) => ({ query: { tab: "calendar", month, day, vacationPage: n } });
   return (
-    <details className={panel}>
+    <details id="schedule" className={panel + " scroll-mt-24"}>
       <summary className="min-h-11 cursor-pointer text-lg font-extrabold">
         <h2 className="inline">Настроить расписание</h2>
       </summary>

@@ -1,5 +1,6 @@
 import { parsePageParam } from "@/lib/navigation/pagination";
 import { ActionPanel } from "@/components/ui/action-panel";
+import { SellerLaunch } from "./seller-launch";
 import { Purchases } from "./purchases";
 import { RecipePage } from "./recipe";
 import { Customers } from "./customers";
@@ -579,22 +580,41 @@ export async function Workshop({
   guide,
   seller,
   slug,
+  name,
+  about,
   zone,
   params,
 }: {
   guide: TaxGuide | null;
   seller: string;
   slug: string;
+  name: string;
+  about: string | null;
   zone: string;
   params: Params;
 }) {
-  const tab =
-    params.tab === "materials" ||
-    params.tab === "today" ||
-    params.tab === "clients" ||
-    params.tab === "items" ||
-    params.tab === "calendar" ||
-    params.tab === "settings"
+  let start = params.tab === "start";
+  if (
+    !params.tab &&
+    !params.order &&
+    !params.cost &&
+    !params.repeat &&
+    !params.repeatClient &&
+    !params.contact
+  ) {
+    const db = await createClient();
+    const previous = await db.from("inquiries").select("id").eq("seller_id", seller).limit(1);
+    if (previous.error) throw new Error("Не удалось открыть кабинет.");
+    start = previous.data.length === 0;
+  }
+  const tab = start
+    ? "start"
+    : params.tab === "materials" ||
+        params.tab === "today" ||
+        params.tab === "clients" ||
+        params.tab === "items" ||
+        params.tab === "calendar" ||
+        params.tab === "settings"
       ? params.tab
       : "orders";
   const receiptHelp = guide?.tax_status === "npd" || guide?.tax_status === "ip_npd";
@@ -633,6 +653,7 @@ export async function Workshop({
       </Link>
       <nav className="my-6 flex flex-wrap gap-2" aria-label="Кабинет кондитера">
         {Object.entries({
+          start: "Первые шаги",
           today: "Сегодня",
           orders: "Заказы",
           calendar: "Календарь",
@@ -659,10 +680,12 @@ export async function Workshop({
           </Link>
         ))}
       </nav>
-      {(tab === "orders" || tab === "settings") && (
+      {(tab === "start" || tab === "orders" || tab === "settings") && (
         <TaxGuideCard guide={guide} settings={tab === "settings"} />
       )}
-      {tab === "materials" ? (
+      {tab === "start" ? (
+        <SellerLaunch seller={seller} slug={slug} name={name} about={about} today={today} />
+      ) : tab === "materials" ? (
         <Purchases
           today={today}
           zone={zone}

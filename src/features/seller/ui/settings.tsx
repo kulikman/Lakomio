@@ -23,7 +23,7 @@ export async function Settings(): Promise<React.ReactElement> {
         </div>
       </div>
 
-      <div className={panel}>
+      <div id="profile" className={panel + " scroll-mt-24"}>
         <h2 className="text-xl font-extrabold">Публичные данные</h2>
         <p className="text-muted-foreground mt-1 text-sm">
           Эти данные видят покупатели в каталоге и на вашей витрине.

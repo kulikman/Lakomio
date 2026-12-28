@@ -1,3 +1,4 @@
+import { checkSellerLaunch } from "./seller-launch-flow.mjs";
 import { checkShoppingList } from "./shopping-list-flow.mjs";
 import { checkOrderMaterials } from "./order-materials-flow.mjs";
 import { checkPurchases } from "./purchase-flow.mjs";
@@ -104,6 +105,7 @@ const functions = new Set([
   "purchase_receipts",
   "purchase_stock",
   "my_items",
+  "my_photos",
   "costing_recipes",
   "my_application",
   "my_customers",
@@ -113,6 +115,11 @@ const functions = new Set([
   "admin_inquiry",
 ]);
 const commands = new Set([
+  "submit_inquiry",
+  "save_item",
+  "change_item",
+  "attach_photo",
+  "update_seller_profile",
   "shopping_plan",
   "save_recipe",
   "record_purchase",
@@ -137,6 +144,9 @@ const commands = new Set([
   "admin_reveal_inquiry_phone",
 ]);
 const tables = new Set([
+  "products",
+  "product_photos",
+  "product_labels",
   "purchase_revisions",
   "material_movements",
   "user_roles",
@@ -230,6 +240,7 @@ let loseRepeatResponse = false;
 let loseRescheduleResponse = false;
 let loseCalculationResponse = false;
 const fixtureErrors = [];
+const photoObjects = new Map();
 const api = createServer(async (req, res) => {
   const send = (data, status = 200) => {
     res.writeHead(status, { "Content-Type": "application/json" });
@@ -240,9 +251,22 @@ const api = createServer(async (req, res) => {
     const path = url.pathname;
     const token = req.headers.authorization?.replace("Bearer ", "");
     const actor = token === "test-only" ? "service" : identities[token];
-    let raw = "";
-    for await (const chunk of req) raw += chunk;
-    const args = raw ? JSON.parse(raw) : {};
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const bytes = Buffer.concat(chunks);
+    if (path.startsWith("/storage/v1/object/product-drafts/") && actor === "service") {
+      const storagePath = path.slice("/storage/v1/object/product-drafts/".length);
+      if (req.method === "POST") {
+        photoObjects.set(storagePath, bytes);
+        return send({ Key: "product-drafts/" + storagePath });
+      }
+      if (req.method === "GET" && photoObjects.has(storagePath)) {
+        res.writeHead(200, { "Content-Type": "image/webp" });
+        res.end(photoObjects.get(storagePath));
+        return;
+      }
+    }
+    const args = bytes.length ? JSON.parse(bytes.toString()) : {};
     if (path === "/auth/v1/user")
       return actor && actor !== "service"
         ? send({
@@ -307,6 +331,10 @@ const api = createServer(async (req, res) => {
       }
       if (name === "sellers")
         base = "select id,slug,city_id,display_name,about,status from public.sellers";
+      else if (name === "products")
+        base = `select p.*,jsonb_build_object('id',s.id,'slug',s.slug,'display_name',s.display_name,'status',s.status,'cities',jsonb_build_object('id',c.id)) as sellers,
+        (select coalesce(jsonb_agg(f),'[]'::jsonb) from public.product_photos f where f.product_id=p.id) as product_photos
+        from public.products p join public.sellers s on s.id=p.seller_id join public.cities c on c.id=s.city_id`;
       else if (name === "inquiries")
         base = `select i.*,case when c.id is null then null else jsonb_build_object('id',c.id,'name',c.name,'phone',c.phone,'contact',c.contact) end as external_customers
         from public.inquiries i left join public.external_customers c on c.id=i.external_customer_id and c.seller_id=i.seller_id`;
@@ -397,7 +425,7 @@ try {
       await target.bringToFront();
       await expect(target.locator("form fieldset[disabled]")).toHaveCount(0);
       const transferDialog = target.getByRole("dialog", { name: "Перенести дату", exact: true });
-      if (!(await transferDialog.isVisible()))
+      if (!(await transferDialog.isVisible()) && !name.startsWith("launch"))
         await expect(
           target.getByRole("heading", { name: "Мастер Анна", exact: true })
         ).toBeVisible();
@@ -418,7 +446,7 @@ try {
       });
       if (
         process.env.LAKOMIO_AXE_PATH &&
-        /^(today|calendar|repeat|reschedule|cost|purchase|materials)/.test(name)
+        /^(launch|today|calendar|repeat|reschedule|cost|purchase|materials)/.test(name)
       ) {
         await target.addScriptTag({ path: process.env.LAKOMIO_AXE_PATH });
         const report = await target.evaluate(async () => window.axe.run());
@@ -444,6 +472,15 @@ try {
         });
       }
     };
+    await checkSellerLaunch({
+      buyerContext,
+      ownerContext: context,
+      context: otherContext,
+      app,
+      shot,
+      day: await scalar("current_date+42"),
+      width,
+    });
     await checkPurchases({
       page,
       app,
@@ -1773,7 +1810,15 @@ try {
   assert.equal(
     await rpc(
       "save_workshop_calendar",
-      { p_days: [1, 2, 3, 4, 5, 6, 7], p_daily: null, p_weekly: 1, p_notice: 0, p_version: 0 },
+      {
+        p_days: [1, 2, 3, 4, 5, 6, 7],
+        p_daily: null,
+        p_weekly: 1,
+        p_notice: 0,
+        p_version: await scalar(
+          `(select version from public.workshop_calendar where seller_id=${quote(secondShop)})`
+        ),
+      },
       other
     ),
     "ok"
