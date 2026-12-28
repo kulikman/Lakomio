@@ -41,6 +41,9 @@ export default async function SellerCabinetPage({
     recipe?: string;
     practice?: string;
     order?: string;
+    cost?: string;
+    item?: string;
+    snapshot?: string;
     taskOrder?: string;
     taskClient?: string;
     tasks?: string;

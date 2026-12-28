@@ -20,7 +20,13 @@ const quote = (value) =>
   value == null
     ? "null"
     : "'" +
-      String(Array.isArray(value) ? "{" + value.join(",") + "}" : value).replaceAll("'", "''") +
+      String(
+        Array.isArray(value)
+          ? "{" + value.join(",") + "}"
+          : typeof value === "object"
+            ? JSON.stringify(value)
+            : value
+      ).replaceAll("'", "''") +
       "'";
 const ids = Array.from(
   { length: 4 },
@@ -91,6 +97,8 @@ const seed = async () => {
 };
 
 const functions = new Set([
+  "my_items",
+  "costing_recipes",
   "my_application",
   "my_customers",
   "workshop_month",
@@ -99,6 +107,8 @@ const functions = new Set([
   "admin_inquiry",
 ]);
 const commands = new Set([
+  "save_order_calculation",
+  "my_recipe",
   "save_external_customer",
   "create_manual_order",
   "move_order",
@@ -123,6 +133,7 @@ const tables = new Set([
   "profiles",
   "inquiries",
   "order_events",
+  "order_calculations",
   "workshop_tasks",
   "workshop_calendar",
   "workshop_vacations",
@@ -202,6 +213,7 @@ let loseCreateResponse = false;
 let loseTaskResponse = false;
 let loseRepeatResponse = false;
 let loseRescheduleResponse = false;
+let loseCalculationResponse = false;
 const fixtureErrors = [];
 const api = createServer(async (req, res) => {
   const send = (data, status = 200) => {
@@ -245,6 +257,14 @@ const api = createServer(async (req, res) => {
       if (name === "reschedule_order" && result === "ok" && loseRescheduleResponse) {
         loseRescheduleResponse = false;
         return send({ message: "reschedule reply lost after commit" }, 400);
+      }
+      if (name === "save_order_calculation" && result === "ok" && loseCalculationResponse) {
+        loseCalculationResponse = false;
+        await sql(
+          `update public.private_recipes set data=data||'{"extra":"50"}'::jsonb where product_id=${quote(args.p_item)}`,
+          "root"
+        );
+        return send({ message: "calculation reply lost after commit and source changed" }, 400);
       }
       return send(result);
     }
@@ -351,6 +371,8 @@ try {
       if (message.type() === "error") errors.push(message.text());
     });
     const shot = async (name, target = page) => {
+      await target.bringToFront();
+      await expect(target.locator("form fieldset[disabled]")).toHaveCount(0);
       const transferDialog = target.getByRole("dialog", { name: "Перенести дату", exact: true });
       if (!(await transferDialog.isVisible()))
         await expect(
@@ -364,8 +386,14 @@ try {
         window.scrollTo(0, 0);
         await document.fonts.ready;
         await new Promise(requestAnimationFrame);
+        await Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+            .map((a) => a.finished.catch(() => {}))
+        );
       });
-      if (process.env.LAKOMIO_AXE_PATH && /^(today|calendar|repeat|reschedule)/.test(name)) {
+      if (process.env.LAKOMIO_AXE_PATH && /^(today|calendar|repeat|reschedule|cost)/.test(name)) {
         await target.addScriptTag({ path: process.env.LAKOMIO_AXE_PATH });
         const report = await target.evaluate(async () => window.axe.run());
         if (process.env.LAKOMIO_QA_OUTPUT) {
@@ -931,6 +959,11 @@ try {
     const nativeId = await scalar(
       `(select id from public.inquiries where brief='Запрос с витрины')`
     );
+    // Keep this independent fixture outside the week of today/tomorrow handovers.
+    await sql(
+      `update public.inquiries set event_date=${quote(await dateAt(70))} where id=${quote(nativeId)}`,
+      "root"
+    );
     await rpc("set_day_limit", { p_day: day, p_slots: 2 });
     for (const [from, to] of [
       ["quoted", "confirmed"],
@@ -1214,6 +1247,330 @@ try {
     console.log(
       `Reschedule: own full week, daily/weekly/vacation rejection, history, stale device, lost reply, handover/cancel and buyer privacy passed at ${width}px`
     );
+    // A real private recipe → guarded quote → immutable snapshot → handover.
+    const productId = await rpc("save_item", {
+      p_id: null,
+      p_token: randomUUID(),
+      p_title: `Медовик для расчёта ${width}`,
+      p_description: "Домашний медовик для проверки расчёта заказа",
+      p_price: 250000,
+      p_hours: 24,
+      p_weight: 2000,
+      p_portions: 8,
+    });
+    const recipe = {
+      lines: [
+        {
+          name: "Мука",
+          grams: "200",
+          rubKg: "62,55",
+          allergens: "Пшеница",
+          kcal: "",
+          protein: "",
+          fat: "",
+          carbs: "",
+        },
+      ],
+      yieldGrams: "250",
+      extra: "10,50",
+      method: "Закрытый способ приготовления",
+      composition: "",
+      allergens: "",
+      manual: { kcal: "", protein: "", fat: "", carbs: "" },
+    };
+    await sql(
+      `select public.save_recipe(${quote(owner)},${quote(productId)},${quote(recipe)}::jsonb,'Мука','Пшеница',null,false)`,
+      "root"
+    );
+    const longProduct = await rpc("save_item", {
+      p_id: null,
+      p_token: randomUUID(),
+      p_title: "М".repeat(100),
+      p_description: "Длинное название для мобильной проверки рецептов",
+      p_price: 250000,
+      p_hours: 24,
+      p_weight: 2000,
+      p_portions: 8,
+    });
+    await sql(
+      `select public.save_recipe(${quote(owner)},${quote(longProduct)},${quote(recipe)}::jsonb,'Мука','Пшеница',null,false)`,
+      "root"
+    );
+    const costLabel = `Расчёт публичного заказа ${width}`;
+    await scalar(
+      `public.submit_inquiry('manual-anna',${quote(buyer)},gen_random_uuid(),'+79990000003',current_date+45,8,null,${quote(costLabel)})`
+    );
+    const costId = await scalar(
+      `(select id from public.inquiries where brief=${quote(costLabel)})`
+    );
+    await page.goto(app + `/seller/cabinet?tab=orders&order=${costId}`);
+    await card(costLabel).getByRole("link", { name: "Рассчитать цену", exact: true }).tap();
+    await page.getByRole("link", { name: `Медовик для расчёта ${width}`, exact: true }).tap();
+    const costInputs = {
+      weight: "2000",
+      packaging: "150",
+      delivery: "300",
+      other: "50",
+      hours: "2,5",
+      hourly: "400",
+      base: "2500",
+      discount: "10",
+    };
+    const fillCost = async (target) => {
+      for (const [name, value] of Object.entries(costInputs))
+        await target.locator(`input[name="${name}"]`).fill(value);
+      await target
+        .getByLabel("Условия предложения", { exact: true })
+        .fill("2 кг, самовывоз, оформление согласовано");
+      await target.locator('input[name="reviewed"]').check();
+    };
+    await fillCost(page);
+    await expect(page.getByText("После скидки 10%:", { exact: false })).toContainText("2 250");
+    await shot("cost-calculator");
+    if (width === 375) {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await shot("cost-desktop-1280");
+      await page.setViewportSize({ width, height: 812 });
+    }
+    const saveCost = page.getByRole("button", {
+      name: "Сохранить расчёт и предложение",
+      exact: true,
+    });
+    await page.locator('input[name="discount"]').fill("50");
+    await expect(saveCost).toBeDisabled();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "ниже расходов и труда" })
+    ).toBeVisible();
+    await shot("cost-discount-blocked");
+    // Deliberately bypass the disabled button: the server must independently deny it.
+    await saveCost.evaluate((button) => {
+      button.disabled = false;
+    });
+    await saveCost.tap();
+    await expect(page.getByRole("alert").filter({ hasText: "не может быть ниже" })).toBeVisible();
+    assert.equal(
+      await scalar(
+        `(select count(*) from public.order_calculations where inquiry_id=${quote(costId)})`
+      ),
+      0
+    );
+    await page.locator('input[name="discount"]').fill("10");
+    const costDevice = await context.newPage();
+    await costDevice.goto(page.url());
+    await fillCost(costDevice);
+    // A recipe update while the form is open must not silently change its costs.
+    await sql(
+      `update public.private_recipes set data=data||'{"extra":"20"}'::jsonb where product_id=${quote(productId)}`,
+      "root"
+    );
+    await saveCost.tap();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "закупочные цены изменились" })
+    ).toBeVisible();
+    await shot("cost-stale-recipe");
+    await sql(
+      `update public.private_recipes set data=${quote(recipe)}::jsonb where product_id=${quote(productId)}`,
+      "root"
+    );
+    loseCalculationResponse = true;
+    await saveCost.tap();
+    await expect(page.getByRole("alert").filter({ hasText: "Ответ не получен" })).toBeVisible();
+    const firstCostId = await scalar(
+      `(select calculation_id from public.inquiries where id=${quote(costId)})`
+    );
+    assert.ok(firstCostId);
+    // Retry succeeds even though the fixture changed the source after the committed write.
+    await saveCost.tap();
+    await expect(card(costLabel)).toBeVisible();
+    assert.equal(
+      await scalar(
+        `(select count(*) from public.order_calculations where inquiry_id=${quote(costId)})`
+      ),
+      1
+    );
+    await sql(
+      `update public.private_recipes set data=${quote(recipe)}::jsonb where product_id=${quote(productId)}`,
+      "root"
+    );
+    await costDevice
+      .getByRole("button", { name: "Сохранить расчёт и предложение", exact: true })
+      .tap();
+    await expect(
+      costDevice.getByRole("alert").filter({ hasText: "Статус изменился" })
+    ).toBeVisible();
+    await costDevice.close();
+    const confirmationDevice = await context.newPage();
+    await confirmationDevice.goto(app + `/seller/cabinet?tab=orders&order=${costId}`);
+    await confirmationDevice.getByRole("button", { name: "Подтвердить заказ", exact: true }).tap();
+    const oldConfirmation = confirmationDevice.getByRole("dialog", {
+      name: "Подтвердить заказ",
+      exact: true,
+    });
+    await oldConfirmation.getByRole("checkbox").check();
+    // A second quote keeps both historical calculations.
+    await card(costLabel).getByRole("link", { name: "Расчёт заказа", exact: true }).tap();
+    for (const [name, value] of Object.entries(costInputs))
+      await expect(page.locator(`input[name="${name}"]`)).toHaveValue(value);
+    await fillCost(page);
+    await page.locator('input[name="base"]').fill("2600");
+    await page.getByRole("button", { name: "Сохранить расчёт и предложение", exact: true }).tap();
+    await expect(card(costLabel)).toBeVisible();
+    assert.equal(
+      await scalar(
+        `(select count(*) from public.order_calculations where inquiry_id=${quote(costId)})`
+      ),
+      2
+    );
+    await oldConfirmation.getByRole("button", { name: "Подтвердить заказ", exact: true }).tap();
+    await expect(oldConfirmation.getByRole("alert")).toContainText("Статус изменился");
+    assert.equal(
+      await scalar(`(select stage from public.inquiries where id=${quote(costId)})`),
+      "quoted"
+    );
+    await confirmationDevice.close();
+
+    await card(costLabel).getByText("История заказа", { exact: true }).tap();
+    await expect(
+      card(costLabel).getByRole("link", { name: "Снимок расчёта", exact: true })
+    ).toHaveCount(2);
+    await page.goto(app + `/seller/cabinet?tab=orders&cost=${costId}&snapshot=${firstCostId}`);
+    await expect(page.getByText("После скидки 10%:", { exact: false })).toContainText("2 250");
+    await expect(
+      page.getByRole("button", { name: "Сохранить расчёт и предложение", exact: true })
+    ).toHaveCount(0);
+    await shot("cost-history");
+    await page.getByRole("link", { name: "← К заказу", exact: true }).tap();
+    const confirmCost = await move(costLabel, "Подтвердить заказ", (dialog) =>
+      dialog.locator('input[type="checkbox"]').check()
+    );
+    await expect(confirmCost).toBeHidden();
+    // Accepted pricing survives future purchase-price changes.
+    await sql(
+      `update public.private_recipes set data=data||'{"extra":"9999"}'::jsonb where product_id=${quote(productId)}`,
+      "root"
+    );
+    await card(costLabel).getByRole("link", { name: "Расчёт заказа", exact: true }).tap();
+    await expect(page.getByText("После скидки 10%:", { exact: false })).toContainText("2 340");
+    await expect(
+      page.getByRole("button", { name: "Сохранить расчёт и предложение", exact: true })
+    ).toHaveCount(0);
+    await shot("cost-accepted");
+    await page.getByRole("link", { name: "← К заказу", exact: true }).tap();
+    for (const action of ["Начать работу", "Готов к выдаче", "Отметить выдачу"]) {
+      await card(costLabel).getByRole("button", { name: action, exact: true }).tap();
+      await expect(card(costLabel).getByRole("button", { name: action, exact: true })).toBeHidden();
+    }
+    await expect(card(costLabel).getByText("Выдан", { exact: true }).first()).toBeVisible();
+    await shot("cost-completed");
+    const costBuyer = await buyerContext.newPage();
+    await costBuyer.goto(app + `/account/requests/${costId}`);
+    await expect(costBuyer.getByText("2 340", { exact: false }).first()).toBeVisible();
+    const buyerHtml = await costBuyer.content();
+    for (const secret of [
+      "Закрытый способ приготовления",
+      "168408",
+      "rubKg",
+      "order_calculations",
+      firstCostId,
+    ])
+      assert.ok(!buyerHtml.includes(secret), secret + " leaked");
+    await shot("cost-buyer", costBuyer);
+    await costBuyer.close();
+    for (const deniedContext of [otherContext, adminContext]) {
+      const denied = await deniedContext.request.get(
+        app + `/seller/cabinet?tab=orders&cost=${costId}&snapshot=${firstCostId}`
+      );
+      assert.ok(!(await denied.text()).includes("Закрытый способ приготовления"));
+    }
+    // Two actual connections serialize retries and competing quote revisions.
+    const captured = (
+      await rows(`select * from public.order_calculations where id=${quote(firstCostId)}`, owner)
+    )[0];
+    await sql(
+      `update public.private_recipes set data=${quote(captured.recipe)}::jsonb where product_id=${quote(productId)}`,
+      "root"
+    );
+    const manualCostLabel = `Ручной заказ с расчётом ${width}`;
+    await page.goto(app + "/seller/cabinet?tab=orders");
+    await page.getByText("Добавить ручной заказ", { exact: true }).tap();
+    await page.getByLabel("Имя клиента", { exact: true }).fill(`Внешний клиент расчёта ${width}`);
+    await page.getByLabel("Откуда заказ").selectOption("phone");
+    await page.getByLabel("Что приготовить и условия").fill(manualCostLabel);
+    await page.getByLabel("Дата выдачи", { exact: true }).fill(await dateAt(84));
+    await page.getByRole("button", { name: "Записать заказ", exact: true }).tap();
+    await expect(card(manualCostLabel)).toBeVisible();
+    await card(manualCostLabel).getByRole("link", { name: "Рассчитать цену", exact: true }).tap();
+    await page.getByRole("link", { name: `Медовик для расчёта ${width}`, exact: true }).tap();
+    await fillCost(page);
+    await page.getByRole("button", { name: "Сохранить расчёт и предложение", exact: true }).tap();
+    await expect(card(manualCostLabel)).toBeVisible();
+    await shot("cost-manual-quoted");
+    const confirmedManualCost = await move(manualCostLabel, "Подтвердить заказ", (dialog) =>
+      dialog.getByRole("checkbox").check()
+    );
+    await expect(confirmedManualCost).toBeHidden();
+    const cancelledManualCost = await move(manualCostLabel, "Отменить заказ", (dialog) =>
+      dialog.getByLabel("Причина").fill("Клиент отменил праздник")
+    );
+    await expect(cancelledManualCost).toBeHidden();
+    await card(manualCostLabel).getByRole("link", { name: "Расчёт заказа", exact: true }).tap();
+    await expect(page.getByText("После скидки 10%:", { exact: false })).toContainText("2 250");
+    await expect(
+      page.getByRole("button", { name: "Сохранить расчёт и предложение", exact: true })
+    ).toHaveCount(0);
+    await shot("cost-manual-cancelled");
+    const raceId = await addOrder(`Гонка расчёта ${width}`, await dateAt(80));
+    const quoteArgs = {
+      p_actor: owner,
+      p_id: raceId,
+      p_item: productId,
+      p_version: 1,
+      p_token: randomUUID(),
+      p_recipe: captured.recipe,
+      p_input: captured.input,
+      p_snapshot: captured.snapshot,
+      p_note: captured.note,
+      p_minimum: captured.minimum_kopecks,
+      p_price: captured.price_kopecks,
+    };
+    assert.deepEqual(
+      await Promise.all([
+        rpc("save_order_calculation", quoteArgs, "service"),
+        rpc("save_order_calculation", quoteArgs, "service"),
+      ]),
+      ["ok", "ok"]
+    );
+    assert.equal(
+      await scalar(
+        `(select count(*) from public.order_calculations where inquiry_id=${quote(raceId)})`
+      ),
+      1
+    );
+    const nextVersion = await scalar(
+      `(select work_version from public.inquiries where id=${quote(raceId)})`
+    );
+    const revisions = await Promise.all([
+      rpc(
+        "save_order_calculation",
+        { ...quoteArgs, p_version: nextVersion, p_token: randomUUID() },
+        "service"
+      ),
+      rpc(
+        "save_order_calculation",
+        { ...quoteArgs, p_version: nextVersion, p_token: randomUUID() },
+        "service"
+      ),
+    ]);
+    assert.deepEqual(revisions.sort(), ["ok", "stale"]);
+    assert.equal(
+      await scalar(
+        `(select count(*) from public.order_calculations where inquiry_id=${quote(raceId)})`
+      ),
+      2
+    );
+    console.log(
+      `Order costing, server floor, stale recipe/device, lost reply, history, privacy and handover passed at ${width}px`
+    );
     assert.deepEqual(errors, []);
     await Promise.all(contexts.map((ctx) => ctx.close()));
     console.log(
@@ -1395,7 +1752,7 @@ try {
         null,
         2
       )
-    );
+    ).catch(() => {});
   }
   throw error;
 } finally {

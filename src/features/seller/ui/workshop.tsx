@@ -26,8 +26,12 @@ import { bookingMessages } from "../lib/calendar";
 import { RescheduleOrder } from "./reschedule-order";
 import { reschedulableStages } from "@/domain/orders/status";
 import { formatScheduleChange } from "@/domain/orders/history";
+import { OrderCosting } from "./order-costing";
 
 type Params = {
+  cost?: string;
+  item?: string;
+  snapshot?: string;
   page?: string | string[];
   day?: string;
   tab?: string;
@@ -63,11 +67,13 @@ function Move({
   from,
   to,
   manual = false,
+  version,
 }: {
   id: string;
   from: WorkStatus;
   to: WorkStatus;
   manual?: boolean;
+  version: number;
 }) {
   const cancel = to === "cancelled" || to === "declined";
   const form = (
@@ -75,6 +81,7 @@ function Move({
       <input type="hidden" name="op" value="transition" />
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="from" value={from} />
+      <input type="hidden" name="version" value={version} />
       <input type="hidden" name="to" value={to} />
       {to === "quoted" && (
         <div className="mb-3 grid gap-3">
@@ -163,7 +170,9 @@ async function Orders({
   const history = shown.length
     ? await db
         .from("order_events")
-        .select("id,inquiry_id,stage,price_kopecks,note,created_at,kind,previous_date,next_date")
+        .select(
+          "id,inquiry_id,stage,price_kopecks,note,created_at,kind,previous_date,next_date,calculation_id"
+        )
         .in(
           "inquiry_id",
           shown.map((r) => r.id)
@@ -238,6 +247,18 @@ async function Orders({
               {order.external_customers ? " · " + order.external_customers.name : ""}
             </p>
             <p className="my-4 wrap-anywhere whitespace-pre-line">{order.brief}</p>
+            {(order.calculation_id ||
+              ["request_submitted", "clarification", "quoted"].includes(order.stage)) && (
+              <Link className={quiet} href={{ query: { tab: "orders", cost: order.id } }}>
+                {order.calculation_id ? "Расчёт заказа" : "Рассчитать цену"}
+              </Link>
+            )}
+            {!order.calculation_id && order.price_kopecks && (
+              <p className="text-muted-foreground my-2 text-sm">
+                Цена без расчёта. Чтобы проверить себестоимость и скидку, добавьте рецепт до
+                подтверждения.
+              </p>
+            )}
             <Link className={quiet} href={{ query: { tab: "today", taskOrder: order.id } }}>
               Добавить дело
             </Link>
@@ -290,15 +311,18 @@ async function Orders({
                   today={today}
                 />
               )}
-              {nextSteps[order.stage].map((to) => (
-                <Move
-                  key={order.stage + to}
-                  id={order.id}
-                  from={order.stage}
-                  to={to}
-                  manual={manual}
-                />
-              ))}
+              {nextSteps[order.stage]
+                .filter((to) => to !== "quoted" || !order.calculation_id)
+                .map((to) => (
+                  <Move
+                    key={order.stage + to}
+                    id={order.id}
+                    from={order.stage}
+                    to={to}
+                    manual={manual}
+                    version={order.work_version ?? 1}
+                  />
+                ))}
             </div>
             {receiptHelp &&
               ["confirmed", "in_production", "ready", "completed"].includes(order.stage) && (
@@ -311,6 +335,16 @@ async function Orders({
                   .filter((e) => e.inquiry_id === order.id)
                   .map((e) => (
                     <li key={e.id} className="wrap-anywhere">
+                      {e.calculation_id && (
+                        <Link
+                          className="mr-2 inline-flex min-h-11 items-center underline"
+                          href={{
+                            query: { tab: "orders", cost: order.id, snapshot: e.calculation_id },
+                          }}
+                        >
+                          Снимок расчёта
+                        </Link>
+                      )}
                       <strong>
                         {e.kind === "reschedule"
                           ? "Дата перенесена"
@@ -632,6 +666,14 @@ export async function Workshop({
           page={page}
           params={params}
           zone={zone}
+        />
+      ) : params.cost ? (
+        <OrderCosting
+          id={params.cost}
+          seller={seller}
+          item={params.item}
+          snapshot={params.snapshot}
+          page={page}
         />
       ) : params.repeat || params.repeatClient ? (
         <RepeatOrder

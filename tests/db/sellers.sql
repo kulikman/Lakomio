@@ -92,3 +92,4 @@ rollback;
 \ir tasks.sql
 \ir repeat_calendar.sql
 \ir reschedule.sql
+\ir order_costing.sql

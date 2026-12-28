@@ -17,6 +17,8 @@ import { externalCustomerSchema, manualOrderSchema } from "./lib/manual-order";
 import { taskSchema } from "./lib/tasks";
 import { bookingMessages, calendarSchema, repeatSchema } from "./lib/calendar";
 import { rescheduleMessages, rescheduleSchema } from "./lib/reschedule";
+import { calculateOrder, costingFormSchema, costingInputSchema } from "./lib/order-costing";
+import { rubles } from "./lib/practice-pricing";
 
 const messages: Record<string, string> = {
   missing: "Проверьте доступ и обновите страницу.",
@@ -37,6 +39,9 @@ const messages: Record<string, string> = {
   closed: bookingMessages.closed!,
   too_soon: bookingMessages.too_soon!,
   week_full: bookingMessages.week_full!,
+  calculation_required: "Цена связана с рецептом. Измените её через расчёт заказа.",
+  recipe_stale:
+    "Рецепт или закупочные цены изменились. Обновите исходный рецепт и проверьте расчёт.",
 };
 function result(code: string | null) {
   const ok = code === "ok";
@@ -59,6 +64,101 @@ export async function workshopAction(form: FormData) {
   if (shop?.status !== "verified") return result("missing");
   const db = await createClient();
   const action = form.get("op");
+  if (action === "order_calculation") {
+    const parsed = costingFormSchema.safeParse(Object.fromEntries(form));
+    const expected = String(form.get("recipe") ?? "");
+    if (!parsed.success || form.get("reviewed") !== "on" || expected.length > 200000)
+      return { ok: false, message: "Проверьте вес, расходы, труд, скидку и условия предложения." };
+    const p = parsed.data;
+    const finish = () => {
+      result("ok");
+      return {
+        ok: true,
+        message: "Расчёт и предложение сохранены. Передайте условия клиенту.",
+        href: `/seller/cabinet?tab=orders&order=${p.id}`,
+      } as const;
+    };
+    let previous;
+    try {
+      previous = recipeSchema.safeParse(JSON.parse(expected));
+    } catch {
+      return result("invalid");
+    }
+    if (!previous.success) return result("invalid");
+    const input = costingInputSchema.parse(p);
+    const prior = await db
+      .from("order_calculations")
+      .select("inquiry_id,product_id,work_version,input,recipe,note")
+      .eq("seller_id", shop.id)
+      .eq("submission_id", p.submission)
+      .maybeSingle();
+    if (prior.error) return result(null);
+    if (prior.data) {
+      const old = prior.data;
+      const oldRecipe = recipeSchema.safeParse(old.recipe);
+      const oldInput = costingInputSchema.safeParse(old.input);
+      if (
+        old.inquiry_id !== p.id ||
+        old.product_id !== p.item ||
+        old.work_version !== p.version ||
+        old.note !== p.note ||
+        !oldRecipe.success ||
+        !oldInput.success ||
+        JSON.stringify(oldInput.data) !== JSON.stringify(input) ||
+        JSON.stringify(oldRecipe.data) !== JSON.stringify(previous.data)
+      )
+        return result("invalid");
+      return finish();
+    }
+    const [item, saved] = await Promise.all([
+      db.rpc("my_items", {}).eq("id", p.item).maybeSingle(),
+      db.rpc("my_recipe", { p_item: p.item }),
+    ]);
+    if (item.error || saved.error) return result(null);
+    if (!item.data || item.data.status === "archived") return result("missing");
+    const recipe = recipeSchema.safeParse(saved.data);
+    if (
+      !recipe.success ||
+      !previous.success ||
+      JSON.stringify(previous.data) !== JSON.stringify(recipe.data)
+    )
+      return result("recipe_stale");
+    const calculation = calculateOrder(recipe.data, input);
+    if (!calculation)
+      return {
+        ok: false,
+        message:
+          "Проверьте рецепт, выход партии и закупочные цены. Расчёт выходит за допустимые пределы или неполон.",
+      };
+    if (calculation.price === null)
+      return {
+        ok: false,
+        message: `Цена после скидки не может быть ниже ${rubles(calculation.minimum)} — расходов и труда.`,
+      };
+    // The browser supplies inputs only. Costs and the private recipe come from owner-scoped reads.
+    const source = { ...(saved.data as Record<string, import("@/types/database").Json>) };
+    delete source.confirmed;
+    const { data, error } = await createAdminClient().rpc("save_order_calculation", {
+      p_actor: actor.id,
+      p_id: p.id,
+      p_item: p.item,
+      p_version: p.version,
+      p_token: p.submission,
+      p_recipe: source,
+      p_input: input,
+      p_snapshot: { title: item.data.title, recipe: recipe.data, input, result: calculation },
+      p_note: p.note,
+      p_minimum: calculation.minimum,
+      p_price: calculation.price,
+    });
+    if (error)
+      return {
+        ok: false,
+        message: "Ответ не получен. Проверьте заказ или повторите сохранение с теми же данными.",
+      };
+    if (data !== "ok") return result(data);
+    return finish();
+  }
   if (action === "reschedule") {
     const token = z.uuid().safeParse(form.get("submission"));
     const { data: city } = await db
@@ -431,6 +531,7 @@ export async function workshopAction(form: FormData) {
       p_to: to.data,
       p_note: note,
       p_price: to.data === "quoted" ? (price.data ?? null) : null,
+      p_version: z.coerce.number().int().positive().safeParse(form.get("version")).data ?? null,
     });
     return result(data);
   }

@@ -77,6 +77,26 @@ type Table<
 export type Database = {
   public: {
     Tables: {
+      order_calculations: Table<
+        {
+          id: string;
+          seller_id: string;
+          inquiry_id: string;
+          product_id: string | null;
+          actor: string | null;
+          submission_id: string;
+          work_version: number;
+          recipe: Json;
+          input: Json;
+          snapshot: Json;
+          note: string;
+          minimum_kopecks: number;
+          price_kopecks: number;
+          created_at: string;
+        },
+        never,
+        never
+      >;
       workshop_calendar: Table<
         {
           seller_id: string;
@@ -147,6 +167,7 @@ export type Database = {
       >;
       order_events: Table<
         {
+          calculation_id: string | null;
           id: number;
           inquiry_id: string;
           actor: string | null;
@@ -166,6 +187,7 @@ export type Database = {
       >;
       inquiries: Table<
         {
+          calculation_id: string | null;
           id: string;
           seller_id: string;
           customer_id: string | null;
@@ -553,6 +575,31 @@ export type Database = {
         Returns: boolean;
       };
       my_recipe: { Args: { p_item: string }; Returns: Json };
+      costing_recipes: {
+        Args: Record<never, never>;
+        Returns: {
+          id: string;
+          title: string;
+          weight_grams: number | null;
+          price_kopecks: number;
+        }[];
+      };
+      save_order_calculation: {
+        Args: {
+          p_actor: string;
+          p_id: string;
+          p_item: string;
+          p_version: number;
+          p_token: string;
+          p_recipe: Json;
+          p_input: Json;
+          p_snapshot: Json;
+          p_note: string;
+          p_minimum: number;
+          p_price: number;
+        };
+        Returns: string;
+      };
       save_recipe: {
         Args: {
           p_actor: string;
@@ -596,6 +643,7 @@ export type Database = {
         Args: {
           p_id: string;
           p_from: WorkStatus;
+          p_version?: number | null;
           p_to: WorkStatus;
           p_price: number | null;
           p_note: string | null;
