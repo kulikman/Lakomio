@@ -6,10 +6,21 @@ import { createClient } from "@/lib/supabase/server";
 import { priceUnit, purchaseQuote, quantityText, units } from "../lib/purchase";
 import { rubles } from "../lib/practice-pricing";
 import { StocktakeForm } from "./material-count-fields";
+import { ShoppingList } from "./shopping-list";
+import { shoppingPeriod } from "../lib/shopping-list";
 import { PurchaseForm } from "./purchase-form";
-import { panel, primary, quiet } from "./work-styles";
+import { field, panel, primary, quiet } from "./work-styles";
 
-type Props = { today: string; zone: string; page: number; view?: string; receipt?: string };
+type Props = {
+  today: string;
+  zone: string;
+  page: number;
+  view?: string;
+  from?: string;
+  to?: string;
+  received?: string;
+  receipt?: string;
+};
 const link = (purchases?: string, receipt?: string, page?: number) => ({
   query: { tab: "materials", purchases, receipt, page },
 });
@@ -66,7 +77,7 @@ function Pager({
     </div>
   );
 }
-export async function Purchases({ today, zone, page, view, receipt }: Props) {
+export async function Purchases({ today, zone, page, view, receipt, from, to, received }: Props) {
   const db = await createClient();
   const start = (page - 1) * 20;
   if (receipt) {
@@ -175,12 +186,84 @@ export async function Purchases({ today, zone, page, view, receipt }: Props) {
         <StocktakeForm />
       </section>
     );
+  if (view === "plan") {
+    const period = shoppingPeriod(today, from, to);
+    const plan = period
+      ? await db.rpc("shopping_plan", { p_from: period.from, p_to: period.to })
+      : null;
+    if (plan?.error) throw new Error("Не удалось загрузить список покупок.");
+    return (
+      <section className="space-y-4">
+        <Link className={quiet} href={link()}>
+          ← К закупкам
+        </Link>
+        <h2 className="text-2xl font-bold">Что докупить</h2>
+        <form method="get" action="/seller/cabinet" className="flex flex-wrap items-end gap-3">
+          <input type="hidden" name="tab" value="materials" />
+          <input type="hidden" name="purchases" value="plan" />
+          <label className="min-w-0">
+            Выдачи с
+            <input
+              className={field}
+              type="date"
+              name="from"
+              defaultValue={from ?? period?.from ?? today}
+              required
+            />
+          </label>
+          <label className="min-w-0">
+            Выдачи по
+            <input
+              className={field}
+              type="date"
+              name="to"
+              defaultValue={to ?? period?.to ?? today}
+              required
+            />
+          </label>
+          <button className={primary}>Показать список</button>
+        </form>
+        {!period ? (
+          <p role="alert">
+            Укажите существующие даты. Конец периода должен быть в день начала или позже.
+          </p>
+        ) : (
+          plan?.data && (
+            <>
+              <p>
+                В списке подтверждённые заказы и заказы в работе до списания. Ориентир — дата
+                выдачи. Срок покупки можно сдвинуть на несколько дней раньше. Учтены резервы и
+                очередь подтверждения, в том числе за пределами периода.
+              </p>
+              {z.uuid().safeParse(received).success && (
+                <p role="status">
+                  Приёмка записана.{" "}
+                  <Link className="underline" href={link(undefined, received)}>
+                    Открыть запись покупки
+                  </Link>
+                </p>
+              )}
+              <ShoppingList
+                key={period.from + period.to}
+                plan={plan.data}
+                today={today}
+                period={period}
+              />
+            </>
+          )
+        )}
+      </section>
+    );
+  }
   const movements = view === "movements";
   const journal = view === "journal";
   const common = (
     <>
       <h2 className="text-2xl font-bold">Закупки</h2>
       <div className="flex flex-wrap gap-2">
+        <Link className={quiet} href={link("plan")}>
+          Что докупить
+        </Link>
         <Link className={primary} href={link("new")}>
           Добавить покупку
         </Link>

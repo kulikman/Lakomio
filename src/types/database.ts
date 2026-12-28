@@ -84,6 +84,39 @@ export type PurchaseRevision = {
   reason: string;
   quantity100: number;
 };
+export type ShoppingPlan = {
+  orders: {
+    id: string;
+    label: string;
+    day: string;
+    missing: boolean;
+    packaging_unknown: boolean;
+  }[];
+  materials: {
+    kind: PurchaseRevision["kind"];
+    name: string;
+    unit: "g" | "pc";
+    stock100: string | null;
+    pack: Pick<
+      PurchaseRevision,
+      | "bought_on"
+      | "pack_unit"
+      | "pack_size100"
+      | "packs"
+      | "amount_kopecks"
+      | "supplier"
+      | "receipt_id"
+    > | null;
+    days: {
+      day: string;
+      need100: string;
+      held100: string;
+      short100: string;
+      other100: string;
+      orders: string[];
+    }[];
+  }[];
+};
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 export type AppRole = "buyer" | "seller" | "support" | "moderator" | "finance" | "admin";
 export type SellerStatus = "pending" | "verified" | "rejected" | "suspended";
@@ -506,6 +539,7 @@ export type Database = {
         Args: { p_token: string; p_order: string; p_lines: Json };
         Returns: string;
       };
+      shopping_plan: { Args: { p_from: string; p_to: string }; Returns: ShoppingPlan };
       order_material_needs: {
         Args: { p_order: string };
         Returns: {

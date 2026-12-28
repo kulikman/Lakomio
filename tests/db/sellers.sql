@@ -96,3 +96,4 @@ rollback;
 \ir purchases.sql
 \ir order_materials.sql
 \ir material_consumption.sql
+\ir shopping_plan.sql

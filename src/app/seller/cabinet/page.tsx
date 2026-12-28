@@ -36,6 +36,9 @@ export default async function SellerCabinetPage({
     month?: string;
     tab?: string;
     purchases?: string;
+    from?: string;
+    to?: string;
+    received?: string;
     receipt?: string;
     client?: string;
     kind?: string;

@@ -38,6 +38,9 @@ type Params = {
   day?: string;
   tab?: string;
   purchases?: string;
+  from?: string;
+  to?: string;
+  received?: string;
   receipt?: string;
   month?: string;
   client?: string;
@@ -664,6 +667,9 @@ export async function Workshop({
           today={today}
           zone={zone}
           page={page}
+          from={params.from}
+          to={params.to}
+          received={params.received}
           view={params.purchases}
           receipt={params.receipt}
         />

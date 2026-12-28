@@ -1,5 +1,7 @@
 "use server";
 
+import { shoppingAdvance } from "./lib/shopping-list";
+
 import { recipeSchema, summarizeRecipe } from "./lib/recipe";
 import { materialQuantity } from "./lib/material-count";
 import { randomUUID } from "node:crypto";
@@ -191,6 +193,16 @@ export async function workshopAction(form: FormData) {
       };
     if (data !== "ok") return result(data);
     revalidatePath("/seller/cabinet");
+    const from = z.iso.date().safeParse(form.get("planFrom"));
+    const to = z.iso.date().safeParse(form.get("planTo"));
+    if (!p.receipt && from.success && to.success && from.data <= to.data) {
+      const advance = shoppingAdvance(form.get("advance"));
+      return {
+        ok: true,
+        message: "Приёмка записана",
+        href: `/seller/cabinet?tab=materials&purchases=plan&from=${from.data}&to=${to.data}${advance ? `&advance=${advance}` : ""}&received=${p.submission}` as const,
+      };
+    }
     return {
       ok: true,
       message: "Покупка записана",

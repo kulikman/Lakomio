@@ -1,3 +1,4 @@
+import { checkShoppingList } from "./shopping-list-flow.mjs";
 import { checkOrderMaterials } from "./order-materials-flow.mjs";
 import { checkPurchases } from "./purchase-flow.mjs";
 import assert from "node:assert/strict";
@@ -112,6 +113,7 @@ const functions = new Set([
   "admin_inquiry",
 ]);
 const commands = new Set([
+  "shopping_plan",
   "save_recipe",
   "record_purchase",
   "count_material",
@@ -1646,6 +1648,23 @@ try {
       shot,
       loseReply: () => {
         loseStockReply = "use_order_materials";
+      },
+    });
+    await checkShoppingList({
+      rows,
+      owner,
+      quote,
+      page,
+      app,
+      width,
+      dateAt,
+      addOrder,
+      rpc,
+      quoteArgs,
+      shot,
+      otherContext,
+      loseReply: () => {
+        losePurchaseResponse = true;
       },
     });
     console.log(
