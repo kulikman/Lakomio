@@ -15,6 +15,7 @@ export async function checkOrderMaterials({
   quote,
   owner,
   quoteArgs,
+  loseReply,
   shot,
 }) {
   const ids = [],
@@ -108,7 +109,31 @@ export async function checkOrderMaterials({
   await shot("materials-released", second);
   await second.getByRole("button", { name: "Начать работу", exact: true }).tap();
   await amount(second, "Мука", "К началу работы", "1000г");
+  await second.getByText("Списать по рецепту", { exact: true }).tap();
+  const flour = second.getByRole("group", { name: "Мука · г", exact: true });
+  const box = second.getByRole("group", { name: "Коробка 20 × 20 · шт.", exact: true });
+  const post = second.getByRole("button", { name: "Записать фактический расход" });
+  await post.tap();
+  await expect(second.getByRole("alert").filter({ hasText: "Запаса не хватает" })).toBeVisible();
+  await flour.getByLabel("На изделие").fill("900");
+  await flour.getByLabel("Потери").fill("20");
+  await box.getByLabel("На изделие").fill("1");
+  await expect(flour.getByText("Всего к списанию 920 г")).toBeVisible();
+  await expect(second.getByRole("alert").filter({ hasText: "Запаса не хватает" })).toHaveCount(0);
+  await shot("materials-use", second);
+  loseReply();
+  await post.tap();
+  await expect(second.getByRole("alert").filter({ hasText: "Ответ не получен" })).toBeVisible();
+  await post.tap();
+  await expect(second.getByRole("heading", { name: "Фактический расход записан" })).toBeVisible();
+  await second.reload();
+  await expect(second.getByText("На изделие 900 г · потери 20 г")).toBeVisible();
+  const shelf = () =>
+    rows("select quantity100 from public.purchase_stock() where name='Мука'", owner);
+  assert.deepEqual(await shelf(), [{ quantity100: "8000" }]);
   await cancel(second);
+  await expect(second.getByText("На изделие 900 г · потери 20 г")).toBeVisible();
+  assert.deepEqual(await shelf(), [{ quantity100: "8000" }]);
   await amount(second, "Мука", "К началу работы", "1000г");
   await shot("materials-after-production", second);
   const stranger = await otherContext.request.get(

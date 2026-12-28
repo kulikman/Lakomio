@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 export function WorkForm({
   children,
   reset = false,
+  clearErrorOnEdit = false,
   className = "",
 }: {
   children: React.ReactNode;
   reset?: boolean;
+  clearErrorOnEdit?: boolean;
   className?: string;
 }) {
   const router = useRouter();
@@ -19,6 +21,7 @@ export function WorkForm({
   return (
     <form
       method="post"
+      onChange={clearErrorOnEdit && status && !status.ok ? () => set(null) : undefined}
       className={className}
       onSubmit={(event) => {
         event.preventDefault();
@@ -37,7 +40,9 @@ export function WorkForm({
             "vacation_create",
           ].includes(String(data.get("op"))) &&
             !data.has("id")) ||
-          ["reschedule", "order_calculation", "purchase"].includes(String(data.get("op")))
+          ["reschedule", "order_calculation", "purchase", "stocktake", "material_use"].includes(
+            String(data.get("op"))
+          )
         ) {
           const key = JSON.stringify(Array.from(data.entries()));
           if (draft.current?.key !== key) draft.current = { key, token: crypto.randomUUID() };

@@ -63,7 +63,7 @@ const rows = async (query, actor) =>
 const rpc = (name, args, actor = owner) =>
   scalar(
     `public.${name}(${Object.entries(args)
-      .map(([key, value]) => `${key}=>${quote(value)}`)
+      .map(([key, value]) => `${key}=>${quote(key === "p_lines" ? JSON.stringify(value) : value)}`)
       .join(",")})`,
     actor
   );
@@ -114,6 +114,8 @@ const functions = new Set([
 const commands = new Set([
   "save_recipe",
   "record_purchase",
+  "count_material",
+  "use_order_materials",
   "save_order_calculation",
   "my_recipe",
   "save_external_customer",
@@ -134,6 +136,7 @@ const commands = new Set([
 ]);
 const tables = new Set([
   "purchase_revisions",
+  "material_movements",
   "user_roles",
   "user_consents",
   "cities",
@@ -218,6 +221,7 @@ const filteredQuery = (base, search) => {
   return query;
 };
 let losePurchaseResponse = false;
+let loseStockReply;
 let loseCreateResponse = false;
 let loseTaskResponse = false;
 let loseRepeatResponse = false;
@@ -274,6 +278,10 @@ const api = createServer(async (req, res) => {
           "root"
         );
         return send({ message: "calculation reply lost after commit and source changed" }, 400);
+      }
+      if (name === loseStockReply && result === "ok") {
+        loseStockReply = undefined;
+        return send({ message: "stock reply lost after commit" }, 400);
       }
       if (name === "record_purchase" && losePurchaseResponse && result === "ok") {
         losePurchaseResponse = false;
@@ -445,6 +453,9 @@ try {
       rpc,
       scalar,
       quote,
+      loseStockReply: () => {
+        loseStockReply = "count_material";
+      },
       loseReply: () => {
         losePurchaseResponse = true;
       },
@@ -1633,6 +1644,9 @@ try {
       owner,
       quoteArgs,
       shot,
+      loseReply: () => {
+        loseStockReply = "use_order_materials";
+      },
     });
     console.log(
       `Order costing, server floor, stale recipe/device, lost reply, history, privacy and handover passed at ${width}px`

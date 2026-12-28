@@ -1,3 +1,6 @@
+import { WorkForm } from "./work-form";
+import { primary } from "./work-styles";
+import { ConsumptionFields } from "./material-count-fields";
 import { createClient } from "@/lib/supabase/server";
 import type { WorkStatus } from "@/types/database";
 import { quantityText, units } from "../lib/purchase";
@@ -17,12 +20,19 @@ export async function OrderMaterials({
   const inKitchen = started || ["in_production", "ready", "completed"].includes(stage);
   const planning = !cancelled && !inKitchen;
   const db = await createClient();
-  const balance =
-    calculated && (planning || inKitchen)
-      ? await db.rpc("order_material_needs", { p_order: id })
-      : null;
-  if (balance?.error) throw new Error("Не удалось получить потребность заказа");
+  const [balance, consumption] = await Promise.all([
+    calculated && (planning || inKitchen) ? db.rpc("order_material_needs", { p_order: id }) : null,
+    calculated && inKitchen
+      ? db
+          .from("material_movements")
+          .select("kind,name,base_unit,used100,loss100")
+          .eq("inquiry_id", id)
+          .order("id")
+      : null,
+  ]);
+  if (balance?.error || consumption?.error) throw new Error("Не удалось получить материалы заказа");
   const rows = balance?.data ?? [];
+  const posted = consumption?.data ?? [];
   return (
     <section aria-label="Потребность по рецепту" className="bg-muted my-4 space-y-3 rounded-xl p-3">
       <h4 className="font-bold">Потребность по рецепту</h4>
@@ -33,11 +43,13 @@ export async function OrderMaterials({
       ) : (
         <>
           <p className="text-sm">
-            {inKitchen
-              ? "Зафиксировано к началу приготовления. Эта часть запаса остаётся за заказом."
-              : stage === "confirmed"
-                ? "Доступная часть запаса зарезервирована. Новые закупки пополняют резерв в порядке подтверждения заказов."
-                : "Пока это прогноз. При подтверждении доступный запас будет зарезервирован за заказом."}
+            {posted.length
+              ? "Списание учтено на складе. Неиспользованная часть резерва освободилась."
+              : inKitchen
+                ? "Зафиксировано к началу приготовления. Эта часть запаса остаётся за заказом."
+                : stage === "confirmed"
+                  ? "Доступная часть запаса зарезервирована. Новые закупки пополняют резерв в порядке подтверждения заказов."
+                  : "Пока это прогноз. При подтверждении доступный запас будет зарезервирован за заказом."}
           </p>
           <ul className="grid gap-3 sm:grid-cols-2">
             {rows.map((r) => {
@@ -75,13 +87,55 @@ export async function OrderMaterials({
                   </dl>
                   {planning && !r.stock_known && (
                     <p className="text-muted-foreground text-sm">
-                      В закупках нет такой позиции в этой единице. Проверьте запас перед покупкой.
+                      На складе нет такой позиции в этой единице. Проверьте запас перед покупкой.
                     </p>
                   )}
                 </li>
               );
             })}
           </ul>
+          {posted.length > 0 ? (
+            <section aria-label="Фактический расход" className="space-y-2">
+              <h5 className="font-bold">Фактический расход записан</h5>
+              {posted.map((r) => (
+                <div key={JSON.stringify([r.kind, r.name])} className="text-sm wrap-anywhere">
+                  <p className="font-bold">{r.name}</p>
+                  <p>
+                    На изделие {quantityText(r.used100)} {units[r.base_unit]} · потери{" "}
+                    {quantityText(r.loss100)} {units[r.base_unit]}
+                  </p>
+                </div>
+              ))}
+            </section>
+          ) : (
+            inKitchen &&
+            rows.length > 0 && (
+              <details>
+                <summary className="cursor-pointer py-2 font-bold">Списать по рецепту</summary>
+                <WorkForm clearErrorOnEdit>
+                  <div className="space-y-4">
+                    <input type="hidden" name="op" value="material_use" />
+                    <input type="hidden" name="id" value={id} />
+                    <p className="text-sm">
+                      Укажите, сколько ушло в изделие и сколько потеряли. Если позицию не
+                      использовали, введите 0. После сохранения остатки обновятся, а лишний резерв
+                      освободится.
+                    </p>
+                    {rows.map((r) => (
+                      <ConsumptionFields
+                        key={JSON.stringify([r.kind, r.name])}
+                        name={r.name}
+                        kind={r.kind}
+                        unit={r.base_unit}
+                        need100={r.need100}
+                      />
+                    ))}
+                    <button className={primary}>Записать фактический расход</button>
+                  </div>
+                </WorkForm>
+              </details>
+            )
+          )}
           {!rows.some((r) => r.kind === "packaging") && (
             <p className="text-sm">Количество упаковки в снимке не указано.</p>
           )}

@@ -1,6 +1,7 @@
 "use server";
 
 import { recipeSchema, summarizeRecipe } from "./lib/recipe";
+import { materialQuantity } from "./lib/material-count";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -65,6 +66,102 @@ export async function workshopAction(form: FormData) {
   if (shop?.status !== "verified") return result("missing");
   const db = await createClient();
   const action = form.get("op");
+  if (action === "stocktake" || action === "material_use") {
+    const token = z.uuid().safeParse(form.get("submission"));
+    if (!token.success) return result("invalid");
+    let saved;
+    if (action === "stocktake") {
+      const input = z
+        .object({
+          kind: z.enum(["ingredient", "packaging"]),
+          unit: z.enum(["g", "ml", "pc"]),
+          name: z.string().trim().min(1).max(100),
+          counted: z.string(),
+          reason: z.string().trim().min(1).max(300),
+          before: z
+            .string()
+            .regex(/^(0|[1-9]\d{0,39})$/)
+            .optional(),
+        })
+        .safeParse(Object.fromEntries(form));
+      if (!input.success)
+        return { ok: false, message: "Проверьте позицию, количество и причину пересчёта." };
+      const p = input.data;
+      const counted = materialQuantity(p.counted, p.unit);
+      if (counted === null)
+        return {
+          ok: false,
+          message: "Введите количество в выбранных единицах. Штуки указываются целыми.",
+        };
+      saved = await db.rpc("count_material", {
+        p_token: token.data,
+        p_kind: p.kind,
+        p_name: p.name,
+        p_unit: p.unit,
+        p_before: p.before ?? null,
+        p_actual: counted,
+        p_reason: p.reason,
+      });
+    } else {
+      const id = z.uuid().safeParse(form.get("id"));
+      const names = form.getAll("materialName"),
+        kinds = form.getAll("materialKind"),
+        used = form.getAll("used"),
+        loss = form.getAll("loss");
+      if (
+        !id.success ||
+        !names.length ||
+        names.length > 60 ||
+        [kinds, used, loss].some((values) => values.length !== names.length)
+      )
+        return result("invalid");
+      const lines = [];
+      for (const [i, name] of names.entries()) {
+        const kind = kinds[i];
+        if (typeof name !== "string" || (kind !== "ingredient" && kind !== "packaging"))
+          return result("invalid");
+        const unit = kind === "ingredient" ? "g" : "pc";
+        const used100 = materialQuantity(String(used[i]), unit),
+          loss100 = materialQuantity(String(loss[i]), unit);
+        if (used100 === null || loss100 === null)
+          return { ok: false, message: `Проверьте расход и потери для позиции «${name}».` };
+        lines.push({ name, kind, used100, loss100 });
+      }
+      saved = await db.rpc("use_order_materials", {
+        p_token: token.data,
+        p_order: id.data,
+        p_lines: lines,
+      });
+    }
+    if (saved.error)
+      return { ok: false, message: "Ответ не получен. Повторите сохранение с теми же данными." };
+    if (saved.data === "stale")
+      return {
+        ok: false,
+        message: form.has("before")
+          ? "Остаток уже изменился. Обновите страницу и сверьте новое количество."
+          : "Позиция уже есть на складе. Вернитесь к остаткам и выберите «Инвентаризация» в её карточке.",
+      };
+    if (saved.data === "shortage")
+      return {
+        ok: false,
+        message:
+          "Запаса не хватает с учётом других заказов. Проверьте расход, поступления и фактический остаток.",
+      };
+    if (saved.data === "posted") {
+      revalidatePath("/seller/cabinet");
+      return { ok: false, message: "Расход по заказу уже записан. Откройте историю списания." };
+    }
+    if (saved.data !== "ok") return result(saved.data);
+    revalidatePath("/seller/cabinet");
+    return action === "stocktake"
+      ? {
+          ok: true,
+          message: "Пересчёт сохранён",
+          href: "/seller/cabinet?tab=materials&purchases=movements" as const,
+        }
+      : { ok: true, message: "Расход записан" };
+  }
   if (action === "purchase") {
     const input = purchaseSchema.safeParse(Object.fromEntries(form));
     if (!input.success)

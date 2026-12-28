@@ -48,6 +48,23 @@ export type WorkDay = {
   override_slots: number | null;
   override_version: number;
 };
+export type MaterialMovement = {
+  id: number;
+  seller_id: string;
+  inquiry_id: string | null;
+  submission_id: string;
+  actor: string | null;
+  recorded_at: string;
+  kind: "ingredient" | "packaging";
+  name: string;
+  material_key: string;
+  base_unit: "g" | "ml" | "pc";
+  before100: string;
+  after100: string;
+  used100: string;
+  loss100: string;
+  reason: string;
+};
 export type PurchaseRevision = {
   seller_id: string;
   receipt_id: string;
@@ -61,6 +78,7 @@ export type PurchaseRevision = {
   supplier: string;
   packs: number;
   pack_unit: "g" | "kg" | "ml" | "l" | "pc";
+  stock_sequence: number | null;
   pack_size100: number;
   amount_kopecks: number;
   reason: string;
@@ -95,6 +113,7 @@ type Table<
 export type Database = {
   public: {
     Tables: {
+      material_movements: Table<MaterialMovement, never, never>;
       purchase_revisions: Table<PurchaseRevision, never, never>;
       order_calculations: Table<
         {
@@ -471,6 +490,22 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      count_material: {
+        Args: {
+          p_token: string;
+          p_kind: string;
+          p_name: string;
+          p_unit: string;
+          p_before: string | null;
+          p_actual: string;
+          p_reason: string;
+        };
+        Returns: string;
+      };
+      use_order_materials: {
+        Args: { p_token: string; p_order: string; p_lines: Json };
+        Returns: string;
+      };
       order_material_needs: {
         Args: { p_order: string };
         Returns: {
@@ -493,7 +528,7 @@ export type Database = {
           kind: "ingredient" | "packaging";
           base_unit: "g" | "ml" | "pc";
           quantity100: string;
-          unit_kopecks: number;
+          unit_kopecks: number | null;
         }[];
       };
       record_purchase: {

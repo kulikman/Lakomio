@@ -95,3 +95,4 @@ rollback;
 \ir order_costing.sql
 \ir purchases.sql
 \ir order_materials.sql
+\ir material_consumption.sql

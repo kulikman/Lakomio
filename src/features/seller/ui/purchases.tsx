@@ -5,6 +5,7 @@ import type { PurchaseRevision } from "@/types/database";
 import { createClient } from "@/lib/supabase/server";
 import { priceUnit, purchaseQuote, quantityText, units } from "../lib/purchase";
 import { rubles } from "../lib/practice-pricing";
+import { StocktakeForm } from "./material-count-fields";
 import { PurchaseForm } from "./purchase-form";
 import { panel, primary, quiet } from "./work-styles";
 
@@ -160,6 +161,21 @@ export async function Purchases({ today, zone, page, view, receipt }: Props) {
         <PurchaseForm today={today} />
       </section>
     );
+  if (view === "initial")
+    return (
+      <section className="space-y-4">
+        <Link className={quiet} href={link()}>
+          ← К остаткам
+        </Link>
+        <h2 className="text-2xl font-bold">Начальный остаток</h2>
+        <p>
+          Добавьте позицию, которая уже есть в мастерской. Для учтённой позиции откройте
+          «Инвентаризация» в её карточке.
+        </p>
+        <StocktakeForm />
+      </section>
+    );
+  const movements = view === "movements";
   const journal = view === "journal";
   const common = (
     <>
@@ -168,15 +184,71 @@ export async function Purchases({ today, zone, page, view, receipt }: Props) {
         <Link className={primary} href={link("new")}>
           Добавить покупку
         </Link>
-        <Link className={quiet} aria-current={!journal ? "page" : undefined} href={link()}>
+        <Link
+          className={quiet}
+          aria-current={!journal && !movements ? "page" : undefined}
+          href={link()}
+        >
           Остатки
         </Link>
         <Link className={quiet} aria-current={journal ? "page" : undefined} href={link("journal")}>
           Журнал покупок
         </Link>
+        <Link className={quiet} href={link("initial")}>
+          Ввести начальный остаток
+        </Link>
+        <Link
+          className={quiet}
+          href={link("movements")}
+          aria-current={movements ? "page" : undefined}
+        >
+          История склада
+        </Link>
       </div>
     </>
   );
+  if (movements) {
+    const history = await db
+      .from("material_movements")
+      .select("*")
+      .order("id", { ascending: false })
+      .range(start, start + 20);
+    if (history.error) throw new Error("Не удалось получить историю склада");
+    return (
+      <section className="space-y-4">
+        {common}
+        <h3 className="text-xl font-bold">История склада</h3>
+        {!history.data.length && <p>Пока нет пересчётов и списаний.</p>}
+        {history.data.slice(0, 20).map((m) => (
+          <article key={m.id} className={panel + " space-y-2 wrap-anywhere"}>
+            <h4 className="font-bold">{m.name}</h4>
+            <p>
+              {m.inquiry_id ? "Списание по заказу" : "Инвентаризация"} ·{" "}
+              {new Date(m.recorded_at).toLocaleString("ru-RU", { timeZone: zone })}
+            </p>
+            <p>
+              Было {quantityText(m.before100)} {units[m.base_unit]} · стало{" "}
+              {quantityText(m.after100)} {units[m.base_unit]}
+            </p>
+            {m.inquiry_id ? (
+              <>
+                <p>
+                  На изделие {quantityText(m.used100)} {units[m.base_unit]} · потери{" "}
+                  {quantityText(m.loss100)} {units[m.base_unit]}
+                </p>
+                <Link className={quiet} href={{ query: { tab: "orders", order: m.inquiry_id } }}>
+                  Открыть заказ
+                </Link>
+              </>
+            ) : (
+              <p>{m.reason}</p>
+            )}
+          </article>
+        ))}
+        <Pager page={page} more={history.data.length > 20} view={view} />
+      </section>
+    );
+  }
   if (journal) {
     const list = await db
       .rpc("purchase_receipts", {})
@@ -217,12 +289,15 @@ export async function Purchases({ today, zone, page, view, receipt }: Props) {
   return (
     <section className="space-y-4">
       {common}
-      <h3 className="text-xl font-bold">Остатки по закупкам</h3>
+      <h3 className="text-xl font-bold">Остатки в мастерской</h3>
       <p>
-        Здесь учтены записанные покупки с исправлениями. Расход на приготовление пока не вычитается.
+        На полке учтены покупки, инвентаризация и фактический расход. Зарезервированные материалы
+        входят в этот остаток. Перед пересчётом запишите уже использованное в заказах.
       </p>
       {!stock.data.length && (
-        <p className={panel}>Добавьте первую покупку, чтобы увидеть количество и среднюю цену.</p>
+        <p className={panel}>
+          Добавьте первую покупку или введите начальный остаток, если запас уже есть на полке.
+        </p>
       )}
       {stock.data.slice(0, 20).map((r) => (
         <article
@@ -234,8 +309,14 @@ export async function Purchases({ today, zone, page, view, receipt }: Props) {
             {category(r.kind)} · {quantityText(r.quantity100)} {units[r.base_unit]}
           </p>
           <p>
-            Средняя цена: {rubles(r.unit_kopecks)} за {priceUnit[r.base_unit]}
+            {r.unit_kopecks === null
+              ? "Закупочная цена пока неизвестна"
+              : `Средняя цена: ${rubles(r.unit_kopecks)} за ${priceUnit[r.base_unit]}`}
           </p>
+          <details className="mt-3">
+            <summary className="cursor-pointer py-2 font-bold">Инвентаризация</summary>
+            <StocktakeForm key={r.quantity100} position={r} />
+          </details>
         </article>
       ))}
       <Pager page={page} more={stock.data.length > 20} />

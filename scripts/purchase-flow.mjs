@@ -15,6 +15,7 @@ export async function checkPurchases({
   scalar,
   quote,
   loseReply,
+  loseStockReply,
 }) {
   await page.goto(app + "/seller/cabinet?tab=orders");
   await page
@@ -38,6 +39,49 @@ export async function checkPurchases({
   await expect(page.getByRole("heading", { name: "История записи" })).toBeVisible();
   await page.getByRole("link", { name: "Посмотреть остатки" }).tap();
   await expect(page.getByRole("article").filter({ hasText: "Масло" })).toContainText("360 г");
+  const butter = page.getByRole("article").filter({ hasText: "Масло" });
+  await butter.getByText("Инвентаризация", { exact: true }).tap();
+  await butter.getByLabel("Фактически на полке").fill("350,5");
+  await butter.getByLabel("Причина пересчёта").fill("Взвесила после разморозки");
+  await expect(butter.getByText("Меньше на 9,5 г")).toBeVisible();
+  await shot("purchase-count");
+  const secondDevice = await context.browser().newContext({
+    storageState: await context.storageState(),
+    viewport: { width, height: 812 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const staleTab = await secondDevice.newPage();
+  await staleTab.goto(page.url());
+  const staleButter = staleTab.getByRole("article").filter({ hasText: "Масло" });
+  await staleButter.getByText("Инвентаризация", { exact: true }).tap();
+  await staleButter.getByLabel("Фактически на полке").fill("355");
+  loseStockReply();
+  const count = butter.getByRole("button", { name: "Сохранить пересчёт" });
+  await count.tap();
+  await expect(butter.getByRole("alert")).toContainText("Ответ не получен");
+  await count.tap();
+  await expect(page.getByRole("heading", { name: "История склада" })).toBeVisible();
+  await expect(
+    page.getByRole("article").filter({ hasText: "Взвесила после разморозки" })
+  ).toHaveCount(1);
+  await expect(page.getByText("Было 360 г · стало 350,5 г")).toBeVisible();
+  await staleButter.getByRole("button", { name: "Сохранить пересчёт" }).tap();
+  await expect(staleButter.getByRole("alert")).toContainText("Остаток уже изменился");
+  await staleTab.reload();
+  await expect(staleButter).toContainText("350,5 г");
+  await secondDevice.close();
+  await page.getByRole("link", { name: "Ввести начальный остаток" }).tap();
+  await page.getByLabel("Название позиции").fill("Сливки");
+  await page.getByLabel("Единица остатка").selectOption("ml");
+  await page.getByLabel("Фактически на полке").fill("500");
+  await page.getByRole("button", { name: "Сохранить пересчёт" }).tap();
+  await expect(page.getByRole("heading", { name: "История склада" })).toBeVisible();
+  await page.getByRole("link", { name: "Остатки", exact: true }).tap();
+  await expect(page.getByRole("article").filter({ hasText: "Сливки" })).toContainText("500 мл");
+  await expect(page.getByRole("article").filter({ hasText: "Сливки" })).toContainText(
+    "цена пока неизвестна"
+  );
   await add.tap();
   await fill("packaging", "Коробка 20 × 20", "1", "50", "1250", "pc");
   await page.getByLabel("Поставщик (необязательно)").fill("Оптовый склад упаковки");
@@ -80,7 +124,7 @@ export async function checkPurchases({
   await expect(old.getByRole("alert").filter({ hasText: "Покупка уже исправлена" })).toBeVisible();
   await second.close();
   await page.getByRole("link", { name: "Посмотреть остатки" }).tap();
-  await expect(page.getByRole("heading", { name: "Остатки по закупкам" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Остатки в мастерской" })).toBeVisible();
   await page.reload();
   const stock = page.getByRole("article").filter({ hasText: "Коробка 20 × 20" });
   await expect(stock).toContainText("40 шт.");
