@@ -45,6 +45,10 @@ type Params = {
   receipt?: string;
   month?: string;
   client?: string;
+  q?: string;
+  segment?: string;
+  days?: string;
+  clientPage?: string;
   kind?: string;
   contact?: string;
   recipe?: string;
@@ -172,6 +176,7 @@ async function Orders({
   today,
   manualCustomer,
   order: orderId,
+  clientQuery,
 }: {
   seller: string;
   receiptHelp: boolean;
@@ -182,6 +187,7 @@ async function Orders({
   today: string;
   manualCustomer?: { id: string; name: string };
   order?: string;
+  clientQuery?: Pick<Params, "q" | "segment" | "days" | "clientPage">;
 }) {
   if (orderId && !z.uuid().safeParse(orderId).success) notFound();
   const rows = await getInbox(seller, page, day, customer, kind, orderId);
@@ -204,7 +210,7 @@ async function Orders({
   const events = history.data;
   const link = (n: number) => ({
     query: customer
-      ? { tab: "clients", client: customer, kind, page: n }
+      ? { ...clientQuery, tab: "clients", client: customer, kind, page: n }
       : day
         ? { tab: "calendar", month: day.slice(0, 7), day, page: n }
         : { tab: "orders", page: n },
@@ -710,6 +716,11 @@ export async function Workshop({
         <Settings />
       ) : tab === "clients" ? (
         <Customers
+          q={params.q}
+          segment={params.segment}
+          days={params.days}
+          returnPage={parsePageParam(params.clientPage)}
+          zone={zone}
           page={page}
           customer={params.client}
           kind={kind}
@@ -719,6 +730,12 @@ export async function Workshop({
                 receiptHelp={receiptHelp}
                 seller={seller}
                 page={page}
+                clientQuery={{
+                  q: params.q,
+                  segment: params.segment,
+                  days: params.days,
+                  clientPage: params.clientPage,
+                }}
                 customer={params.client}
                 kind={kind}
                 today={today}

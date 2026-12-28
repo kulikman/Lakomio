@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { WorkForm } from "./work-form";
 import { field, primary, panel, quiet } from "./work-styles";
+import { customerFilters, customerSearch } from "../lib/customer-search";
 import { ExternalCustomerForm } from "./manual-order-form";
 
 export async function Customers({
@@ -11,13 +12,32 @@ export async function Customers({
   customer,
   history,
   kind = "account",
+  q,
+  segment,
+  days,
+  returnPage = 1,
+  zone,
 }: {
   page: number;
   customer?: string;
   history: React.ReactNode;
   kind?: "account" | "external";
+  q?: string;
+  segment?: string;
+  days?: string;
+  returnPage?: number;
+  zone: string;
 }) {
   const db = await createClient();
+  const filters = customerFilters({ q, segment, days });
+  const base = {
+    tab: "clients",
+    q: filters?.q || undefined,
+    segment: filters?.segment === "all" ? undefined : filters?.segment,
+    days: filters ? String(filters.days) : undefined,
+  };
+  const link = (n: number) => ({ query: { ...base, page: n } });
+
   if (customer) {
     if (!z.uuid().safeParse(customer).success) notFound();
     const { data: card, error } = await db
@@ -29,11 +49,8 @@ export async function Customers({
     if (!card) notFound();
     return (
       <>
-        <Link
-          className="mb-4 inline-block text-sm font-bold underline"
-          href={{ query: { tab: "clients" } }}
-        >
-          ← Все клиенты
+        <Link className="mb-4 inline-block text-sm font-bold underline" href={link(returnPage)}>
+          ← К списку клиентов
         </Link>
         <article className={panel}>
           <h2 className="text-xl font-extrabold wrap-anywhere">{card.name || "Клиент"}</h2>
@@ -116,14 +133,25 @@ export async function Customers({
       </>
     );
   }
-  const { data, error } = await db
-    .rpc("my_customers", {})
-    .order("last_seen", { ascending: false })
-    .order("customer_id")
-    .order("customer_kind")
-    .range((page - 1) * 20, page * 20);
+  let query = db.rpc("my_customers", {});
+  if (filters) {
+    const search = customerSearch(filters.q);
+    if (search) query = query.or(search);
+    const threshold = new Date();
+    threshold.setUTCDate(threshold.getUTCDate() - filters.days);
+    const cutoff = threshold.toISOString();
+    if (filters.segment === "new") query = query.lte("completed", 1).gte("last_seen", cutoff);
+    if (filters.segment === "repeat") query = query.gte("completed", 2).gte("last_seen", cutoff);
+    if (filters.segment === "inactive") query = query.gt("requests", 0).lt("last_seen", cutoff);
+  }
+  const { data, error } = filters
+    ? await query
+        .order("last_seen", { ascending: false })
+        .order("customer_id")
+        .order("customer_kind")
+        .range((page - 1) * 20, page * 20)
+    : { data: [], error: null };
   if (error) throw new Error("Не удалось загрузить клиентов");
-  const link = (n: number) => ({ query: { tab: "clients", page: n } });
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -134,6 +162,66 @@ export async function Customers({
           </a>
         )}
       </div>
+      <form
+        key={JSON.stringify(filters)}
+        method="get"
+        action="/seller/cabinet"
+        className={panel + " space-y-3"}
+        aria-label="Поиск клиентов"
+      >
+        <input type="hidden" name="tab" value="clients" />
+        <label className="block">
+          Имя, телефон или контакт
+          <input
+            className={field}
+            name="q"
+            maxLength={100}
+            defaultValue={filters?.q ?? ""}
+            type="search"
+            placeholder="Например, Анна или +7 999"
+          />
+        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label>
+            Группа клиентов
+            <select className={field} name="segment" defaultValue={filters?.segment ?? "all"}>
+              <option value="all">Все</option>
+              <option value="new">Новые</option>
+              <option value="repeat">Повторные</option>
+              <option value="inactive">Давно не обращались</option>
+            </select>
+          </label>
+          <label>
+            Период, дней
+            <input
+              className={field}
+              type="number"
+              name="days"
+              min={1}
+              max={365}
+              required
+              defaultValue={filters?.days ?? 90}
+            />
+          </label>
+        </div>
+        <p className="text-sm">
+          Новые — до одного выданного заказа, повторные — от двух. Эти группы показывают обращения
+          за выбранный период. «Давно не обращались» — последнее обращение было раньше этого
+          периода. «Все» — вся история.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button className={primary}>Найти</button>
+          <Link className={quiet} href="/seller/cabinet?tab=clients">
+            Сбросить
+          </Link>
+        </div>
+        {(filters?.q || filters?.segment !== "all") && (
+          <p className="text-sm">CSV выгружает всю вашу клиентскую базу.</p>
+        )}
+      </form>
+      {!filters && (
+        <p role="alert">Проверьте поисковый запрос, группу и период от 1 до 365 дней.</p>
+      )}
       <details className={panel}>
         <summary className="cursor-pointer text-lg font-bold">Добавить клиента</summary>
         <p className="my-3 text-sm">
@@ -141,9 +229,11 @@ export async function Customers({
         </p>
         <ExternalCustomerForm />
       </details>
-      {!data.length && (
+      {filters && !data.length && (
         <p className={panel}>
-          На этой странице нет клиентов. Добавьте клиента вручную или дождитесь первого запроса.
+          {filters.q || filters.segment !== "all"
+            ? "Клиенты не найдены. Измените запрос или сбросьте фильтры."
+            : "На этой странице нет клиентов. Добавьте клиента вручную или дождитесь первого запроса."}
         </p>
       )}
       {data.slice(0, 20).map((c) => (
@@ -151,7 +241,12 @@ export async function Customers({
           className={panel + " hover:border-primary block"}
           key={(c.customer_kind ?? "account") + c.customer_id}
           href={{
-            query: { tab: "clients", client: c.customer_id, kind: c.customer_kind ?? "account" },
+            query: {
+              ...base,
+              client: c.customer_id,
+              kind: c.customer_kind ?? "account",
+              clientPage: page,
+            },
           }}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -162,7 +257,7 @@ export async function Customers({
                   ? "Последняя запись"
                   : "Добавлен"
                 : "Последний запрос"}{" "}
-              · {new Date(c.last_seen).toLocaleDateString("ru-RU", { timeZone: "Europe/Moscow" })}
+              · {new Date(c.last_seen).toLocaleDateString("ru-RU", { timeZone: zone })}
             </span>
           </div>
           <p className="text-muted-foreground mt-2 text-xs">

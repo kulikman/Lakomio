@@ -41,6 +41,10 @@ export default async function SellerCabinetPage({
     received?: string;
     receipt?: string;
     client?: string;
+    q?: string;
+    segment?: string;
+    days?: string;
+    clientPage?: string;
     kind?: string;
     contact?: string;
     recipe?: string;

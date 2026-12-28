@@ -1,3 +1,4 @@
+import { checkCustomerSearch } from "./customer-search-flow.mjs";
 import { checkSellerLaunch } from "./seller-launch-flow.mjs";
 import { checkShoppingList } from "./shopping-list-flow.mjs";
 import { checkOrderMaterials } from "./order-materials-flow.mjs";
@@ -115,6 +116,7 @@ const functions = new Set([
   "admin_inquiry",
 ]);
 const commands = new Set([
+  "save_customer",
   "submit_inquiry",
   "save_item",
   "change_item",
@@ -177,6 +179,18 @@ const filteredQuery = (base, search) => {
         .split(",")
         .map((part) => part.split(".").at(-1));
       conditions.push(`(customer_id=${quote(a)} or repeat_customer_id=${quote(b)})`);
+      continue;
+    }
+    if (key === "or" && value.startsWith("(name.imatch.")) {
+      const match =
+        /^\(name\.imatch\.("(?:[^"\\]|\\.)*"),contact\.imatch\.("(?:[^"\\]|\\.)*")(?:,phone\.imatch\.("(?:[^"\\]|\\.)*"))?\)$/.exec(
+          value
+        );
+      assert.ok(match, "unexpected customer search");
+      const terms = ["name", "contact", "phone"].flatMap((column, i) =>
+        match[i + 1] ? [column + " ~* " + quote(JSON.parse(match[i + 1]))] : []
+      );
+      conditions.push("(" + terms.join(" or ") + ")");
       continue;
     }
     if (key === "or") {
@@ -446,7 +460,7 @@ try {
       });
       if (
         process.env.LAKOMIO_AXE_PATH &&
-        /^(launch|today|calendar|repeat|reschedule|cost|purchase|materials)/.test(name)
+        /^(customers|launch|today|calendar|repeat|reschedule|cost|purchase|materials)/.test(name)
       ) {
         await target.addScriptTag({ path: process.env.LAKOMIO_AXE_PATH });
         const report = await target.evaluate(async () => window.axe.run());
@@ -638,7 +652,7 @@ try {
       await scalar(`(select phone from public.external_customers where id=${quote(contactId)})`),
       "+79990000005"
     );
-    await page.getByRole("link", { name: "← Все клиенты", exact: true }).tap();
+    await page.getByRole("link", { name: "← К списку клиентов", exact: true }).tap();
     await page.locator("summary").filter({ hasText: "Добавить клиента" }).tap();
     const newName = `Лена ${width}`;
     await page.getByLabel("Имя клиента", { exact: true }).fill(newName);
@@ -1703,6 +1717,21 @@ try {
       loseReply: () => {
         losePurchaseResponse = true;
       },
+    });
+    await checkCustomerSearch({
+      sql,
+      page,
+      app,
+      width,
+      context,
+      otherContext,
+      owner,
+      buyer,
+      rpc,
+      rows,
+      scalar,
+      quote,
+      shot,
     });
     console.log(
       `Order costing, server floor, stale recipe/device, lost reply, history, privacy and handover passed at ${width}px`
