@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { getServerEnv, getClientEnv, getPublicMetadataEnv } from "./env";
+import { getServerEnv, getClientEnv, getPublicMetadataEnv, isMaxSimulationEnabled } from "./env";
 
 const VALID_ENV = {
   NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
@@ -98,4 +98,18 @@ describe("production limits", () => {
       vi.unstubAllEnvs();
     }
   });
+});
+
+it("enables the MAX simulator only with an explicit switch and local Supabase", () => {
+  try {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
+    vi.stubEnv("LAKOMIO_MAX_SIMULATION", "");
+    expect(isMaxSimulationEnabled()).toBe(false);
+    vi.stubEnv("LAKOMIO_MAX_SIMULATION", "1");
+    expect(isMaxSimulationEnabled()).toBe(true);
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://db.example.test");
+    expect(isMaxSimulationEnabled()).toBe(false);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

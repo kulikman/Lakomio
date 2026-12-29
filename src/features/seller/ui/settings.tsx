@@ -1,3 +1,4 @@
+import { MaxSettings } from "./max-settings";
 import { ShopFulfillmentSettings } from "./shop-settings";
 import Link from "next/link";
 
@@ -13,6 +14,7 @@ export async function Settings(): Promise<React.ReactElement> {
 
   return (
     <section className="mt-6 space-y-4">
+      <MaxSettings />
       <ShopFulfillmentSettings seller={application.id} />
       <div className={panel}>
         <h2 className="text-xl font-extrabold">Ссылка на витрину</h2>

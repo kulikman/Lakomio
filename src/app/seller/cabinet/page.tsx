@@ -8,6 +8,7 @@ import {
   getOwnApplication,
   listActiveCities,
 } from "@/features/seller";
+import { sellerOrderPath } from "@/lib/consent";
 import { requireConsents } from "@/lib/consent-store";
 import { getCurrentRoles } from "@/lib/auth/roles";
 import type { SellerStatus } from "@/types/database";
@@ -61,9 +62,13 @@ export default async function SellerCabinetPage({
     vacationPage?: string | string[];
   }>;
 }): Promise<React.ReactElement> {
-  const user = await getCurrentRoles();
-  if (!user.id) redirect("/login?to=/seller/cabinet");
-  await requireConsents(user.id, "/seller/cabinet");
+  const [user, params] = await Promise.all([getCurrentRoles(), searchParams]);
+  const orderPath = params.tab === "orders" ? sellerOrderPath(params.order) : null;
+  if (!user.id)
+    redirect(
+      orderPath ? `/login?to=${encodeURIComponent(orderPath)}` : "/login?to=/seller/cabinet"
+    );
+  await requireConsents(user.id, orderPath ?? "/seller/cabinet");
   const [application, cities] = await Promise.all([getOwnApplication(), listActiveCities()]);
 
   const guide = application ? await getTaxGuide(user.id) : null;
@@ -91,7 +96,7 @@ export default async function SellerCabinetPage({
             name={application.display_name}
             about={application.about}
             zone={verified}
-            params={await searchParams}
+            params={params}
           />
         ) : application ? (
           <p

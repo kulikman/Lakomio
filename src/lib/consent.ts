@@ -9,6 +9,8 @@
  * asked again and the old acceptance stays in the history as a fact.
  */
 
+import { z } from "zod";
+
 export const CONSENT_TYPES = ["terms", "personal_data"] as const;
 
 export type ConsentType = (typeof CONSENT_TYPES)[number];
@@ -31,11 +33,18 @@ export function missingConsents(
   );
 }
 
+const orderPrefix = "/seller/cabinet?tab=orders&order=";
+export function sellerOrderPath(id: unknown) {
+  const parsed = z.uuid().safeParse(id);
+  return parsed.success ? (`${orderPrefix}${parsed.data}` as const) : null;
+}
+
 /** Accept only known in-app destinations after authentication. */
 export function returnPath(
   value: unknown
 ):
   | "/catalog"
+  | `/seller/cabinet?tab=orders&order=${string}`
   | "/seller/cabinet"
   | `/catalog/${string}`
   | "/account"
@@ -45,6 +54,8 @@ export function returnPath(
   | "/account/consents"
   | `/account/requests/${string}`
   | "/admin" {
+  if (typeof value === "string" && value.startsWith(orderPrefix))
+    return sellerOrderPath(value.slice(orderPrefix.length)) ?? "/catalog";
   if (value === "/seller/cabinet" || value === "/admin") return value;
   if (
     value === "/account" ||

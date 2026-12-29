@@ -572,6 +572,19 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      seller_max_simulation: {
+        Args: { p_action?: string; p_attempt?: string };
+        Returns: {
+          state: "off" | "pending" | "expired" | "claimed" | "active";
+          attempt: string | null;
+          dialog_label: string | null;
+        } | null;
+      };
+      claim_max_sim_dialog: { Args: { p_attempt: string; p_mailbox: string }; Returns: boolean };
+      max_sim_messages: {
+        Args: { p_mailbox: string };
+        Returns: { order_id: string; event_date: string }[];
+      };
       catalog_shop_options: {
         Args: { p_products: string[] };
         Returns: (ProductLabel & { price_kopecks: number })[];

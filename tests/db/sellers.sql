@@ -101,3 +101,4 @@ rollback;
 \ir storefront_shop.sql
 
 \ir shop_cart.sql
+\ir max_simulation.sql

@@ -1,3 +1,4 @@
+import { checkMaxNewOrder, checkMaxRuntimeGate } from "./max-new-order-flow.mjs";
 import { checkStorefrontCart } from "./storefront-cart-flow.mjs";
 import { checkStorefrontShop } from "./storefront-shop-flow.mjs";
 import { checkCustomerSearch } from "./customer-search-flow.mjs";
@@ -104,7 +105,9 @@ const seed = async () => {
   );
 };
 
+const maxOnly = process.env.LAKOMIO_MAX_ONLY === "1";
 const functions = new Set([
+  "max_sim_messages",
   "catalog_shop_options",
   "my_shop_options",
   "order_material_needs",
@@ -121,6 +124,7 @@ const functions = new Set([
   "admin_inquiry",
 ]);
 const commands = new Set([
+  "claim_max_sim_dialog", "seller_max_simulation",
   "save_cart_fulfillment", "submit_shop_cart",
   "save_shop_option", "save_shop_fulfillment", "submit_shop_order", "start_shop_review", "publish_shop_review", "attach_review_media", "review_media_access", "own_review_media", "remove_shop_review_media", "public_shop_reviews", "admin_shop_reviews", "admin_moderate_review",
   "save_customer",
@@ -294,6 +298,27 @@ const api = createServer(async (req, res) => {
       for (const prefix of args.prefixes ?? []) photoObjects.delete("review-media/" + prefix);
       return send([]);
     }
+    if (maxOnly && path === "/pipeline") {
+      return send(args.map(command => {
+        const limit = Number(command.at(-4));
+        return {result: [limit - 1, limit]};
+      }));
+    }
+    if (maxOnly && ["/auth/v1/otp", "/auth/v1/verify"].includes(path)) {
+      if (args.phone !== "+79990000001") return send({message:"unknown test phone"},400);
+      if (path.endsWith("/otp")) return send({});
+      if (args.type !== "sms" || args.token !== "246810") return send({message:"invalid test code"},403);
+      return send({access_token:"owner-test",refresh_token:"test-only",token_type:"bearer",expires_in:3600,
+        user:{id:owner,phone:args.phone,aud:"authenticated",role:"authenticated"}});
+    }
+    if (maxOnly && path === "/rest/v1/user_consents" && req.method === "POST") {
+      for (const row of args) {
+        assert.equal(row.user_id, actor);
+        await sql(`insert into public.user_consents(user_id,consent_type,document_version)
+          values(${quote(actor)},${quote(row.consent_type)},${quote(row.document_version)}) on conflict do nothing`,actor);
+      }
+      return send([]);
+    }
     if (path === "/auth/v1/user")
       return actor && actor !== "service"
         ? send({
@@ -400,6 +425,11 @@ const child = spawn(
       NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "local-demo",
       SUPABASE_SERVICE_ROLE_KEY: "test-only",
+      ...(maxOnly ? {
+        LAKOMIO_MAX_SIMULATION: "1",
+        UPSTASH_REDIS_REST_URL: "http://127.0.0.1:54321",
+        UPSTASH_REDIS_REST_TOKEN: "test-only",
+      } : {}),
     },
     stdio: "inherit",
   }
@@ -510,6 +540,11 @@ try {
         });
       }
     };
+    if (maxOnly) {
+      await checkMaxNewOrder({page, context, buyerContext, otherContext, app, shot, day, width, rpc, scalar, sql, quote, shop, owner, buyer});
+      await Promise.all(contexts.map(ctx => ctx.close()));
+      continue;
+    }
     if (process.env.LAKOMIO_CART_ONLY === "1") {
       await checkStorefrontCart({ ownerContext: context, buyerContext, otherContext, adminContext, app, shot, day: await scalar("current_date+55"), width, rpc, scalar, sql, quote, shop, owner, buyer });
       await Promise.all(contexts.map(ctx => ctx.close()));
@@ -1776,7 +1811,7 @@ try {
       `Manual create/retry, shared capacity, cancellation, repeat, handover and private access passed at ${width}px`
     );
   }
-  if (process.env.LAKOMIO_SHOP_ONLY !== "1" && process.env.LAKOMIO_CART_ONLY !== "1") {
+  if (!maxOnly && process.env.LAKOMIO_SHOP_ONLY !== "1" && process.env.LAKOMIO_CART_ONLY !== "1") {
   const finalVersion = await scalar(
     `(select version from public.workshop_calendar where seller_id=${quote(shop)})`
   );
@@ -1944,6 +1979,7 @@ try {
   assert.ok(taskOutcomes.includes("stale") || taskOutcomes.includes("completed"));
   console.log("Concurrent task creation and complete/reschedule conflict passed");
   }
+  if (maxOnly) await checkMaxRuntimeGate();
   assert.deepEqual(fixtureErrors, [], "fixture query failures");
 } catch (error) {
   if (process.env.LAKOMIO_QA_OUTPUT && activePage && !activePage.isClosed()) {
