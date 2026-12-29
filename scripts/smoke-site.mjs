@@ -413,7 +413,7 @@ try {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     console.log("mobile", path, { overflow });
     assert.ok(!overflow, path + " horizontal overflow");
-    assert.ok((await page.locator("footer").innerText()).includes("© 2026 Lakomio"));
+    assert.ok((await page.getByRole("contentinfo").innerText()).includes("© 2026 Lakomio"));
 
     if (["/", "/catalog", "/catalog/anna"].includes(path)) {
       const photo = page.locator('img[alt="Торт с вишней"]').first();

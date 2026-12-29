@@ -62,7 +62,7 @@ We ask that you give us a reasonable time to remediate before public disclosure.
   enforces migration invariants statically.
 - **Dependency scanning** — Gitleaks (`secrets-scan`) and `pnpm audit:prod` run on every CI
   run; CodeQL analyses JavaScript/TypeScript on pushes, PRs and a weekly schedule.
-- **Russian deployment** — production builds, data, logs and backups are planned in Timeweb
-  Cloud (Russian region), with external outbound requests restricted. See
+- **Russian deployment** — production builds, data, logs and backups are planned in Beget
+  (Russian region), with external outbound requests restricted. See
   `docs/RU_DEPLOYMENT.md`; open checks T-03/T-05/T-06/T-26 are tracked in
   `docs/PILOT_SPEC.md`.

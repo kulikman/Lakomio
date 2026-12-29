@@ -8,7 +8,7 @@
 
 - [SELLER_WORKSHOP.md](./SELLER_WORKSHOP.md) — изделия, галерея, календарь и статусы заказов.
 - [PILOT_SPEC.md](./PILOT_SPEC.md) — 26 пунктов аудита, приёмка пилота и условия выпуска.
-- [RU_DEPLOYMENT.md](./RU_DEPLOYMENT.md) — границы размещения в РФ и переход на Timeweb Cloud.
+- [RU_DEPLOYMENT.md](./RU_DEPLOYMENT.md) — границы размещения в РФ и развёртывание на Beget.
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — каноническая seller-first архитектура и порядок развития.
 - [PHASE_1.md](./PHASE_1.md) — границы и критерии построенного технического фундамента.
 - [PROJECT_AUDIT_2026-12-14.md](./PROJECT_AUDIT_2026-12-14.md) — исторический снимок аудита на 14.12.2026; актуальное состояние — [README.md](../README.md) и [tz/README.md](./tz/README.md).
