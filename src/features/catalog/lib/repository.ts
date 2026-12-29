@@ -6,7 +6,7 @@ import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
 import { CATALOG_PAGE_SIZE } from "./pagination";
-import { mapProductRows, type PublicUrl } from "./map";
+import { mapProductRows, withSaleOption, type PublicUrl } from "./map";
 import { unwrapCatalogRows } from "./query-result";
 
 /**
@@ -37,16 +37,23 @@ async function getCatalogProducts(
 
   const products = mapProductRows(rows, createPublicUrl());
   if (!products.length) return products;
-  const labels = await supabase
-    .from("product_labels")
-    .select("product_id,composition,allergens,nutrition")
-    .in(
-      "product_id",
-      products.map((p) => p.id)
-    );
-  if (labels.error) throw new Error("Не удалось получить сведения о составе");
+  const [labels, saleOptions] = await Promise.all([
+    supabase
+      .from("product_labels")
+      .select("product_id,composition,allergens,nutrition")
+      .in(
+        "product_id",
+        products.map((p) => p.id)
+      ),
+    supabase.rpc("catalog_shop_options", { p_products: products.map((p) => p.id) }),
+  ]);
+  if (labels.error || saleOptions.error)
+    throw new Error("Не удалось получить цену и сведения о составе");
   const byId = new Map(labels.data.map((l) => [l.product_id, l]));
-  return products.map((product) => ({ ...product, label: byId.get(product.id) }));
+  const salesById = new Map(saleOptions.data.map((row) => [row.product_id, row]));
+  return products.map((product) =>
+    withSaleOption({ ...product, label: byId.get(product.id) }, salesById.get(product.id))
+  );
 }
 
 export async function getCatalogPage(page: number, sellerId?: string): Promise<CatalogProduct[]> {

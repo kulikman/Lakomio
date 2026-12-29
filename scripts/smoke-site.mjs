@@ -179,6 +179,9 @@ const api = createServer(async (req, res) => {
       }))
     );
   }
+  if (["/rest/v1/shop_options", "/rest/v1/shop_fulfillment", "/rest/v1/storefront_orders", "/rest/v1/shop_reviews"].includes(path)) return sendRows([]);
+  if (path === "/rest/v1/rpc/public_shop_reviews") return send({count:0,rating:null,photoCount:0,videoCount:0,products:[],rows:[]});
+  if (path === "/rest/v1/rpc/catalog_shop_options") return send([]);
   if (path === "/rest/v1/products") {
     // Model the public cities policy at the embedded join, before applying the range.
     const select = search.get("select") ?? "";
@@ -230,7 +233,7 @@ try {
     [
       "/",
       [
-        "Десерты на заказ",
+        "Пирожные и выпечка",
         "Как это работает",
         "Новые работы",
         "Вишнёвый торт 1",
@@ -240,7 +243,7 @@ try {
     ],
     [
       "/catalog",
-      ["Какой десерт вы ищете?", "Вишнёвый торт 1", "Заявлено кондитером", "/catalog?page=2"],
+      ["Какое изделие вы ищете?", "Вишнёвый торт 1", "Заявлено кондитером", "/catalog?page=2"],
     ],
     ["/seller/school", ["Школа кондитера", "Программа курса", "/seller/school/vitrina"]],
     ["/seller/school/pervyi-zakaz", ["Мой первый заказ", "Учебный чек", "Проверить скидку"]],
@@ -250,7 +253,7 @@ try {
       "/catalog/anna",
       [
         "Пирожные Анны",
-        "Индивидуальный запрос",
+        "Торт или особенное изделие на заказ",
         "Войти для отправки запроса",
         "Пирожные Анны — кондитер · Волгоград",
       ],
@@ -394,7 +397,7 @@ try {
     await expect(body).not.toHaveCSS("overflow", "hidden");
   }
   await page.goBack();
-  await page.getByRole("heading", { name: /Десерты на заказ/ }).waitFor();
+  await page.getByRole("heading", { name: /Пирожные и выпечка/ }).waitFor();
   await expect(menuToggle).toHaveAttribute("aria-expanded", "false");
 
   for (const path of [

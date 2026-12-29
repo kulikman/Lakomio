@@ -1,3 +1,4 @@
+import { ShopOptions } from "./shop-settings";
 import Image from "next/image";
 import Link from "next/link";
 import { formatKopecks } from "@/domain/catalog/money";
@@ -24,7 +25,7 @@ function Editor({ item }: { item?: Item }) {
           <input
             className={field}
             name="title"
-            placeholder="Например, вишнёвый медовик"
+            placeholder="Например, масляный круассан"
             required
             minLength={2}
             maxLength={120}
@@ -52,7 +53,7 @@ function Editor({ item }: { item?: Item }) {
             inputMode="decimal"
             required
             defaultValue={price}
-            placeholder="2500"
+            placeholder="280"
           />
         </label>
         <label>
@@ -119,6 +120,7 @@ export async function Inventory({ page }: { page: number }) {
     "/storage/v1/object/public/product-photos/";
   return (
     <section className="space-y-5">
+      <h2 className="text-xl font-bold">Изделия витрины</h2>
       <details className={panel} open={!rows.length && page === 1}>
         <summary className="text-primary cursor-pointer font-extrabold">
           ＋ Добавить изделие
@@ -136,6 +138,7 @@ export async function Inventory({ page }: { page: number }) {
                 {labels[item.status]}
               </span>
             </div>
+            {item.status !== "archived" && <ShopOptions product={item.id} />}
             <p className="mt-1 text-sm">
               {formatKopecks({ amountKopecks: item.price_kopecks, currency: "RUB" })} · от{" "}
               {item.lead_time_hours} ч {item.weight_grams && " · " + item.weight_grams + " г"}{" "}

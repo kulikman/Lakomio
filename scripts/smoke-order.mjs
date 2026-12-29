@@ -99,11 +99,12 @@ const api = createServer(async (req, res) => {
   if (path === "/rest/v1/sellers") return rows([seller]);
   if (path === "/rest/v1/profiles") return rows([{ id: buyer, display_name: "Алёна" }]);
   if (
-    ["products", "product_labels", "seller_tax_guides", "notifications"].some(
+    ["products", "product_labels", "seller_tax_guides", "notifications", "shop_fulfillment", "storefront_orders"].some(
       (name) => path === "/rest/v1/" + name
     )
   )
     return rows([]);
+  if (path.endsWith("/public_shop_reviews")) return send({ count:0,rating:null,photoCount:0,videoCount:0,products:[],rows:[] });
   if (path.endsWith("/my_application")) return rows(actor === owner ? [seller] : []);
   if (path.endsWith("/submit_inquiry")) {
     assert.equal(req.headers.authorization, "Bearer test-only");

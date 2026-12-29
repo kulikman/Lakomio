@@ -1,3 +1,4 @@
+import { ShopFulfillmentSettings } from "./shop-settings";
 import Link from "next/link";
 
 import { getOwnApplication, listActiveCities } from "../lib/repository";
@@ -12,6 +13,7 @@ export async function Settings(): Promise<React.ReactElement> {
 
   return (
     <section className="mt-6 space-y-4">
+      <ShopFulfillmentSettings seller={application.id} />
       <div className={panel}>
         <h2 className="text-xl font-extrabold">Ссылка на витрину</h2>
         <p className="mt-2 font-bold wrap-anywhere">{publicPath}</p>

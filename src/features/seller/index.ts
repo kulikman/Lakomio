@@ -17,3 +17,11 @@ export { PriceCalculator } from "./ui/price-calculator";
 export { PracticePricing } from "./ui/practice-pricing";
 export { PracticeProgress } from "./ui/practice-progress";
 export { ReceiptExercise, TaxExercise } from "./ui/exercises";
+
+export { getShopData } from "./lib/shop-repository";
+export { ShopGrid } from "./ui/shop-grid";
+export { ShopReviews } from "./ui/shop-reviews";
+export { ShopOrderSnapshot } from "./ui/shop-snapshot";
+export { uploadReviewMedia } from "./review-media";
+export { ShopReviewPanel } from "./ui/shop-review-panel";
+export { reviewCount } from "./lib/shop";

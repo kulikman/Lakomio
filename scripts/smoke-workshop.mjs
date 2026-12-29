@@ -27,6 +27,9 @@ let saved = null;
 let audit = "";
 let applicationSubmissions = 0;
 const data = {
+  "/rest/v1/rpc/my_shop_options": [],
+  "/rest/v1/shop_fulfillment": [],
+  "/rest/v1/storefront_orders": [],
   "/rest/v1/workshop_calendar": [],
   "/rest/v1/workshop_vacations": [],
   "/rest/v1/rpc/my_customers": [

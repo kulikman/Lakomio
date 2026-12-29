@@ -7,7 +7,7 @@ import { getCatalogPageWithMore, parsePageParam, ProductCard } from "@/features/
 export const metadata: Metadata = {
   title: "Каталог десертов",
   description:
-    "Десерты проверенных кондитеров Волгограда: витрины мастеров и индивидуальные запросы на нужную дату.",
+    "Пирожные, круассаны, выпечка и десерты кондитеров Волгограда: варианты изделий и получение.",
 };
 
 interface CatalogPageProps {
@@ -41,10 +41,11 @@ export default async function CatalogPage({
       <div className="mx-auto max-w-7xl">
         <p className="text-primary text-sm font-bold tracking-widest uppercase">Волгоград</p>
         <h1 className="text-foreground mt-2 text-4xl font-bold tracking-[-0.04em]">
-          Какой десерт вы ищете?
+          Какое изделие вы ищете?
         </h1>
         <p className="text-muted-foreground mt-4">
-          Нажмите на имя кондитера, чтобы посмотреть витрину и отправить запрос на свою дату.
+          Пирожные, круассаны, выпечка и десерты. Откройте витрину кондитера, чтобы выбрать вариант
+          и получение.
         </p>
         {products.length === 0 ? (
           <div className="border-border bg-card mt-12 rounded-3xl border border-dashed px-6 py-16 text-center">

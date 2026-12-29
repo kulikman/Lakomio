@@ -1,3 +1,5 @@
+import { ShopSnapshotDetails } from "./shop-snapshot";
+import type { ShopSnapshot } from "../lib/shop";
 import { parsePageParam } from "@/lib/navigation/pagination";
 import { ActionPanel } from "@/components/ui/action-panel";
 import { SellerLaunch } from "./seller-launch";
@@ -81,6 +83,7 @@ function Move({
   manual = false,
   calculated,
   version,
+  snapshot,
 }: {
   id: string;
   from: WorkStatus;
@@ -88,6 +91,7 @@ function Move({
   manual?: boolean;
   calculated: boolean;
   version: number;
+  snapshot?: ShopSnapshot;
 }) {
   const cancel = to === "cancelled" || to === "declined";
   const form = (
@@ -100,15 +104,28 @@ function Move({
       {to === "quoted" && (
         <div className="mb-3 grid gap-3">
           <label>
-            Цена, ₽<input className={field} name="price" inputMode="decimal" required />
+            Цена, ₽
+            <input
+              className={field}
+              name="price"
+              inputMode="decimal"
+              required
+              defaultValue={snapshot ? snapshot.total / 100 : undefined}
+            />
           </label>
           <label>
             Условия предложения
             <textarea
+              aria-label="Условия предложения"
               className={field}
               name="note"
               maxLength={500}
               required
+              defaultValue={
+                snapshot
+                  ? `${("items" in snapshot ? snapshot.items.map((item) => `${item.title} · ${item.filling} · ${item.quantity} ${item.unitCount === 1 ? "шт." : "упак."}`).join("; ") : `${snapshot.title} · ${snapshot.filling} · ${snapshot.weight} г`).slice(0, 360)}. ${snapshot.method === "delivery" ? "Доставка включена" : "Самовывоз"}. Упаковка включена. Точное время согласуем с клиентом.`
+                  : undefined
+              }
               placeholder="Состав, оформление, время и способ выдачи"
             />
           </label>
@@ -208,6 +225,19 @@ async function Orders({
     : { data: [], error: null };
   if (history.error || !history.data) throw new Error("Не удалось получить историю");
   const events = history.data;
+  const snapshots = shown.length
+    ? await db
+        .from("storefront_orders")
+        .select("inquiry_id,snapshot")
+        .in(
+          "inquiry_id",
+          shown.map((r) => r.id)
+        )
+    : { data: [], error: null };
+  if (snapshots.error) throw new Error("Не удалось загрузить выбор покупателя");
+  const snapshotById = new Map(
+    (snapshots.data ?? []).map((row) => [row.inquiry_id, row.snapshot as ShopSnapshot])
+  );
   const link = (n: number) => ({
     query: customer
       ? { ...clientQuery, tab: "clients", client: customer, kind, page: n }
@@ -274,6 +304,9 @@ async function Orders({
               {order.external_customers ? " · " + order.external_customers.name : ""}
             </p>
             <p className="my-4 wrap-anywhere whitespace-pre-line">{order.brief}</p>
+            {snapshotById.has(order.id) && (
+              <ShopSnapshotDetails snapshot={snapshotById.get(order.id)!} />
+            )}
             {(order.calculation_id ||
               ["request_submitted", "clarification", "quoted"].includes(order.stage)) && (
               <Link className={quiet} href={{ query: { tab: "orders", cost: order.id } }}>
@@ -363,6 +396,7 @@ async function Orders({
                     from={order.stage}
                     to={to}
                     manual={manual}
+                    snapshot={snapshotById.get(order.id)}
                     calculated={!!order.calculation_id}
                     version={order.work_version ?? 1}
                   />

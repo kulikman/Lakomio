@@ -106,6 +106,7 @@ const api = createServer(async (req, res) => {
     }
     return res.end(JSON.stringify(user));
   }
+  if (path === "/rest/v1/storefront_orders") return res.end(JSON.stringify(req.headers.accept?.includes("vnd.pgrst.object") ? null : []));
   if (path === "/rest/v1/user_roles") return res.end(JSON.stringify([{ role: "buyer" }]));
   if (path === "/rest/v1/user_consents") return res.end(JSON.stringify(consents));
   if (path === "/rest/v1/cities") {

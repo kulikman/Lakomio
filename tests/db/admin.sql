@@ -214,3 +214,18 @@ do $$ begin
   assert not has_function_privilege('anon','public.admin_inquiry(uuid)','EXECUTE');
 end $$;
 reset role;
+
+-- Review moderation follows the same union-of-roles rule and returns no CRM fields.
+set local role authenticated;
+set local "request.jwt.claim.sub"='00000000-0000-4000-8000-000000000003';
+do $$ begin
+ begin perform public.admin_shop_reviews(); raise exception 'expected review role check'; exception when insufficient_privilege then null; end;
+ begin perform public.admin_moderate_review(gen_random_uuid(),'published','hidden','Причина'); raise exception 'expected review role check'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+ assert not has_function_privilege('anon','public.admin_shop_reviews(integer)','EXECUTE');
+ assert not has_function_privilege('anon','public.admin_moderate_review(uuid,text,text,text)','EXECUTE');
+end $$;
+reset role;

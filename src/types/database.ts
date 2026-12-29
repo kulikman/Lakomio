@@ -146,6 +146,55 @@ type Table<
 export type Database = {
   public: {
     Tables: {
+      shop_options: Table<
+        { id: string; product_id: string; details: Json; active: boolean; version: number },
+        never,
+        never
+      >;
+      shop_fulfillment: Table<
+        {
+          seller_id: string;
+          pickup: boolean;
+          pickup_note: string;
+          delivery: boolean;
+          delivery_area: string;
+          delivery_fee: number;
+          delivery_carrier: "seller" | "yandex_go";
+          version: number;
+        },
+        never,
+        never
+      >;
+      storefront_orders: Table<
+        {
+          inquiry_id: string;
+          seller_id: string;
+          buyer_id: string;
+          product_id: string | null;
+          option_id: string | null;
+          request: Json;
+          snapshot: Json;
+        },
+        never,
+        never
+      >;
+      shop_reviews: Table<
+        {
+          id: string;
+          inquiry_id: string;
+          buyer_id: string;
+          product_id: string | null;
+          seller_id: string;
+          stars: number | null;
+          body: string;
+          status: string;
+          created_at: string;
+          moderation_reason: string | null;
+        },
+        never,
+        never
+      >;
+
       material_movements: Table<MaterialMovement, never, never>;
       purchase_revisions: Table<PurchaseRevision, never, never>;
       order_calculations: Table<
@@ -523,6 +572,103 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      catalog_shop_options: {
+        Args: { p_products: string[] };
+        Returns: (ProductLabel & { price_kopecks: number })[];
+      };
+      remove_shop_review_media: { Args: { p_id: string }; Returns: Json };
+      my_shop_options: {
+        Args: { p_product: string };
+        Returns: Database["public"]["Tables"]["shop_options"]["Row"][];
+      };
+      save_shop_option: {
+        Args: {
+          p_id: string;
+          p_product: string;
+          p_version: number;
+          p_details: Json;
+          p_active: boolean;
+        };
+        Returns: string;
+      };
+      save_shop_fulfillment: {
+        Args: {
+          p_version: number;
+          p_pickup: boolean;
+          p_pickup_note: string;
+          p_delivery: boolean;
+          p_delivery_area: string;
+          p_delivery_fee: number;
+        };
+        Returns: string;
+      };
+      save_cart_fulfillment: {
+        Args: {
+          p_version: number;
+          p_pickup: boolean;
+          p_pickup_note: string;
+          p_delivery: boolean;
+          p_delivery_area: string;
+          p_delivery_fee: number;
+          p_carrier: string;
+        };
+        Returns: string;
+      };
+      submit_shop_cart: {
+        Args: {
+          p_user: string;
+          p_phone: string;
+          p_token: string;
+          p_seller: string;
+          p_items: Json;
+          p_settings_version: number;
+          p_day: string;
+          p_method: string;
+          p_address: string;
+        };
+        Returns: Json;
+      };
+      submit_shop_order: {
+        Args: {
+          p_user: string;
+          p_phone: string;
+          p_token: string;
+          p_option: string;
+          p_option_version: number;
+          p_settings_version: number;
+          p_day: string;
+          p_method: string;
+          p_address: string;
+        };
+        Returns: Json;
+      };
+      start_shop_review: { Args: { p_order: string }; Returns: string | null };
+      publish_shop_review: {
+        Args: { p_review: string; p_stars: number; p_body: string };
+        Returns: string;
+      };
+      attach_review_media: {
+        Args: {
+          p_actor: string;
+          p_review: string;
+          p_id: string;
+          p_kind: string;
+          p_duration: number | null;
+        };
+        Returns: string;
+      };
+      review_media_access: { Args: { p_id: string }; Returns: Json };
+      own_review_media: { Args: { p_review: string }; Returns: Json };
+      public_shop_reviews: {
+        Args: { p_seller: string; p_page?: number; p_kind?: string };
+        Returns: Json;
+      };
+      admin_shop_reviews: { Args: { p_page?: number }; Returns: Json };
+      admin_moderate_review: {
+        Args: { p_id: string; p_from: string; p_to: string; p_reason: string };
+        Returns: string;
+      };
+
       count_material: {
         Args: {
           p_token: string;

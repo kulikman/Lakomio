@@ -1,3 +1,4 @@
+import { ShopOrderSnapshot, ShopReviewPanel } from "@/features/seller";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -105,6 +106,8 @@ export default async function AccountRequestPage({
         ) : null}
       </section>
 
+      <ShopOrderSnapshot order={id} />
+      <ShopReviewPanel order={id} completed={inquiry.stage === "completed"} />
       {showQuote ? (
         <section className="border-primary/25 bg-accent/10 rounded-3xl border p-5">
           <h2 className="text-lg font-extrabold">Предложение кондитера</h2>

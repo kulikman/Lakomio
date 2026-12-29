@@ -398,6 +398,16 @@ Caramel, Vanilla, Cherry; Manrope (локальные файлы `public/fonts/m
 `src/app/manrope.css`); реальные фото, мягкие округлые формы, много воздуха. AI-фото
 изделий запрещены.
 
+Для WEB-03 и диалога покупки Антон выбрал локальное направление «Современная
+кондитерская». Его семантический слой ограничен `.shop` в
+`src/features/seller/ui/storefront.css`: фон `--shop-bg: #fcfdfb`, текст
+`--shop-ink: #24302b`, действие `--shop-cherry: #245549` (историческое имя токена),
+поверхность `--shop-surface: #edf3ee`, вторичный текст `--shop-muted: #60675f`,
+граница поля `--shop-line: #89968b`. Шрифт — существующий локальный Manrope;
+кнопки 600, цены 650, радиусы кнопок 12 px и фото 16 px. Переходы отвечают на
+действие пользователя; `prefers-reduced-motion` отключает движение и плавный скролл.
+Общая шапка, кабинеты и админка сохраняют действующий слой Chocolate Atelier.
+
 ### 6.1 Токены цвета
 
 Текущий семантический слой — `src/app/globals.css:34-55`; Tailwind-маппинг — `:3-32`.
@@ -567,6 +577,7 @@ Orders + история переходов; платежи — Payments (поз�
 | Seller Verification | `sellers.status`, `reviewed_by`, `reviewed_at`, `moderator_comment` | `apply_seller`, `review_seller`; `admin_set_seller_status` (`0019`) | SEL-01, ADM-01/02 |
 | Catalog & Media | `sellers` (публичные поля), `products`, `product_photos`, бакеты Storage | seller RPC + upload (server); модерация — `admin_moderate_product` (`0019`) | WEB-02/03, SEL-04, ADM-06, APP-04/05 |
 | Custom Order Intake | `inquiries` | `submit_inquiry` (`service_role`) | WEB-03, BUY-02/03, SEL-02, ADM-04 |
+| Storefront Cart | `shop_options.details.unitCount`, `shop_fulfillment.delivery_carrier`, `storefront_orders.snapshot.items` (`0040`) | `submit_shop_cart` только service_role; `save_cart_fulfillment` только владелец; прежние RPC/снимки совместимы | WEB-03, BUY-03, SEL-02/04 |
 | Quotes (Quote snapshot) | текущее предложение — `inquiries.price_kopecks`/`terms`; история — `order_events` (`quoted`) | `move_order` (кондитер) | SEL-02, BUY-03, ADM-04 |
 | Calendar & Capacity | `day_limits`, `workshop_month` | `set_day_limit` | SEL-03, APP-24 |
 | Customer CRM | `customer_notes`, `my_customers` | `save_customer` (только свой кондитер) | SEL-06, ADM-04 (контакты), APP-25 |

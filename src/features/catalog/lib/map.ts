@@ -1,6 +1,6 @@
 import { isSafeAmount } from "@/domain/catalog/money";
 import type { CatalogProduct, ProductPhoto } from "@/domain/catalog/product";
-import type { Tables } from "@/types/database";
+import type { ProductLabel, Tables } from "@/types/database";
 
 /**
  * Shape of a `products` row joined with its seller and photos, as returned by
@@ -60,4 +60,21 @@ export function mapProductRows(rows: ProductRow[], publicUrl: PublicUrl): Catalo
     const product = mapProductRow(row, publicUrl);
     return product ? [product] : [];
   });
+}
+
+export function withSaleOption(
+  product: CatalogProduct,
+  option?: ProductLabel & { price_kopecks: number }
+): CatalogProduct {
+  if (!option) return product;
+  return {
+    ...product,
+    price: { ...product.price, amountKopecks: option.price_kopecks },
+    label: {
+      product_id: option.product_id,
+      composition: option.composition,
+      allergens: option.allergens,
+      nutrition: option.nutrition,
+    },
+  };
 }

@@ -1,3 +1,5 @@
+import { checkStorefrontCart } from "./storefront-cart-flow.mjs";
+import { checkStorefrontShop } from "./storefront-shop-flow.mjs";
 import { checkCustomerSearch } from "./customer-search-flow.mjs";
 import { checkSellerLaunch } from "./seller-launch-flow.mjs";
 import { checkShoppingList } from "./shopping-list-flow.mjs";
@@ -66,7 +68,7 @@ const rows = async (query, actor) =>
 const rpc = (name, args, actor = owner) =>
   scalar(
     `public.${name}(${Object.entries(args)
-      .map(([key, value]) => `${key}=>${quote(key === "p_lines" ? JSON.stringify(value) : value)}`)
+      .map(([key, value]) => `${key}=>${quote(["p_lines", "p_items"].includes(key) ? JSON.stringify(value) : value)}`)
       .join(",")})`,
     actor
   );
@@ -80,6 +82,7 @@ const clean = async () => {
   );
 };
 const seed = async () => {
+  loseShopResponse = true;
   await clean();
   await sql(
     `insert into auth.users(id,phone) values ${ids.map((id, n) => `(${quote(id)},'+7999000000${n + 1}')`).join(",")};
@@ -102,6 +105,8 @@ const seed = async () => {
 };
 
 const functions = new Set([
+  "catalog_shop_options",
+  "my_shop_options",
   "order_material_needs",
   "purchase_receipts",
   "purchase_stock",
@@ -116,6 +121,8 @@ const functions = new Set([
   "admin_inquiry",
 ]);
 const commands = new Set([
+  "save_cart_fulfillment", "submit_shop_cart",
+  "save_shop_option", "save_shop_fulfillment", "submit_shop_order", "start_shop_review", "publish_shop_review", "attach_review_media", "review_media_access", "own_review_media", "remove_shop_review_media", "public_shop_reviews", "admin_shop_reviews", "admin_moderate_review",
   "save_customer",
   "submit_inquiry",
   "save_item",
@@ -146,6 +153,7 @@ const commands = new Set([
   "admin_reveal_inquiry_phone",
 ]);
 const tables = new Set([
+  "shop_options", "shop_fulfillment", "storefront_orders", "shop_reviews",
   "products",
   "product_photos",
   "product_labels",
@@ -246,6 +254,7 @@ const filteredQuery = (base, search) => {
     }
   return query;
 };
+let loseShopResponse = false;
 let losePurchaseResponse = false;
 let loseStockReply;
 let loseCreateResponse = false;
@@ -268,19 +277,23 @@ const api = createServer(async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const bytes = Buffer.concat(chunks);
-    if (path.startsWith("/storage/v1/object/product-drafts/") && actor === "service") {
-      const storagePath = path.slice("/storage/v1/object/product-drafts/".length);
+    if (/^\/storage\/v1\/object\/(product-drafts|review-media)\//.test(path) && actor === "service") {
+      const storagePath = path.slice("/storage/v1/object/".length);
       if (req.method === "POST") {
         photoObjects.set(storagePath, bytes);
         return send({ Key: "product-drafts/" + storagePath });
       }
       if (req.method === "GET" && photoObjects.has(storagePath)) {
-        res.writeHead(200, { "Content-Type": "image/webp" });
+        res.writeHead(200, { "Content-Type": storagePath.endsWith(".mp4") ? "video/mp4" : "image/webp" });
         res.end(photoObjects.get(storagePath));
         return;
       }
     }
     const args = bytes.length ? JSON.parse(bytes.toString()) : {};
+    if (path === "/storage/v1/object/review-media" && req.method === "DELETE" && actor === "service") {
+      for (const prefix of args.prefixes ?? []) photoObjects.delete("review-media/" + prefix);
+      return send([]);
+    }
     if (path === "/auth/v1/user")
       return actor && actor !== "service"
         ? send({
@@ -295,6 +308,10 @@ const api = createServer(async (req, res) => {
     if (path.startsWith("/rest/v1/rpc/") && commands.has(name)) {
       for (const key of Object.keys(args)) assert.match(key, /^p_[a-z_]+$/);
       const result = await rpc(name, args, actor);
+      if (["submit_shop_order", "submit_shop_cart"].includes(name) && result?.code === "ok" && loseShopResponse && (process.env.LAKOMIO_SHOP_ONLY === "1" || process.env.LAKOMIO_CART_ONLY === "1")) {
+        loseShopResponse = false;
+        return send({ message: "shop reply lost after commit" }, 400);
+      }
       if (name === "create_manual_order" && result && loseCreateResponse) {
         loseCreateResponse = false;
         return send({ message: "simulated response lost after commit" }, 400);
@@ -437,9 +454,11 @@ try {
     });
     const shot = async (name, target = page) => {
       await target.bringToFront();
+      await target.waitForLoadState("networkidle");
+      await expect(target.locator("h1").first()).toBeVisible();
       await expect(target.locator("form fieldset[disabled]")).toHaveCount(0);
       const transferDialog = target.getByRole("dialog", { name: "Перенести дату", exact: true });
-      if (!(await transferDialog.isVisible()) && !name.startsWith("launch"))
+      if (new URL(target.url()).pathname === "/seller/cabinet" && !(await transferDialog.isVisible()) && !name.startsWith("launch"))
         await expect(
           target.getByRole("heading", { name: "Мастер Анна", exact: true })
         ).toBeVisible();
@@ -460,7 +479,7 @@ try {
       });
       if (
         process.env.LAKOMIO_AXE_PATH &&
-        /^(customers|launch|today|calendar|repeat|reschedule|cost|purchase|materials)/.test(name)
+        /^(shop|customers|launch|today|calendar|repeat|reschedule|cost|purchase|materials)/.test(name)
       ) {
         await target.addScriptTag({ path: process.env.LAKOMIO_AXE_PATH });
         const report = await target.evaluate(async () => window.axe.run());
@@ -471,6 +490,9 @@ try {
             JSON.stringify(report.violations, null, 2)
           );
         }
+        if (report.violations.length && process.env.LAKOMIO_QA_OUTPUT) {
+          await target.screenshot({path:`${process.env.LAKOMIO_QA_OUTPUT}/${width}-${name}-axe-failure.png`,fullPage:true});
+        }
         assert.deepEqual(report.violations, [], "accessibility violations");
       }
       assert.equal(
@@ -480,12 +502,24 @@ try {
       );
       if (process.env.LAKOMIO_QA_OUTPUT) {
         await mkdir(process.env.LAKOMIO_QA_OUTPUT, { recursive: true });
+        if (name.startsWith("shop-cart") || ["shop-grid", "shop-buy-dialog", "shop-pastry-variant", "shop-pastry-total"].includes(name))
+          await target.screenshot({ path: `${process.env.LAKOMIO_QA_OUTPUT}/${width}-${name}-viewport.png` });
         await target.screenshot({
           path: `${process.env.LAKOMIO_QA_OUTPUT}/${width}-${name}.png`,
           fullPage: true,
         });
       }
     };
+    if (process.env.LAKOMIO_CART_ONLY === "1") {
+      await checkStorefrontCart({ ownerContext: context, buyerContext, otherContext, adminContext, app, shot, day: await scalar("current_date+55"), width, rpc, scalar, sql, quote, shop, owner, buyer });
+      await Promise.all(contexts.map(ctx => ctx.close()));
+      continue;
+    }
+    if (process.env.LAKOMIO_SHOP_ONLY === "1") {
+      await checkStorefrontShop({ ownerContext: context, buyerContext, otherContext, adminContext, app, shot, day: await scalar("current_date+55"), width, rpc, scalar, sql, quote, shop, owner, buyer });
+      await Promise.all(contexts.map(ctx => ctx.close()));
+      continue;
+    }
     await checkSellerLaunch({
       buyerContext,
       ownerContext: context,
@@ -1742,6 +1776,7 @@ try {
       `Manual create/retry, shared capacity, cancellation, repeat, handover and private access passed at ${width}px`
     );
   }
+  if (process.env.LAKOMIO_SHOP_ONLY !== "1" && process.env.LAKOMIO_CART_ONLY !== "1") {
   const finalVersion = await scalar(
     `(select version from public.workshop_calendar where seller_id=${quote(shop)})`
   );
@@ -1908,6 +1943,7 @@ try {
   assert.equal(taskOutcomes.filter((value) => value === "ok").length, 1);
   assert.ok(taskOutcomes.includes("stale") || taskOutcomes.includes("completed"));
   console.log("Concurrent task creation and complete/reschedule conflict passed");
+  }
   assert.deepEqual(fixtureErrors, [], "fixture query failures");
 } catch (error) {
   if (process.env.LAKOMIO_QA_OUTPUT && activePage && !activePage.isClosed()) {

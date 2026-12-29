@@ -25,6 +25,7 @@ const NAV: { href: Route; label: string; roles: AppRole[] }[] = [
     label: "Запросы",
     roles: ["support", "moderator", "finance", "admin"],
   },
+  { href: "/admin/reviews", label: "Отзывы", roles: ["moderator", "admin"] },
   { href: "/admin/content", label: "Контент", roles: ["moderator", "admin"] },
   { href: "/admin/audit", label: "Аудит", roles: ["moderator", "admin"] },
   { href: "/admin/finance", label: "Финансы", roles: ["finance", "admin"] },

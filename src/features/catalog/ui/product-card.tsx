@@ -62,7 +62,7 @@ export function ProductCard({ product }: { product: CatalogProduct }): React.Rea
         <div className="mt-auto flex items-end justify-between gap-3 pt-2">
           <span className="text-foreground text-lg font-bold">{formatKopecks(product.price)}</span>
           <span className="text-muted-foreground text-xs font-bold">
-            на заказ · от {product.leadTimeHours} ч
+            подготовка от {product.leadTimeHours} ч
           </span>
         </div>
       </div>

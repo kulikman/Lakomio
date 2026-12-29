@@ -205,6 +205,8 @@ const labels = [
     nutrition: null,
   },
 ];
+const reviewId = "88000000-0000-4000-8000-000000000001";
+const reviewRows = [{ id: reviewId, stars: 4, body: "Подтверждённый отзыв покупателя", status: "published", created_at: "2026-12-25T10:00:00Z", moderation_reason: null, display_name: "Пирожные Анны", slug: "anna", media: [] }];
 const audits = [
   {
     id: 1,
@@ -364,6 +366,13 @@ const api = createServer(async (req, res) => {
       },
     ]);
   }
+  if (path === "/rest/v1/rpc/admin_shop_reviews") return send(reviewRows);
+  if (path === "/rest/v1/rpc/admin_moderate_review") {
+    const p = JSON.parse(body || "{}"); const row = reviewRows.find(r => r.id === p.p_id);
+    if (!row || row.status !== p.p_from) return send("stale");
+    row.status = p.p_to; row.moderation_reason = p.p_reason; return send("ok");
+  }
+  if (["/rest/v1/shop_fulfillment", "/rest/v1/shop_options", "/rest/v1/storefront_orders", "/rest/v1/shop_reviews"].includes(path)) return send([]);
   if (path === "/rest/v1/rpc/admin_inquiry") {
     const id = JSON.parse(body || "{}").p_id;
     const row = inquiries.find((item) => item.id === id);
@@ -531,6 +540,7 @@ try {
     ["/admin/inquiries", "Запросы и заказы"],
     ["/admin/inquiries/" + inquiryId, "Сводка запроса"],
     ["/admin/audit", "seller.verification_submitted"],
+    ["/admin/reviews", "Подтверждённый отзыв покупателя"],
     ["/admin/content", "Вишнёвый торт"],
     ["/admin/content?product=" + productId, "Этикетка"],
     ["/admin/finance", "Раздел появится после подключения платежей"],
@@ -554,11 +564,11 @@ try {
     buyer: [],
     seller: [],
     support: ["sellers", "inquiries"],
-    moderator: ["queue", "sellers", "inquiries", "audit", "content"],
+    moderator: ["queue", "sellers", "inquiries", "audit", "content", "reviews"],
     finance: ["inquiries", "finance"],
     "support+finance": ["sellers", "inquiries", "finance"],
-    "support+moderator": ["queue", "sellers", "inquiries", "audit", "content"],
-    "moderator+finance": ["queue", "sellers", "inquiries", "audit", "content", "finance"],
+    "support+moderator": ["queue", "sellers", "inquiries", "audit", "content", "reviews"],
+    "moderator+finance": ["queue", "sellers", "inquiries", "audit", "content", "reviews", "finance"],
   };
   const restrictedData = {
     queue: "Домашние торты",
@@ -567,6 +577,7 @@ try {
     inquiries: "Пирожные Анны",
     audit: "seller.verification_submitted",
     content: "Вишнёвый торт",
+    reviews: "Подтверждённый отзыв покупателя",
   };
   const actorRole = roles.find((entry) => entry.user_id === adminId);
   for (const [role, sections] of Object.entries(expectedSections)) {
@@ -648,6 +659,7 @@ try {
         inquiries: "/admin/inquiries",
         audit: "/admin/audit",
         content: "/admin/content",
+        reviews: "/admin/reviews",
         finance: "/admin/finance",
       };
       for (const [section, href] of Object.entries(navHrefs)) {
@@ -802,6 +814,7 @@ try {
     "/admin/inquiries",
     "/admin/inquiries/" + inquiryId,
     "/admin/audit",
+    "/admin/reviews",
     "/admin/content?product=" + productId,
     "/admin/finance",
   ]) {
