@@ -1,0 +1,126 @@
+/* Lakomio storefront · 1.5. Shared by the brand book and the marketplace. */
+@font-face{font-family:Montserrat;src:url("fonts/Montserrat-Regular.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
+@font-face{font-family:"Playfair Display";src:url("fonts/Playfair-Display-Regular.ttf") format("truetype");font-style:normal;font-weight:400 900;font-display:swap}
+@font-face{font-family:"Playfair Display";src:url("fonts/Playfair-Display-Italic.ttf") format("truetype");font-style:italic;font-weight:400 900;font-display:swap}
+:root{
+  --lk-ink:#2b243f; --lk-muted:#60576d; --lk-white:#fff; --lk-blush:#fff1f5; --lk-lilac:#e1caff;
+  --lk-plum:#624b91; --lk-plum-hover:#513d7a; --lk-plum-pressed:#402c65; --lk-control:#817389;
+  --lk-line:#ded4e2; --lk-disabled:#e9e4ee; --lk-disabled-ink:#60576d;
+  --lk-success:#256344; --lk-success-bg:#e9f4ec; --lk-error:#9c3246; --lk-error-bg:#ffe8eb;
+  --lk-action:var(--lk-plum); --lk-on-action:var(--lk-white); --lk-focus:var(--lk-plum-pressed);
+  --lk-display:"Playfair Display",Georgia,serif; --lk-body:Montserrat,Arial,sans-serif;
+  --lk-label:600 var(--lk-size-label)/1.25rem var(--lk-body); --lk-reading:400 var(--lk-size-body)/1.5rem var(--lk-body);
+  --lk-touch:44px; --lk-button-height:48px; --lk-field-radius:12px; --lk-card-radius:20px; --lk-pill:999px;
+  --lk-space-1:4px; --lk-space-2:8px; --lk-space-3:12px; --lk-space-4:16px; --lk-space-6:24px;
+  --lk-feedback:160ms ease;
+}
+body.marketplace-demo{--action:var(--lk-action);--ink:var(--lk-ink);--muted:var(--lk-muted);--body:var(--lk-body);--display:var(--lk-display)}
+/* All purchase and form actions share the same state machine, including the kit specimens. */
+:is(#store,.marketmodal,.brand-kit) :is(a,button,span):is(.pill,.order-now,.lk-button){
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--lk-button-height);
+  padding:10px 24px;border:1px solid var(--button-line,var(--button-fill,var(--lk-action)));border-radius:var(--lk-pill);
+  background:var(--button-fill,var(--lk-action));color:var(--button-text,var(--lk-on-action));font:var(--lk-label)!important;letter-spacing:normal;text-transform:none;text-decoration:none;
+  box-shadow:none;cursor:pointer;transition:background-color var(--lk-feedback),border-color var(--lk-feedback),color var(--lk-feedback);
+}
+#store #add-set{justify-content:space-between}
+:is(#store,.marketmodal,.brand-kit) :is(.hollow,.lk-secondary){--button-fill:transparent;--button-text:var(--lk-plum-pressed);--button-line:currentColor}
+@media(hover:hover){
+  :is(#store,.marketmodal,.brand-kit) :is(.pill,.order-now,.lk-button):not(:disabled):hover{background:var(--lk-plum-hover);color:white;border-color:var(--lk-plum-hover);box-shadow:none;transform:none}
+  :is(#store,.marketmodal,.brand-kit) :is(.hollow,.lk-secondary):not(:disabled):hover{background:var(--lk-blush);color:var(--lk-plum-pressed);border-color:currentColor}
+}
+:is(#store,.marketmodal,.brand-kit) :is(.pill,.order-now,.lk-button):not(:disabled):active{background:var(--lk-plum-pressed);color:white;border-color:var(--lk-plum-pressed)}
+:is(#store,.marketmodal,.brand-kit) :is(.pill,.order-now,.lk-button):disabled{background:var(--lk-disabled);color:var(--lk-disabled-ink);border-color:var(--lk-disabled);cursor:not-allowed}
+:is(#store,.marketmodal,.brand-kit) :is(a,button,input,select,textarea,summary):focus-visible{outline:3px solid var(--lk-focus);outline-offset:3px;box-shadow:0 0 0 3px var(--lk-white)}
+#store .newhero .buttons .pill{min-height:var(--lk-button-height);font:var(--lk-label)!important;letter-spacing:normal;text-transform:none}
+#store #bag-link{background:var(--lk-blush);border:1px solid var(--lk-control);color:var(--lk-ink);box-shadow:none;font:600 12px/16px var(--lk-body)!important;letter-spacing:0;text-transform:none;min-height:var(--lk-touch)!important}
+#store #sell .pill:not(.hollow){--button-fill:var(--lk-white);--button-text:var(--lk-plum-pressed)}
+#store #sell .pill.hollow{--button-text:white;border-color:white}
+#store #sell .pill.hollow:is(:hover,:active){background:var(--lk-plum-pressed)}
+:is(.brand-kit,.marketmodal) :is(.lk-field,input:not([type=radio]),select,textarea){box-sizing:border-box;min-height:var(--lk-button-height);border:1px solid var(--lk-control);border-radius:var(--lk-field-radius);padding:11px 14px;background:white;color:var(--lk-ink);font:var(--lk-reading)}
+:is(.brand-kit,.marketmodal) :is(input,textarea,select):is([aria-invalid=true],:user-invalid){border:2px solid var(--lk-error)}
+:is(#store,.brand-kit) :is(.filters button,.carousel-controls button,.stepper button,.lk-choice),.marketmodal .x-close,#store .variant span{min-height:var(--lk-touch);min-width:var(--lk-touch)}
+#store .variant span{border-color:var(--lk-control);font:600 13px/18px var(--lk-body)}
+:is(#store,.brand-kit) :is(.filters button,.lk-choice)[aria-pressed=true],#store .variant input:checked+span{background:var(--lk-lilac);border-color:var(--lk-action);box-shadow:inset 0 0 0 1px var(--lk-action);color:var(--lk-ink)}
+#store .variant input:focus-visible+span{outline:3px solid var(--lk-focus);outline-offset:3px}
+#store :is(.unit-price,.grand,.line-end,.mk-info>span,.bill-part),.brand-kit .price{font-variant-numeric:tabular-nums}
+#store #shop-home .marketcard{border-radius:var(--lk-card-radius)}
+@media(prefers-reduced-motion:reduce){:is(#store,.marketmodal,.brand-kit) :is(.pill,.order-now,.lk-button){transition:none}}
+
+#store .studio-top{background:var(--lk-blush);border-radius:var(--lk-card-radius)}
+#store :is(.maker-order,.bill-aside){border:1px solid var(--lk-line);border-radius:var(--lk-card-radius)}
+#store .bill-aside{background:var(--lk-blush)}#store .bill-aside .order-now{width:100%}
+#store #line-warning:not([hidden]){padding:10px 14px;border-radius:var(--lk-field-radius);color:var(--lk-error);background:var(--lk-error-bg)}
+
+/* Storefront and brand book typography. The two endpoints are shared with the kit. */
+:root {
+  --lk-size-caption:.75rem; --lk-size-control:.8125rem; --lk-size-label:.875rem; --lk-size-copy:.9375rem; --lk-size-body:1rem;
+  --lk-size-card-small:1.25rem; --lk-size-card-large:1.5rem; --lk-size-section-small:1.875rem; --lk-size-section-large:2.625rem;
+  --lk-size-title-small:2rem; --lk-size-title-large:3rem; --lk-size-hero-small:2.375rem; --lk-size-hero-large:4.5rem;
+  --lk-type-card:clamp(var(--lk-size-card-small),calc(1.15rem + .4vw),var(--lk-size-card-large));
+  --lk-type-section:clamp(var(--lk-size-section-small),calc(1.55rem + 1.2vw),var(--lk-size-section-large));
+  --lk-type-title:clamp(var(--lk-size-title-small),calc(1.6rem + 1.56vw),var(--lk-size-title-large));
+  --lk-type-hero:clamp(var(--lk-size-hero-small),calc(1.5rem + 3.35vw),var(--lk-size-hero-large));
+  --lk-work-body:Manrope,system-ui,sans-serif; --lk-menu-font:500 var(--lk-size-control)/1.125rem var(--lk-body);
+  --lk-field-height:2.25rem; --lk-option-height:2rem; --lk-select-radius:8px; --lk-picker-radius:.625rem;
+}
+@media(any-pointer:coarse){:root{--lk-field-height:2.75rem;--lk-option-height:2.75rem}}
+:is(body.brand-kit,dialog.marketmodal) select:not([multiple]){
+  box-sizing:border-box;min-height:var(--lk-field-height);height:var(--lk-field-height);max-width:100%;padding:0 .7rem;
+  border:1px solid var(--lk-control);border-radius:var(--lk-select-radius);background-color:white;color:var(--lk-ink);
+  font:var(--lk-menu-font);cursor:pointer;-webkit-tap-highlight-color:transparent;
+}
+@supports (appearance:base-select) and selector(::picker(select)){
+  :is(body.brand-kit,dialog.marketmodal) select:not([multiple]),
+  :is(body.brand-kit,dialog.marketmodal) select:not([multiple])::picker(select){appearance:base-select}
+  :is(body.brand-kit,dialog.marketmodal) select:not([multiple]){align-items:center;gap:.5rem}
+  :is(body.brand-kit,dialog.marketmodal) select:not([multiple])::picker-icon{
+    content:"";width:.38rem;height:.38rem;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+    transform:translateY(-1px) rotate(45deg);margin-inline:auto .1rem;
+  }
+  :is(body.brand-kit,dialog.marketmodal) select:open::picker-icon{transform:translateY(2px) rotate(225deg)}
+  :is(body.brand-kit,dialog.marketmodal) select:open{border-color:var(--lk-plum)}
+  :is(body.brand-kit,dialog.marketmodal) select::picker(select){
+    position-area:block-end span-inline-end;position-try-order:normal;position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline;
+    justify-self:start;box-sizing:border-box;min-inline-size:anchor-size(width);max-inline-size:calc(100vw - 1.5rem);
+    margin-block:.25rem;padding:.25rem;max-block-size:min(15.25rem,45vh);overflow-y:auto;overscroll-behavior:contain;
+    border:1px solid var(--lk-line);border-radius:var(--lk-picker-radius);background:white;color:var(--lk-ink);
+    box-shadow:0 5px 18px #2b243f1c;font:var(--lk-menu-font);
+  }
+  :is(body.brand-kit,dialog.marketmodal) select option{
+    display:flex;align-items:center;gap:.5rem;min-height:var(--lk-option-height);padding:.25rem .55rem;
+    border-radius:.375rem;color:var(--lk-ink);font:var(--lk-menu-font);cursor:pointer;
+  }
+  :is(body.brand-kit,dialog.marketmodal) select option:checked{background:#efe8f8;color:var(--lk-plum-pressed);font-weight:600}
+  :is(body.brand-kit,dialog.marketmodal) select option:focus-visible{outline:2px solid var(--lk-focus);outline-offset:-2px}
+  :is(body.brand-kit,dialog.marketmodal) select option::checkmark{order:1;margin-inline-start:auto;color:var(--lk-plum-pressed)}
+  @media(hover:hover){:is(body.brand-kit,dialog.marketmodal) select option:not(:checked):hover{background:var(--lk-blush)}}
+}
+@media(any-pointer:coarse){
+  :is(body.brand-kit,dialog.marketmodal) select:not([multiple]){font-size:var(--lk-size-body)}
+  :is(body.brand-kit,dialog.marketmodal) select option{font-size:var(--lk-size-label)}
+  #store :is(.bag-item-actions a,.bag-item-actions button,.thumbs button,.return-link,#mobile-nav a,#mobile-nav button){min-height:var(--lk-touch);min-width:var(--lk-touch)}
+}
+#store .newhero h1{font-size:var(--lk-type-hero);line-height:1.04}
+#shop-home .content h2,#shop-home .feature-panel h2{font-size:var(--lk-type-section);line-height:1.1}
+#store #market-page h1{font-size:var(--lk-type-title)!important;line-height:1.1}
+#store .mk-info h3,#store #for-occasion .occasion-caption h3{font-size:var(--lk-type-card);line-height:1.2}
+#store .unit-price strong,#store .grand strong,#store .receipt-total{font:600 var(--lk-type-card)/1.25 var(--lk-body);font-variant-numeric:tabular-nums}
+.marketplace-demo .marketmodal h2{font:400 clamp(1.5rem,2.4vw,2rem)/1.13 var(--lk-display)}
+#store .mk-info small,#store .maker-byline,#store .get-order small,#store .studio-facts dt{font:500 var(--lk-size-caption)/1rem var(--lk-body)}
+#store .bag-item p,#store .bag-item-actions :is(a,button){font-size:var(--lk-size-caption)!important;line-height:1.4}
+#store .newnav .drop-panel{min-width:12rem;padding:.25rem;border-radius:var(--lk-picker-radius);background:white;box-shadow:0 5px 18px #2b243f1c}
+#store .newnav .drop-panel :is(a,button){display:flex;align-items:center;min-height:var(--lk-option-height);padding:.35rem .65rem;font:var(--lk-menu-font)!important;text-transform:none;letter-spacing:normal}
+#store .bar .head-links summary,#store .bar .rightnav>a:not(#bag-link),#store .bar .rightnav .role-link{font:600 var(--lk-size-caption)/1rem var(--lk-body)!important;text-transform:none;letter-spacing:.015em}
+#shop-home #questions summary{font:600 var(--lk-size-copy)/1.45 var(--lk-body);padding:14px 0;min-height:var(--lk-touch)}
+#store .info-inner,#store .promo-action,#store .newhero .facts small,#store .footer-name small,#store .footer-bottom,
+#store .baker-signatures .eyebrow,#store #for-occasion .occasion-caption :is(small,span),#store #market-page .eyebrow,
+#shop-home .content>.eyebrow,#shop-home .section-top .eyebrow,#store #sell .eyebrow,#store .newhero .eyebrow{font-size:var(--lk-size-caption);letter-spacing:.035em}
+#store .newhero .intro{font-size:var(--lk-size-body);line-height:1.5}
+#store .chef-card :is(small,span),#store .newhero .seal small,#store .newhero .maker-stamp small{font-size:var(--lk-size-caption);line-height:1.2;letter-spacing:0}
+#store .newnav .signature small{font:500 var(--lk-size-caption)/1.2 var(--lk-body);letter-spacing:0}
+#store .carousel-controls button{font-size:var(--lk-size-caption)!important}
+@media(max-width:700px){
+ #store .newnav .signature small,#store .newhero .maker-stamp small{display:none}
+ #store .newhero .intro{font-size:var(--lk-size-copy)}
+ #store .newhero .seal{min-width:72px;min-height:72px}
+}
