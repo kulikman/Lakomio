@@ -67,6 +67,8 @@ describe("getPublicMetadataEnv()", () => {
   });
 
   it("returns defaults when URL/name are unset (no Supabase vars required)", () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", undefined);
+    vi.stubEnv("NEXT_PUBLIC_APP_NAME", undefined);
     const env = getPublicMetadataEnv();
     expect(env.NEXT_PUBLIC_APP_URL).toBe("http://localhost:3000");
     expect(env.NEXT_PUBLIC_APP_NAME).toBe("Lakomio");
