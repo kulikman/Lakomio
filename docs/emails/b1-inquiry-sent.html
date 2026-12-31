@@ -8,7 +8,7 @@
   <meta name="supported-color-schemes" content="light dark">
   <meta name="format-detection" content="telephone=no, address=no, email=no">
   <title>Запрос отправлен кондитеру «{{seller_name}}»</title>
-  <!-- Lakomio transactional email B1: Запрос отправлен кондитеру. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email B1: Запрос отправлен кондитеру. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -86,10 +86,12 @@
                       <td class="detail-label divider" style="padding:12px 12px 12px 0;border-bottom:1px solid #F1E3D3;font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#6A3F32;vertical-align:top;width:38%;">Порций</td>
                       <td class="detail-value divider" align="right" style="padding:12px 0;border-bottom:1px solid #F1E3D3;font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:15px;line-height:22px;font-weight:600;color:#3A211B;text-align:right;vertical-align:top;overflow-wrap:anywhere;">{{portions}}</td>
                     </tr>
+<!-- if:budget -->
                     <tr>
                       <td class="detail-label divider" style="padding:12px 12px 12px 0;border-bottom:1px solid #F1E3D3;font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#6A3F32;vertical-align:top;width:38%;">Бюджет</td>
                       <td class="detail-value divider" align="right" style="padding:12px 0;border-bottom:1px solid #F1E3D3;font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:15px;line-height:22px;font-weight:600;color:#3A211B;text-align:right;vertical-align:top;overflow-wrap:anywhere;">{{budget}}</td>
                     </tr>
+<!-- /if:budget -->
                     <tr>
                       <td colspan="2" class="detail-label detail-wide divider" style="padding:12px 0 4px;font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#6A3F32;">Описание</td>
                     </tr>

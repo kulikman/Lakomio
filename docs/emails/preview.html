@@ -54,7 +54,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Добро пожаловать в Lakomio</title>
-  <!-- Lakomio transactional email A1: Приветствие после первого входа. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email A1: Приветствие после первого входа. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -169,7 +169,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Код для входа в Lakomio</title>
-  <!-- Lakomio transactional email A2: Код входа. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email A2: Код входа. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -283,7 +283,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Вход в Lakomio с нового устройства</title>
-  <!-- Lakomio transactional email A3: Вход с нового устройства. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email A3: Вход с нового устройства. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -398,7 +398,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Обновились условия Lakomio</title>
-  <!-- Lakomio transactional email A4: Новая редакция документов. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email A4: Новая редакция документов. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -522,7 +522,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Запрос отправлен кондитеру «Мастерская десертов»</title>
-  <!-- Lakomio transactional email B1: Запрос отправлен кондитеру. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email B1: Запрос отправлен кондитеру. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -600,10 +600,12 @@
                       <td class=&quot;detail-label divider&quot; style=&quot;padding:12px 12px 12px 0;border-bottom:1px solid #F1E3D3;font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#6A3F32;vertical-align:top;width:38%;&quot;>Порций</td>
                       <td class=&quot;detail-value divider&quot; align=&quot;right&quot; style=&quot;padding:12px 0;border-bottom:1px solid #F1E3D3;font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:15px;line-height:22px;font-weight:600;color:#3A211B;text-align:right;vertical-align:top;overflow-wrap:anywhere;&quot;>12</td>
                     </tr>
+<!-- if:budget -->
                     <tr>
                       <td class=&quot;detail-label divider&quot; style=&quot;padding:12px 12px 12px 0;border-bottom:1px solid #F1E3D3;font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#6A3F32;vertical-align:top;width:38%;&quot;>Бюджет</td>
                       <td class=&quot;detail-value divider&quot; align=&quot;right&quot; style=&quot;padding:12px 0;border-bottom:1px solid #F1E3D3;font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:15px;line-height:22px;font-weight:600;color:#3A211B;text-align:right;vertical-align:top;overflow-wrap:anywhere;&quot;>6 000 ₽</td>
                     </tr>
+<!-- /if:budget -->
                     <tr>
                       <td colspan=&quot;2&quot; class=&quot;detail-label detail-wide divider&quot; style=&quot;padding:12px 0 4px;font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#6A3F32;&quot;>Описание</td>
                     </tr>
@@ -662,7 +664,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Уточнение по запросу на 24.12.2026</title>
-  <!-- Lakomio transactional email B2: Кондитер уточняет детали. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email B2: Кондитер уточняет детали. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -792,7 +794,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Кондитер предложил цену за запрос на 24.12.2026</title>
-  <!-- Lakomio transactional email B3: Цена и условия предложены. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email B3: Цена и условия предложены. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -916,7 +918,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Заказ на 24.12.2026 подтверждён</title>
-  <!-- Lakomio transactional email B4: Заказ подтверждён. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email B4: Заказ подтверждён. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -1040,7 +1042,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Кондитер готовит ваш заказ на 24.12.2026</title>
-  <!-- Lakomio transactional email B5: Заказ в работе. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email B5: Заказ в работе. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -1154,7 +1156,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Заказ на 24.12.2026 готов к выдаче</title>
-  <!-- Lakomio transactional email B6: Заказ готов к выдаче. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email B6: Заказ готов к выдаче. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -1268,7 +1270,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Заказ на 24.12.2026 выдан</title>
-  <!-- Lakomio transactional email B7: Заказ выдан. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email B7: Заказ выдан. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -1382,7 +1384,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Кондитер отклонил запрос на 24.12.2026</title>
-  <!-- Lakomio transactional email B8: Запрос отклонён. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email B8: Запрос отклонён. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -1505,7 +1507,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Заказ на 24.12.2026 отменён</title>
-  <!-- Lakomio transactional email B9: Заказ отменён. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email B9: Заказ отменён. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -1627,7 +1629,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Заявка на витрину отправлена на проверку</title>
-  <!-- Lakomio transactional email C1: Заявка на витрину получена. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email C1: Заявка на витрину получена. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -1761,7 +1763,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Витрина «Мастерская десертов» открыта</title>
-  <!-- Lakomio transactional email C2: Заявка одобрена. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email C2: Заявка одобрена. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -1885,7 +1887,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Заявка на витрину отклонена</title>
-  <!-- Lakomio transactional email C3: Заявка отклонена. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email C3: Заявка отклонена. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -2008,7 +2010,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Доступ к витрине Lakomio приостановлен</title>
-  <!-- Lakomio transactional email C4: Витрина приостановлена. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email C4: Витрина приостановлена. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -2124,7 +2126,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Витрина «Мастерская десертов» снова работает</title>
-  <!-- Lakomio transactional email C5: Витрина восстановлена. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email C5: Витрина восстановлена. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -2239,7 +2241,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Новый запрос на 24.12.2026</title>
-  <!-- Lakomio transactional email C6: Новый запрос покупателя. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email C6: Новый запрос покупателя. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -2317,10 +2319,12 @@
                       <td class=&quot;detail-label divider&quot; style=&quot;padding:12px 12px 12px 0;border-bottom:1px solid #F1E3D3;font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#6A3F32;vertical-align:top;width:38%;&quot;>Порций</td>
                       <td class=&quot;detail-value divider&quot; align=&quot;right&quot; style=&quot;padding:12px 0;border-bottom:1px solid #F1E3D3;font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:15px;line-height:22px;font-weight:600;color:#3A211B;text-align:right;vertical-align:top;overflow-wrap:anywhere;&quot;>12</td>
                     </tr>
+<!-- if:budget -->
                     <tr>
                       <td class=&quot;detail-label divider&quot; style=&quot;padding:12px 12px 12px 0;border-bottom:1px solid #F1E3D3;font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#6A3F32;vertical-align:top;width:38%;&quot;>Бюджет</td>
                       <td class=&quot;detail-value divider&quot; align=&quot;right&quot; style=&quot;padding:12px 0;border-bottom:1px solid #F1E3D3;font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:15px;line-height:22px;font-weight:600;color:#3A211B;text-align:right;vertical-align:top;overflow-wrap:anywhere;&quot;>6 000 ₽</td>
                     </tr>
+<!-- /if:budget -->
                     <tr>
                       <td colspan=&quot;2&quot; class=&quot;detail-label detail-wide divider&quot; style=&quot;padding:12px 0 4px;font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#6A3F32;&quot;>Описание</td>
                     </tr>
@@ -2388,7 +2392,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Обращение в поддержку получено</title>
-  <!-- Lakomio transactional email D1: Обращение в поддержку получено. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email D1: Обращение в поддержку получено. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -2506,7 +2510,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Ответ на обращение SUP-1042</title>
-  <!-- Lakomio transactional email D2: Ответ поддержки. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email D2: Ответ поддержки. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
@@ -2620,7 +2624,7 @@
   <meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
   <meta name=&quot;format-detection&quot; content=&quot;telephone=no, address=no, email=no&quot;>
   <title>Запрос на удаление аккаунта получен</title>
-  <!-- Lakomio transactional email D3: Запрос на удаление аккаунта. Placeholders {{...}} are filled by the renderer. -->
+  <!-- Lakomio transactional email D3: Запрос на удаление аккаунта. Double-brace placeholders are filled by the renderer. -->
   <style>
     body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table { border-collapse: collapse; }
