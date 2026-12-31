@@ -17,16 +17,32 @@ text-прототипы), `docs/RUSEND_SETUP.md` (настройка и план
   кондитера (`docs/tz/00-foundation.md:222-229`), in-app уведомления
   (`supabase/migrations/0017_buyer_account.sql:56-109`).
 
-Нет:
+Реализовано по плану `docs/superpowers/plans/2026-12-29-rusender-p0.md` (31.12.2026):
+
+- `getEmailEnv()` и origin allowlist RuSender (`src/lib/env.ts`);
+- миграция `0029_email_outbox.sql`: `email_outbox`, `email_suppressions`,
+  `email_webhook_events`, RPC `claim_email_outbox` и
+  `apply_email_webhook_event`;
+- серверный рендерер 22 шаблонов (`src/lib/email/render.ts`,
+  `templates.generated.ts`) с экранированием и allowlist ссылок;
+- транспорт RuSender (`src/lib/email/rusender.ts`) с идемпотентностью и
+  классификацией ошибок;
+- воркер очереди и `POST /api/cron/email`
+  (`src/lib/email/queue.ts`, `outbox.ts`);
+- подписанный вебхук `POST /api/webhooks/rusender` и исключение его из
+  Supabase-сессии (`src/lib/email/webhook.ts`, `src/proxy.ts`);
+- тесты и SQL-тест `tests/db/email.sql`.
+
+Ещё нет:
 
 - email в профиле: `profiles` содержит только `display_name`, `avatar_url`,
   `city_id` (`supabase/migrations/0001_init_profiles.sql:14-21`); вход — по
   телефону OTP (`docs/tz/README.md:55`), регистрация по email не входит в
   этап 1 (`docs/tz/01-website.md:31-34`);
-- таблицы-очереди писем, адаптера провайдера, домена отправителя, настроек
-  уведомлений по email;
-- серверного рендерера HTML из шаблонов;
-- тестов и smoke-сценариев на отправку.
+- событий и триггеров отправки (EM-03, EM-04, EM-05): письма пока не
+  ставятся в очередь реальными действиями пользователей;
+- реальной проверки отправки на стенде RuSender, настроек уведомлений,
+  подключения `tests/db/email.sql` к CI и smoke-сценария отправки.
 
 Правила репозитория, обязательные при выполнении: миграции с RLS в том же
 файле и тестами инвариантов (`src/lib/supabase/migrations.test.ts`), серверные
