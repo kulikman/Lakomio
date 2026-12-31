@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-import { getServerEnv, getClientEnv, getPublicMetadataEnv } from "./env";
+import { getServerEnv, getClientEnv, getPublicMetadataEnv, getEmailEnv } from "./env";
 
 const VALID_ENV = {
   NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
@@ -83,6 +83,94 @@ describe("getPublicMetadataEnv()", () => {
   it("throws when NEXT_PUBLIC_APP_URL is malformed", () => {
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "not-a-url");
     expect(() => getPublicMetadataEnv()).toThrow("Invalid public metadata environment");
+  });
+});
+
+describe("getEmailEnv()", () => {
+  const EMAIL_ENV = {
+    LAKOMIO_EMAIL_ENABLED: "true",
+    RUSENDER_API_URL: "https://api.rusender.ru/api/v1/public",
+    LAKOMIO_RU_EMAIL_ORIGIN: "https://api.rusender.ru",
+    RUSENDER_API_TOKEN: "rs_ck_v1_test",
+    RUSENDER_FROM_EMAIL: "no-reply@lakomio.ru",
+    RUSENDER_REPLY_TO_EMAIL: "support@lakomio.ru",
+    RUSENDER_WEBHOOK_SECRET: "whsec_dGVzdC1zZWNyZXQ=",
+  };
+
+  beforeEach(() => {
+    vi.unstubAllEnvs();
+    for (const [key, value] of Object.entries(EMAIL_ENV)) vi.stubEnv(key, value);
+    vi.stubEnv("RUSENDER_FROM_NAME", "Lakomio");
+    vi.stubEnv("RUSENDER_REPLY_TO_NAME", "Поддержка Lakomio");
+    vi.stubEnv("RUSENDER_TIMEOUT_MS", "10000");
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("returns null when disabled or not configured", () => {
+    vi.stubEnv("LAKOMIO_EMAIL_ENABLED", "false");
+    expect(getEmailEnv()).toBeNull();
+    vi.stubEnv("LAKOMIO_EMAIL_ENABLED", "");
+    expect(getEmailEnv()).toBeNull();
+  });
+
+  it("returns typed email config when enabled", () => {
+    expect(getEmailEnv()).toEqual({
+      apiUrl: "https://api.rusender.ru/api/v1/public",
+      apiToken: "rs_ck_v1_test",
+      sendingKeyId: null,
+      fromEmail: "no-reply@lakomio.ru",
+      fromName: "Lakomio",
+      replyToEmail: "support@lakomio.ru",
+      replyToName: "Поддержка Lakomio",
+      webhookSecret: "whsec_dGVzdC1zZWNyZXQ=",
+      timeoutMs: 10000,
+    });
+  });
+
+  it("parses optional sending key and default timeout", () => {
+    vi.stubEnv("RUSENDER_SENDING_KEY_ID", "42");
+    vi.stubEnv("RUSENDER_TIMEOUT_MS", undefined);
+    const email = getEmailEnv();
+    expect(email?.sendingKeyId).toBe(42);
+    expect(email?.timeoutMs).toBe(10000);
+  });
+
+  it("requires secrets and sender when enabled", () => {
+    for (const key of [
+      "RUSENDER_API_TOKEN",
+      "RUSENDER_FROM_EMAIL",
+      "RUSENDER_REPLY_TO_EMAIL",
+      "RUSENDER_WEBHOOK_SECRET",
+    ]) {
+      vi.stubEnv(key, "");
+      expect(() => getEmailEnv()).toThrow("Invalid email environment variables");
+      vi.stubEnv(key, EMAIL_ENV[key as keyof typeof EMAIL_ENV]);
+    }
+  });
+
+  it("rejects unapproved or malformed api origins", () => {
+    for (const value of [
+      "https://api.example.ru/api/v1/public",
+      "https://api.rusender.ru/api/v1/public/extra",
+      "https://api.rusender.ru/api/v1/public?x=1",
+      "http://api.rusender.ru/api/v1/public",
+      "https://user@api.rusender.ru/api/v1/public",
+    ]) {
+      vi.stubEnv("RUSENDER_API_URL", value);
+      expect(() => getEmailEnv()).toThrow();
+    }
+  });
+
+  it("does not expose email secrets in client env", () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "test-anon-key");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "http://localhost:3000");
+    vi.stubEnv("NEXT_PUBLIC_APP_NAME", "Lakomio");
+    const env = getClientEnv();
+    expect(env).not.toHaveProperty("RUSENDER_API_TOKEN");
+    expect(env).not.toHaveProperty("RUSENDER_WEBHOOK_SECRET");
+    expect(env).not.toHaveProperty("RUSENDER_API_URL");
   });
 });
 
