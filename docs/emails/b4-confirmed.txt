@@ -1,0 +1,15 @@
+Здравствуйте{{name_phrase}}!
+Кондитер «{{seller_name}}» подтвердил заказ на {{event_date}}.
+
+Цена: {{price}}
+Условия: {{terms}}
+
+Открыть заказ: {{request_url}}
+
+—
+Lakomio — лучшие десерты рядом
+{{site_url}}
+
+Вы получили это письмо, потому что {{reason_subscription}}.
+Настройки уведомлений: {{account_settings_url}}
+Политика обработки персональных данных: {{personal_data_url}}
