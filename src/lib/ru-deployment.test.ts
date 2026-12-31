@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getServerEnv, getClientEnv, getRateLimitEnv } from "./env";
+import { getServerEnv, getClientEnv, getRateLimitEnv, getEmailEnv } from "./env";
 import { buildSecurityHeaders } from "./security-headers";
 import { readFileSync } from "node:fs";
 
@@ -46,6 +46,21 @@ describe("Размещение Lakomio", () => {
     expect(() => getRateLimitEnv()).toThrow();
     vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://cache.example.ru");
     expect(getRateLimitEnv().UPSTASH_REDIS_REST_URL).toBe("https://cache.example.ru");
+  });
+  it("принимает RuSender только с подтверждённым origin из РФ", () => {
+    vi.stubEnv("LAKOMIO_EMAIL_ENABLED", "true");
+    vi.stubEnv("RUSENDER_API_URL", "https://api.rusender.ru/api/v1/public");
+    vi.stubEnv("LAKOMIO_RU_EMAIL_ORIGIN", "https://api.rusender.ru");
+    vi.stubEnv("RUSENDER_API_TOKEN", "rs_ck_v1_test");
+    vi.stubEnv("RUSENDER_FROM_EMAIL", "no-reply@lakomio.ru");
+    vi.stubEnv("RUSENDER_REPLY_TO_EMAIL", "support@lakomio.ru");
+    vi.stubEnv("RUSENDER_WEBHOOK_SECRET", "whsec_dGVzdC1zZWNyZXQ=");
+    expect(getEmailEnv()?.apiUrl).toBe("https://api.rusender.ru/api/v1/public");
+
+    vi.stubEnv("RUSENDER_API_URL", "https://evil.example.ru/api/v1/public");
+    expect(() => getEmailEnv()).toThrow();
+    vi.stubEnv("RUSENDER_API_URL", "https://api.rusender.ru/api/v1/public/extra");
+    expect(() => getEmailEnv()).toThrow();
   });
   it("ограничивает клиентские подключения и загрузку медиа", () => {
     const csp = buildSecurityHeaders({ isDev: false })["Content-Security-Policy"];

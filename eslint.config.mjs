@@ -71,6 +71,7 @@ const eslintConfig = defineConfig([
         "error",
         {
           default: "allow",
+          checkAllOrigins: true,
           rules: [
             {
               allow: {
@@ -89,6 +90,24 @@ const eslintConfig = defineConfig([
                   captured: { featureName: "{{from.captured.featureName}}" },
                 },
               },
+            },
+            {
+              from: { type: "domain" },
+              disallow: [
+                { to: { type: ["app", "feature", "foundation"] } },
+                { to: { origin: ["external", "core"] } },
+              ],
+            },
+            {
+              from: { type: "domain" },
+              allow: {
+                to: { path: "src/types/**" },
+                dependency: { kind: "type" },
+              },
+            },
+            {
+              from: { path: "src/domain/**/*.test.{ts,tsx}" },
+              allow: { dependency: { module: "vitest" } },
             },
           ],
         },

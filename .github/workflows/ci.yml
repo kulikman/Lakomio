@@ -65,6 +65,9 @@ jobs:
       - run: pnpm test:smoke
       - name: Seller cabinet in Chrome with a local API fixture
         run: node scripts/smoke-workshop.mjs
+      - name: Buyer account in Chrome with a local API fixture
+        timeout-minutes: 5
+        run: node scripts/smoke-buyer.mjs
       - name: Public site in Chrome with a local API fixture
         timeout-minutes: 5
         run: node scripts/smoke-site.mjs
@@ -103,3 +106,4 @@ jobs:
           done
           psql -X -v ON_ERROR_STOP=1 -f tests/db/sellers.sql
           node scripts/check-capacity.mjs
+          node scripts/check-admin-roles.mjs

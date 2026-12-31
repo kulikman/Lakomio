@@ -1,23 +1,28 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { CURRENT_LEGAL_VERSION } from "@/lib/consent";
 import { submitApplication } from "../actions";
 import { INITIAL_APPLICATION_STATE } from "../lib/state";
+import { TaxStatusField } from "./tax-status-field";
+import type { TaxGuide } from "../lib/tax-guide";
 import { panel } from "./work-styles";
 
 interface ApplicationFormProps {
   cities: { id: string; name: string }[];
-  defaults?: { display_name?: string; slug?: string; about?: string | null; city_id?: string };
-  submitLabel?: string;
+  defaults?: {
+    tax_status?: TaxGuide["tax_status"];
+    display_name?: string;
+    slug?: string;
+    about?: string | null;
+    city_id?: string;
+  };
 }
 
-export function ApplicationForm({
-  cities,
-  defaults,
-  submitLabel = "Отправить заявку",
-}: ApplicationFormProps): React.ReactElement {
+export function ApplicationForm({ cities, defaults }: ApplicationFormProps): React.ReactElement {
   const [state, formAction, pending] = useActionState(submitApplication, INITIAL_APPLICATION_STATE);
 
   return (
@@ -78,8 +83,21 @@ export function ApplicationForm({
         />
       </label>
 
+      <TaxStatusField initial={defaults?.tax_status} />
+      <p className="text-muted-foreground text-sm">
+        <Link
+          href={`/legal/terms/${CURRENT_LEGAL_VERSION}#seller-terms`}
+          target="_blank"
+          rel="noopener"
+          className="text-primary font-bold underline"
+        >
+          Условия для кондитера · редакция {CURRENT_LEGAL_VERSION}
+        </Link>
+        {" · тестовый режим"}
+      </p>
+      <input type="hidden" name="terms_version" value={CURRENT_LEGAL_VERSION} />
       <Button type="submit" disabled={pending} aria-busy={pending}>
-        {pending ? "Отправляем…" : submitLabel}
+        {pending ? "Отправляем…" : "Принять условия и отправить заявку"}
       </Button>
 
       {state.error ? (

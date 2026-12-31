@@ -1,0 +1,15 @@
+Здравствуйте{{name_phrase}}!
+Кондитер «{{seller_name}}» уточняет детали запроса на {{event_date}}. Он свяжется с вами по телефону {{phone_masked}}.
+
+Кондитер: {{seller_name}}
+Дата: {{event_date}}
+
+Открыть запрос: {{request_url}}
+
+—
+Lakomio — лучшие десерты рядом
+{{site_url}}
+
+Вы получили это письмо, потому что {{reason_subscription}}.
+Настройки уведомлений: {{account_settings_url}}
+Политика обработки персональных данных: {{personal_data_url}}

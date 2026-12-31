@@ -4,10 +4,15 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { AppRole, ProductStatus, SellerStatus, Tables, WorkStatus } from "@/types/database";
 
-import { ADMIN_PAGE_SIZE, AUDIT_PAGE_SIZE, cleanSearch, moscowDayRange } from "./presentation";
+import {
+  ADMIN_PAGE_SIZE,
+  AUDIT_PAGE_SIZE,
+  calendarDateSchema,
+  cleanSearch,
+  moscowDayRange,
+} from "./presentation";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface ApplicationSummary {
   id: string;
@@ -286,7 +291,9 @@ export async function listAdminInquiries(
   if (filters.stage && filters.stage in STAGE_SET) {
     query = query.eq("stage", filters.stage as WorkStatus);
   }
-  if (filters.date && DATE_RE.test(filters.date)) query = query.eq("event_date", filters.date);
+  if (filters.date && calendarDateSchema.safeParse(filters.date).success) {
+    query = query.eq("event_date", filters.date);
+  }
   if (filters.created) {
     const range = moscowDayRange(filters.created);
     if (range) query = query.gte("created_at", range.start).lt("created_at", range.end);

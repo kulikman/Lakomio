@@ -29,6 +29,56 @@ export type AppRole = "buyer" | "seller" | "support" | "moderator" | "finance" |
 export type SellerStatus = "pending" | "verified" | "rejected" | "suspended";
 export type ProductStatus = "draft" | "published" | "archived";
 export type DietTag = "sugar_free" | "vegan" | "pp" | "lenten" | "gluten_free" | "diabetic";
+export type EmailOutboxStatus =
+  | "queued"
+  | "sending"
+  | "accepted"
+  | "delivered"
+  | "bounced"
+  | "failed"
+  | "suppressed";
+export type EmailSuppressionReason =
+  | "permanent_bounce"
+  | "complaint"
+  | "unsubscribed"
+  | "suppressed"
+  | "manual";
+export type EmailOutboxRow = {
+  id: string;
+  user_id: string | null;
+  template_id: string;
+  recipient_email: string;
+  recipient_name: string | null;
+  subject: string;
+  idempotency_key: string;
+  provider_body: string;
+  status: EmailOutboxStatus;
+  attempts: number;
+  next_attempt_at: string;
+  provider_email_id: string | null;
+  provider_recipient_id: string | null;
+  quota_remaining: number | null;
+  last_error_code: string | null;
+  last_error_at: string | null;
+  created_at: string;
+  updated_at: string;
+  sent_at: string | null;
+  delivered_at: string | null;
+};
+export type EmailSuppressionRow = {
+  email: string;
+  reason: EmailSuppressionReason;
+  provider_event_id: string | null;
+  created_at: string;
+};
+export type EmailWebhookEventRow = {
+  event_id: string;
+  trigger: string;
+  provider_email_id: string | null;
+  provider_recipient_id: string | null;
+  occurred_at: string;
+  received_at: string;
+};
 
 interface Relationship {
   foreignKeyName: string;
@@ -53,6 +103,11 @@ type Table<
 export type Database = {
   public: {
     Tables: {
+      seller_tax_guides: Table<
+        { owner_id: string; tax_status: string; step: string },
+        never,
+        never
+      >;
       customer_notes: Table<
         { seller_id: string; customer_id: string; name: string; preferences: string },
         never,
@@ -286,6 +341,54 @@ export type Database = {
           },
         ]
       >;
+      email_outbox: Table<
+        EmailOutboxRow,
+        {
+          id?: string;
+          user_id?: string | null;
+          template_id: string;
+          recipient_email: string;
+          recipient_name?: string | null;
+          subject: string;
+          idempotency_key: string;
+          provider_body: string;
+          status?: EmailOutboxStatus;
+          attempts?: number;
+          next_attempt_at?: string;
+          provider_email_id?: string | null;
+          provider_recipient_id?: string | null;
+          quota_remaining?: number | null;
+          last_error_code?: string | null;
+          last_error_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          sent_at?: string | null;
+          delivered_at?: string | null;
+        },
+        Partial<EmailOutboxRow>
+      >;
+      email_suppressions: Table<
+        EmailSuppressionRow,
+        {
+          email: string;
+          reason: EmailSuppressionReason;
+          provider_event_id?: string | null;
+          created_at?: string;
+        },
+        Partial<EmailSuppressionRow>
+      >;
+      email_webhook_events: Table<
+        EmailWebhookEventRow,
+        {
+          event_id: string;
+          trigger: string;
+          provider_email_id?: string | null;
+          provider_recipient_id?: string | null;
+          occurred_at: string;
+          received_at?: string;
+        },
+        Partial<EmailWebhookEventRow>
+      >;
       product_photos: Table<
         {
           id: string;
@@ -325,6 +428,23 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      claim_email_outbox: {
+        Args: { p_limit?: number };
+        Returns: EmailOutboxRow[];
+      };
+      apply_email_webhook_event: {
+        Args: {
+          p_event_id: string;
+          p_trigger: string;
+          p_provider_email_id: string;
+          p_provider_recipient_id: string;
+          p_recipient_email: string;
+          p_occurred_at: string;
+          p_bounce_type?: string | null;
+          p_reason_code?: string | null;
+        };
+        Returns: boolean;
+      };
       my_inquiries: {
         Args: Record<never, never>;
         Returns: {
@@ -436,8 +556,27 @@ export type Database = {
         >[];
       };
       apply_seller: {
-        Args: { p_city: string; p_slug: string; p_name: string; p_about: string | null };
+        Args: {
+          p_city: string;
+          p_slug: string;
+          p_name: string;
+          p_about: string | null;
+          p_terms_version: string;
+        };
         Returns: string | null;
+      };
+      apply_seller_with_status: {
+        Args: Database["public"]["Functions"]["apply_seller"]["Args"] & { p_tax_status: string };
+        Returns: string | null;
+      };
+      save_seller_tax_guide: {
+        Args: {
+          p_old_status: string | null;
+          p_old_step: string | null;
+          p_status: string;
+          p_step: string;
+        };
+        Returns: boolean;
       };
       review_seller: {
         Args: { p_id: string; p_decision: string; p_comment: string | null };

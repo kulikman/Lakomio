@@ -1,0 +1,178 @@
+[
+  {
+    "id": "A1",
+    "slug": "a1-welcome",
+    "group": "A",
+    "recipient": "покупатель",
+    "name": "Приветствие после первого входа",
+    "subject": "Добро пожаловать в Lakomio"
+  },
+  {
+    "id": "A2",
+    "slug": "a2-login-code",
+    "group": "A",
+    "recipient": "пользователь",
+    "name": "Код входа",
+    "subject": "Код для входа в Lakomio"
+  },
+  {
+    "id": "A3",
+    "slug": "a3-new-device",
+    "group": "A",
+    "recipient": "пользователь",
+    "name": "Вход с нового устройства",
+    "subject": "Вход в Lakomio с нового устройства"
+  },
+  {
+    "id": "A4",
+    "slug": "a4-legal-update",
+    "group": "A",
+    "recipient": "пользователь",
+    "name": "Новая редакция документов",
+    "subject": "Обновились условия Lakomio"
+  },
+  {
+    "id": "B1",
+    "slug": "b1-inquiry-sent",
+    "group": "B",
+    "recipient": "покупатель",
+    "name": "Запрос отправлен кондитеру",
+    "subject": "Запрос отправлен кондитеру «{{seller_name}}»"
+  },
+  {
+    "id": "B2",
+    "slug": "b2-clarification",
+    "group": "B",
+    "recipient": "покупатель",
+    "name": "Кондитер уточняет детали",
+    "subject": "Уточнение по запросу на {{event_date}}"
+  },
+  {
+    "id": "B3",
+    "slug": "b3-quoted",
+    "group": "B",
+    "recipient": "покупатель",
+    "name": "Цена и условия предложены",
+    "subject": "Кондитер предложил цену за запрос на {{event_date}}"
+  },
+  {
+    "id": "B4",
+    "slug": "b4-confirmed",
+    "group": "B",
+    "recipient": "покупатель",
+    "name": "Заказ подтверждён",
+    "subject": "Заказ на {{event_date}} подтверждён"
+  },
+  {
+    "id": "B5",
+    "slug": "b5-in-production",
+    "group": "B",
+    "recipient": "покупатель",
+    "name": "Заказ в работе",
+    "subject": "Кондитер готовит ваш заказ на {{event_date}}"
+  },
+  {
+    "id": "B6",
+    "slug": "b6-ready",
+    "group": "B",
+    "recipient": "покупатель",
+    "name": "Заказ готов к выдаче",
+    "subject": "Заказ на {{event_date}} готов к выдаче"
+  },
+  {
+    "id": "B7",
+    "slug": "b7-completed",
+    "group": "B",
+    "recipient": "покупатель",
+    "name": "Заказ выдан",
+    "subject": "Заказ на {{event_date}} выдан"
+  },
+  {
+    "id": "B8",
+    "slug": "b8-declined",
+    "group": "B",
+    "recipient": "покупатель",
+    "name": "Запрос отклонён",
+    "subject": "Кондитер отклонил запрос на {{event_date}}"
+  },
+  {
+    "id": "B9",
+    "slug": "b9-cancelled",
+    "group": "B",
+    "recipient": "покупатель",
+    "name": "Заказ отменён",
+    "subject": "Заказ на {{event_date}} отменён"
+  },
+  {
+    "id": "C1",
+    "slug": "c1-application-received",
+    "group": "C",
+    "recipient": "кондитер",
+    "name": "Заявка на витрину получена",
+    "subject": "Заявка на витрину отправлена на проверку"
+  },
+  {
+    "id": "C2",
+    "slug": "c2-application-approved",
+    "group": "C",
+    "recipient": "кондитер",
+    "name": "Заявка одобрена",
+    "subject": "Витрина «{{seller_name}}» открыта"
+  },
+  {
+    "id": "C3",
+    "slug": "c3-application-rejected",
+    "group": "C",
+    "recipient": "кондитер",
+    "name": "Заявка отклонена",
+    "subject": "Заявка на витрину отклонена"
+  },
+  {
+    "id": "C4",
+    "slug": "c4-suspended",
+    "group": "C",
+    "recipient": "кондитер",
+    "name": "Витрина приостановлена",
+    "subject": "Доступ к витрине Lakomio приостановлен"
+  },
+  {
+    "id": "C5",
+    "slug": "c5-restored",
+    "group": "C",
+    "recipient": "кондитер",
+    "name": "Витрина восстановлена",
+    "subject": "Витрина «{{seller_name}}» снова работает"
+  },
+  {
+    "id": "C6",
+    "slug": "c6-new-inquiry",
+    "group": "C",
+    "recipient": "кондитер",
+    "name": "Новый запрос покупателя",
+    "subject": "Новый запрос на {{event_date}}"
+  },
+  {
+    "id": "D1",
+    "slug": "d1-support-received",
+    "group": "D",
+    "recipient": "пользователь",
+    "name": "Обращение в поддержку получено",
+    "subject": "Обращение в поддержку получено"
+  },
+  {
+    "id": "D2",
+    "slug": "d2-support-reply",
+    "group": "D",
+    "recipient": "пользователь",
+    "name": "Ответ поддержки",
+    "subject": "Ответ на обращение {{ticket_id}}"
+  },
+  {
+    "id": "D3",
+    "slug": "d3-account-deletion",
+    "group": "D",
+    "recipient": "пользователь",
+    "name": "Запрос на удаление аккаунта",
+    "subject": "Запрос на удаление аккаунта получен"
+  }
+]

@@ -216,7 +216,7 @@ export default async function AdminUsersPage({
                     required
                     className="border-input bg-background mt-1 block w-full rounded-2xl border px-3 py-2.5 text-sm"
                   >
-                    {ROLE_VALUES.map((role) => (
+                    {ROLE_VALUES.filter((role) => role !== "seller").map((role) => (
                       <option key={role} value={role}>
                         {ROLE_LABELS[role]}
                       </option>

@@ -1,12 +1,7 @@
 import { z } from "zod";
+import { taxStatus } from "./tax-guide";
 
-/**
- * What a confectioner types when applying.
- *
- * Deliberately small: no INN, no documents. The platform stores only the
- * decision, its author and a comment (see the Phase 1 closure design, §6).
- */
-export const sellerApplicationSchema = z.object({
+export const storefrontSchema = z.object({
   display_name: z
     .string()
     .trim()
@@ -27,6 +22,8 @@ export const sellerApplicationSchema = z.object({
     .transform((value) => (value ? value : undefined)),
   city_id: z.string().uuid("Выберите город"),
 });
+
+export const sellerApplicationSchema = storefrontSchema.extend({ tax_status: taxStatus });
 
 export function requestSchema(today: string) {
   return z.object({

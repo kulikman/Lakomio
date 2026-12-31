@@ -1,6 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Workshop, ApplicationForm, getOwnApplication, listActiveCities } from "@/features/seller";
+import {
+  Workshop,
+  ApplicationForm,
+  TaxGuideCard,
+  getTaxGuide,
+  getOwnApplication,
+  listActiveCities,
+} from "@/features/seller";
 import { requireConsents } from "@/lib/consent-store";
 import { getCurrentRoles } from "@/lib/auth/roles";
 import type { SellerStatus } from "@/types/database";
@@ -24,7 +31,7 @@ export default async function SellerCabinetPage({
   searchParams,
 }: {
   searchParams: Promise<{
-    page?: string;
+    page?: string | string[];
     day?: string;
     month?: string;
     tab?: string;
@@ -37,6 +44,7 @@ export default async function SellerCabinetPage({
   await requireConsents(user.id, "/seller/cabinet");
   const [application, cities] = await Promise.all([getOwnApplication(), listActiveCities()]);
 
+  const guide = application ? await getTaxGuide(user.id) : null;
   const zone = cities.find((c) => c.id === application?.city_id)?.timezone;
   const hasSellerRole = user.roles.includes("seller");
   const verified = application?.status === "verified" && hasSellerRole && zone;
@@ -49,6 +57,7 @@ export default async function SellerCabinetPage({
 
         {application && verified ? (
           <Workshop
+            guide={guide}
             seller={application.id}
             slug={application.slug}
             zone={verified}
@@ -75,6 +84,8 @@ export default async function SellerCabinetPage({
           </p>
         )}
 
+        {application?.status === "pending" && <TaxGuideCard guide={guide} pendingReview />}
+
         {application?.moderator_comment ? (
           <p className="bg-card text-muted-foreground mt-3 rounded-2xl px-4 py-3 text-sm">
             Комментарий модератора: {application.moderator_comment}
@@ -84,8 +95,8 @@ export default async function SellerCabinetPage({
         {!application || application.status === "rejected" ? (
           <ApplicationForm
             cities={cities}
-            submitLabel={application ? "Отправить снова" : "Отправить заявку"}
             defaults={{
+              tax_status: guide?.tax_status,
               display_name: application?.display_name,
               slug: application?.slug,
               about: application?.about,

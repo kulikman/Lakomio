@@ -23,6 +23,13 @@
 | SUPABASE_SERVICE_ROLE_KEY и UPSTASH_REDIS_REST_TOKEN | Раздельные серверные секреты для каждого окружения |
 | NEXT_TELEMETRY_DISABLED | 1 для сборки и запуска |
 | LAKOMIO_RU_NPM_ORIGIN | Адрес доверенного реестра с собственной базой аудита в РФ. Пересылка запросов аудита наружу запрещена |
+| LAKOMIO_EMAIL_ENABLED | `false` по умолчанию; `true` включает воркер писем в пилоте |
+| RUSENDER_API_URL и LAKOMIO_RU_EMAIL_ORIGIN | Один точный адрес `https://api.rusender.ru/api/v1/public` и origin `https://api.rusender.ru`; сеть пропускает только `api.rusender.ru:443` |
+| RUSENDER_API_TOKEN, RUSENDER_WEBHOOK_SECRET, RUSENDER_SENDING_KEY_ID | Серверные секреты RuSender; отдельные для dev/staging/prod, в репозиторий и клиент не попадают |
+| RUSENDER_FROM_EMAIL, RUSENDER_FROM_NAME, RUSENDER_REPLY_TO_EMAIL, RUSENDER_REPLY_TO_NAME | Отправитель в подтверждённом домене и адрес для ответов поддержки |
+| RUSENDER_TIMEOUT_MS | Таймаут HTTP-клиента, по умолчанию 10000 мс |
+
+Входящий вебхук доставки — публичный HTTPS-маршрут `/api/webhooks/rusender`; доступ к нему открыт на уровне российского шлюза, подлинность запросов проверяется подписью RuSender (`docs/RUSEND_SETUP.md`).
 
 Для тестов разрешён loopback. Согласованный адрес, переменная окружения и зона .ru по отдельности не доказывают физическое размещение. Подтверждение региона ресурсов и проверка сетевых журналов обязательны.
 

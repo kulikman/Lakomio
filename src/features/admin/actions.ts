@@ -125,6 +125,9 @@ export async function setUserRole(
   if (!userId.success || !role.success || !action.success)
     return fail("Проверьте роль и пользователя.");
   if (!reason) return fail("Опишите причину (1–1000 символов).");
+  if (role.data === "seller" && action.data === "grant") {
+    return fail("Роль кондитера выдаётся при подтверждении заявки.");
+  }
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_set_role", {
     p_user: userId.data,
@@ -137,6 +140,7 @@ export async function setUserRole(
     const messages: Record<string, string> = {
       self: "Нельзя менять роли самому себе.",
       last_admin: "Нельзя снять последнюю роль администратора.",
+      verification_required: "Роль кондитера выдаётся при подтверждении заявки.",
       missing: "Пользователь не найден.",
       invalid: "Проверьте роль и причину.",
     };
