@@ -1,3 +1,5 @@
+import { MaxSettings } from "./max-settings";
+import { ShopFulfillmentSettings } from "./shop-settings";
 import Link from "next/link";
 
 import { getOwnApplication, listActiveCities } from "../lib/repository";
@@ -12,6 +14,8 @@ export async function Settings(): Promise<React.ReactElement> {
 
   return (
     <section className="mt-6 space-y-4">
+      <MaxSettings />
+      <ShopFulfillmentSettings seller={application.id} />
       <div className={panel}>
         <h2 className="text-xl font-extrabold">Ссылка на витрину</h2>
         <p className="mt-2 font-bold wrap-anywhere">{publicPath}</p>
@@ -23,7 +27,7 @@ export async function Settings(): Promise<React.ReactElement> {
         </div>
       </div>
 
-      <div className={panel}>
+      <div id="profile" className={panel + " scroll-mt-24"}>
         <h2 className="text-xl font-extrabold">Публичные данные</h2>
         <p className="text-muted-foreground mt-1 text-sm">
           Эти данные видят покупатели в каталоге и на вашей витрине.

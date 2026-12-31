@@ -118,6 +118,16 @@ const events = [
     actor: userId,
   },
 ];
+const manualInquiryId = "55555555-5555-4555-8555-555555555556";
+const privateCrmMarker = "Приватный ручной заказ мастерской";
+inquiries.push({
+  ...inquiries[0],
+  id: manualInquiryId,
+  customer_id: null,
+  external_customer_id: "55555555-5555-4555-8555-555555555557",
+  brief: privateCrmMarker,
+  phone: "+79990009988",
+});
 const products = [
   {
     id: productId,
@@ -195,6 +205,8 @@ const labels = [
     nutrition: null,
   },
 ];
+const reviewId = "88000000-0000-4000-8000-000000000001";
+const reviewRows = [{ id: reviewId, stars: 4, body: "Подтверждённый отзыв покупателя", status: "published", created_at: "2026-12-25T10:00:00Z", moderation_reason: null, display_name: "Пирожные Анны", slug: "anna", media: [] }];
 const audits = [
   {
     id: 1,
@@ -238,7 +250,9 @@ function filterRows(rows, search) {
   let result = [...rows];
   for (const [field, value] of search.entries()) {
     if (["select", "order", "offset", "limit", "columns"].includes(field)) continue;
-    if (value.startsWith("eq.")) {
+    if (value === "not.is.null") {
+      result = result.filter((row) => row[field] != null);
+    } else if (value.startsWith("eq.")) {
       result = result.filter((row) => String(row[field]) === value.slice(3));
     } else if (value.startsWith("in.")) {
       const allowed = parseList(value) ?? [];
@@ -352,10 +366,17 @@ const api = createServer(async (req, res) => {
       },
     ]);
   }
+  if (path === "/rest/v1/rpc/admin_shop_reviews") return send(reviewRows);
+  if (path === "/rest/v1/rpc/admin_moderate_review") {
+    const p = JSON.parse(body || "{}"); const row = reviewRows.find(r => r.id === p.p_id);
+    if (!row || row.status !== p.p_from) return send("stale");
+    row.status = p.p_to; row.moderation_reason = p.p_reason; return send("ok");
+  }
+  if (["/rest/v1/shop_fulfillment", "/rest/v1/shop_options", "/rest/v1/storefront_orders", "/rest/v1/shop_reviews"].includes(path)) return send([]);
   if (path === "/rest/v1/rpc/admin_inquiry") {
     const id = JSON.parse(body || "{}").p_id;
     const row = inquiries.find((item) => item.id === id);
-    if (!row) return send([]);
+    if (!row || row.customer_id === null) return send([]);
     const seller = sellers.find((item) => item.id === row.seller_id);
     return send([
       {
@@ -379,6 +400,7 @@ const api = createServer(async (req, res) => {
   }
   if (path === "/rest/v1/rpc/admin_reveal_inquiry_phone") {
     const p = JSON.parse(body || "{}");
+    if (p.p_inquiry === manualInquiryId) return send(null);
     if (!String(p.p_reason ?? "").trim()) return send({ message: "reason" }, 400);
     audits.push({
       id: audits.length + 1,
@@ -518,6 +540,7 @@ try {
     ["/admin/inquiries", "Запросы и заказы"],
     ["/admin/inquiries/" + inquiryId, "Сводка запроса"],
     ["/admin/audit", "seller.verification_submitted"],
+    ["/admin/reviews", "Подтверждённый отзыв покупателя"],
     ["/admin/content", "Вишнёвый торт"],
     ["/admin/content?product=" + productId, "Этикетка"],
     ["/admin/finance", "Раздел появится после подключения платежей"],
@@ -529,17 +552,23 @@ try {
     assert.equal(res.status, 200, path);
     assert.ok(text.includes(phrase), path + " missing " + phrase);
     assert.ok(!text.includes("+79991234567"), path + " leaked full phone");
+    assert.ok(!text.includes(manualInquiryId), path + " exposes private CRM");
+    assert.ok(!text.includes(privateCrmMarker), path + " exposes private CRM text");
   }
+  const privateAdmin = await fetch(app + "/admin/inquiries/" + manualInquiryId, { headers });
+  const privateAdminBody = await privateAdmin.text();
+  assert.ok(privateAdmin.status === 404 || privateAdminBody.includes("Страница не найдена"));
+  assert.ok(!privateAdminBody.includes(privateCrmMarker));
 
   const expectedSections = {
     buyer: [],
     seller: [],
     support: ["sellers", "inquiries"],
-    moderator: ["queue", "sellers", "inquiries", "audit", "content"],
+    moderator: ["queue", "sellers", "inquiries", "audit", "content", "reviews"],
     finance: ["inquiries", "finance"],
     "support+finance": ["sellers", "inquiries", "finance"],
-    "support+moderator": ["queue", "sellers", "inquiries", "audit", "content"],
-    "moderator+finance": ["queue", "sellers", "inquiries", "audit", "content", "finance"],
+    "support+moderator": ["queue", "sellers", "inquiries", "audit", "content", "reviews"],
+    "moderator+finance": ["queue", "sellers", "inquiries", "audit", "content", "reviews", "finance"],
   };
   const restrictedData = {
     queue: "Домашние торты",
@@ -548,12 +577,20 @@ try {
     inquiries: "Пирожные Анны",
     audit: "seller.verification_submitted",
     content: "Вишнёвый торт",
+    reviews: "Подтверждённый отзыв покупателя",
   };
   const actorRole = roles.find((entry) => entry.user_id === adminId);
   for (const [role, sections] of Object.entries(expectedSections)) {
     const [primaryRole, extraRole] = role.split("+");
     actorRole.role = primaryRole;
     if (extraRole) roles.push({ ...actorRole, role: extraRole });
+    const privateResponse = await fetch(app + "/admin/inquiries/" + manualInquiryId, { headers });
+    const privateBody = await privateResponse.text();
+    assert.ok(
+      privateResponse.status === 404 || privateBody.includes("Страница не найдена"),
+      role + " opens private CRM"
+    );
+    assert.ok(!privateBody.includes(privateCrmMarker) && !privateBody.includes("+79990009988"));
     for (const [path, phrase] of pages) {
       const section = path === "/admin" ? "queue" : path.split(/[/?]/)[2];
       const response = await fetch(app + path, { headers, redirect: "manual" });
@@ -622,6 +659,7 @@ try {
         inquiries: "/admin/inquiries",
         audit: "/admin/audit",
         content: "/admin/content",
+        reviews: "/admin/reviews",
         finance: "/admin/finance",
       };
       for (const [section, href] of Object.entries(navHrefs)) {
@@ -684,7 +722,15 @@ try {
     target.on("requestfailed", (request) => {
       const reason = request.failure()?.errorText ?? "failed";
       if (reason === "net::ERR_ABORTED") return;
-      browserErrors.push("requestfailed: " + request.method() + " " + new URL(request.url()).pathname + " (" + reason + ")");
+      browserErrors.push(
+        "requestfailed: " +
+          request.method() +
+          " " +
+          new URL(request.url()).pathname +
+          " (" +
+          reason +
+          ")"
+      );
     });
     target.on("response", (response) => {
       if (response.status() >= 500) {
@@ -768,16 +814,25 @@ try {
     "/admin/inquiries",
     "/admin/inquiries/" + inquiryId,
     "/admin/audit",
+    "/admin/reviews",
     "/admin/content?product=" + productId,
     "/admin/finance",
   ]) {
     await page.goto(app + path, { waitUntil: "networkidle" });
     await checkAdminLogo();
+    assert.equal(await page.getByRole("main").count(), 1, path + " main landmarks");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     console.log("mobile", path, { overflow });
     assert.ok(!overflow, path + " horizontal overflow");
   }
 
+  await page.goto(app + "/admin", { waitUntil: "networkidle" });
+  const nav = page.getByRole("navigation", { name: "Разделы админки" });
+  await nav.getByRole("link", { name: "Очередь заявок" }).focus();
+  await page.keyboard.press("Tab");
+  assert.equal(await nav.locator("a:focus").getAttribute("href"), "/admin/sellers");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(app + "/admin/sellers");
   await page.goto(app + "/admin", { waitUntil: "networkidle" });
   const approve = page.getByRole("button", { name: "Подтвердить", exact: true }).first();
   await page.screenshot({ path: "/tmp/lakomio-app-admin-mobile.png", fullPage: true });

@@ -38,9 +38,22 @@ const row = z.object({
   rubKg: optional(1000000),
   allergens: z.string().trim().max(120),
 });
+export const maxPackagingLines = 10;
+export const packagingSchema = z
+  .array(
+    z.object({
+      name: z.string().trim().min(1).max(100),
+      pieces: z.string().regex(/^[1-9]\d{0,4}$/),
+    })
+  )
+  .max(maxPackagingLines)
+  .optional();
+export type PackagingLine = NonNullable<z.infer<typeof packagingSchema>>[number];
+
 export const recipeSchema = z
   .object({
     lines: z.array(row).max(50),
+    packagingLines: packagingSchema,
     yieldGrams: z.union([z.literal(""), positive]),
     extra: optional(1000000),
     method: z.string().trim().max(5000),

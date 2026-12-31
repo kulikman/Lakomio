@@ -1,9 +1,11 @@
+import { ShopOrderSnapshot, ShopReviewPanel } from "@/features/seller";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { formatKopecks } from "@/domain/catalog/money";
+import { formatScheduleChange } from "@/domain/orders/history";
 import { stageLabels } from "@/domain/orders/status";
 import {
   formatDateRu,
@@ -20,11 +22,11 @@ export const metadata: Metadata = { title: "Запрос" };
 function currentStepText(inquiry: BuyerInquiry): string {
   switch (inquiry.stage) {
     case "request_submitted":
-      return "Запрос отправлен кондитеру. Ожидайте ответа.";
+      return "Запрос отправлен кондитеру. Ожидайте ответа. Дата пока не забронирована.";
     case "clarification":
       return "Кондитер уточняет детали и может связаться с вами по подтверждённому номеру.";
     case "quoted":
-      return "Кондитер свяжется с вами по подтверждённому номеру, чтобы согласовать заказ.";
+      return "Кондитер свяжется с вами по подтверждённому номеру, чтобы согласовать заказ. До подтверждения дата не забронирована.";
     case "confirmed":
       return "Заказ подтверждён.";
     case "in_production":
@@ -62,7 +64,7 @@ export default async function AccountRequestPage({
     .at(-1)?.note;
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6 wrap-anywhere">
       <Link href="/account/requests" className="text-primary text-sm font-bold underline">
         ← Мои запросы
       </Link>
@@ -87,6 +89,12 @@ export default async function AccountRequestPage({
       <section className="border-border bg-card rounded-3xl border p-5">
         <h2 className="text-lg font-extrabold">Текущий шаг</h2>
         <p className="mt-2 leading-7">{currentStepText(inquiry)}</p>
+        {!isClosed && (
+          <p className="text-muted-foreground mt-2 text-sm">
+            Изменение и отмену оформляет кондитер. Согласуйте с ним новые условия или сообщите, что
+            передумали.
+          </p>
+        )}
         {inquiry.stage === "declined" || inquiry.stage === "cancelled" ? (
           lastNote ? (
             <p className="bg-destructive/10 text-destructive mt-2 rounded-2xl p-3 text-sm">
@@ -98,6 +106,8 @@ export default async function AccountRequestPage({
         ) : null}
       </section>
 
+      <ShopOrderSnapshot order={id} />
+      <ShopReviewPanel order={id} completed={inquiry.stage === "completed"} />
       {showQuote ? (
         <section className="border-primary/25 bg-accent/10 rounded-3xl border p-5">
           <h2 className="text-lg font-extrabold">Предложение кондитера</h2>
@@ -149,11 +159,18 @@ export default async function AccountRequestPage({
           </li>
           {events.map((event) => (
             <li key={event.id} className="border-border border-l-2 pl-4">
-              <p className="font-bold">{stageLabels[event.stage] ?? event.stage}</p>
+              <p className="font-bold">
+                {event.kind === "reschedule"
+                  ? "Дата перенесена"
+                  : (stageLabels[event.stage] ?? event.stage)}
+              </p>
               <p className="text-muted-foreground text-sm">
                 {formatDateTimeMoscow(event.created_at)}
               </p>
-              {event.price_kopecks !== null ? (
+              {formatScheduleChange(event) && (
+                <p className="mt-1 text-sm font-bold">{formatScheduleChange(event)}</p>
+              )}
+              {event.kind !== "reschedule" && event.price_kopecks !== null ? (
                 <p className="mt-1 text-sm font-bold">
                   {formatKopecks({ amountKopecks: event.price_kopecks, currency: "RUB" })}
                 </p>

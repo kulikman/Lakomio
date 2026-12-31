@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { sellerApplicationSchema } from "./schema";
 
 const valid = {
+  tax_status: "none",
   display_name: "Торты Анны",
   slug: "torty-anny",
   about: "Домашние торты на заказ, работаю одна, без глютена.",
@@ -10,6 +11,18 @@ const valid = {
 };
 
 describe("sellerApplicationSchema", () => {
+  it("требует явного выбора налогового статуса", () => {
+    for (const tax_status of [undefined, "", "verified"]) {
+      expect(sellerApplicationSchema.safeParse({ ...valid, tax_status }).success).toBe(false);
+    }
+    for (const tax_status of ["none", "npd", "ip_npd", "ip_other", "ip_unknown", "other"]) {
+      expect(sellerApplicationSchema.parse({ ...valid, tax_status })).toHaveProperty(
+        "tax_status",
+        tax_status
+      );
+    }
+  });
+
   it("принимает корректную заявку", () => {
     expect(sellerApplicationSchema.safeParse(valid).success).toBe(true);
   });

@@ -58,11 +58,8 @@ insert into public.user_consents (user_id,consent_type,document_version)
 select '00000000-0000-4000-8000-000000000003',t,'2026-12-13' from unnest(array['terms','personal_data']) t;
 set local role authenticated;
 set local "request.jwt.claim.sub"='00000000-0000-4000-8000-000000000003';
-do $$ declare new_id uuid; begin
-  new_id := public.apply_seller((select id from public.cities where name='Волгоград'),'other-shop','Мастер',null);
-  assert new_id is not null;
-  assert (select status from public.my_application())='pending';
-end $$;
+\ir seller_acceptance.sql
+\ir seller_tax_guide.sql
 reset role;
 set local role service_role;
 do $$ declare token uuid := gen_random_uuid(); begin
@@ -91,3 +88,17 @@ set local role authenticated;
 do $$ begin assert not exists(select from public.inquiries); end $$;
 reset role;
 rollback;
+\ir manual_orders.sql
+\ir tasks.sql
+\ir repeat_calendar.sql
+\ir reschedule.sql
+\ir order_costing.sql
+\ir purchases.sql
+\ir order_materials.sql
+\ir material_consumption.sql
+\ir shopping_plan.sql
+
+\ir storefront_shop.sql
+
+\ir shop_cart.sql
+\ir max_simulation.sql

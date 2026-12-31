@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
-import { chromium } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 
 const userId = "00000000-0000-4000-8000-000000000001";
 const activeId = "11111111-1111-4111-8111-111111111111";
@@ -106,6 +106,7 @@ const api = createServer(async (req, res) => {
     }
     return res.end(JSON.stringify(user));
   }
+  if (path === "/rest/v1/storefront_orders") return res.end(JSON.stringify(req.headers.accept?.includes("vnd.pgrst.object") ? null : []));
   if (path === "/rest/v1/user_roles") return res.end(JSON.stringify([{ role: "buyer" }]));
   if (path === "/rest/v1/user_consents") return res.end(JSON.stringify(consents));
   if (path === "/rest/v1/cities") {
@@ -263,6 +264,20 @@ try {
     assert.ok(!overflow, path + " horizontal overflow");
     assert.equal(await page.getByRole("link", { name: "Кабинет" }).count(), 1);
   }
+
+  const sellerTerms = page.getByRole("link", { name: "Условия для кондитера" });
+  await expect(sellerTerms).toHaveCount(0);
+  consents.push({
+    consent_type: "seller_terms",
+    document_version: "2026-12-13",
+    accepted_at: "2026-12-20T21:30:00Z",
+  });
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(sellerTerms).toHaveAttribute("href", "/legal/terms/2026-12-13#seller-terms");
+  await expect(page.getByRole("listitem").filter({ has: sellerTerms })).toContainText(
+    /версия 2026-12-13 · 21\.12\.2026,? 00:30/
+  );
+  console.log("account history shows the accepted seller edition and Moscow timestamp");
 
   await page.goto(app + "/account/settings", { waitUntil: "networkidle" });
   await page.goto(app + "/account/settings", { waitUntil: "networkidle" });

@@ -23,6 +23,12 @@ export const routes = {
   },
   login: { href: "/login", label: "Войти", title: "Вход по телефону", public: true },
   seller: { href: "/seller", label: "Кондитерам", title: "Lakomio Seller", public: true },
+  sellerSchool: {
+    href: "/seller/school",
+    label: "Школа кондитера",
+    title: "Школа кондитера",
+    public: true,
+  },
   terms: {
     href: "/legal/terms",
     label: "Пользовательское соглашение",

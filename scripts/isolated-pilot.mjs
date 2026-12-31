@@ -7,7 +7,7 @@ const api = "http://127.0.0.1:54321",
   app = "http://127.0.0.1:3000";
 assert.equal(process.env.NEXT_PUBLIC_SUPABASE_URL, api);
 assert.equal(process.env.NEXT_PUBLIC_APP_URL, app);
-assert.equal(process.env.LAKOMIO_CI_LOCATION, "timeweb-ru");
+assert.equal(process.env.LAKOMIO_CI_LOCATION, "beget-ru");
 assert.equal(process.env.LAKOMIO_TEST_ONLY, "1");
 assert.equal(process.env.LAKOMIO_NETWORK_ISOLATED, "1");
 assert.equal(process.env.GITHUB_ACTIONS, undefined);
@@ -68,7 +68,8 @@ async function apply(p, slug) {
   await input(p, "slug").fill(slug);
   await input(p, "city_id").selectOption({ label: "Волгоград" });
   await input(p, "about").fill("Пробная витрина локального стенда");
-  await click(p, "Отправить заявку");
+  await input(p, "tax_status").selectOption("npd");
+  await click(p, "Принять условия и отправить заявку");
   await see(p, "Заявка на проверке");
   console.log("OK pending", slug);
 }

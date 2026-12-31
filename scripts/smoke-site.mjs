@@ -179,6 +179,9 @@ const api = createServer(async (req, res) => {
       }))
     );
   }
+  if (["/rest/v1/shop_options", "/rest/v1/shop_fulfillment", "/rest/v1/storefront_orders", "/rest/v1/shop_reviews"].includes(path)) return sendRows([]);
+  if (path === "/rest/v1/rpc/public_shop_reviews") return send({count:0,rating:null,photoCount:0,videoCount:0,products:[],rows:[]});
+  if (path === "/rest/v1/rpc/catalog_shop_options") return send([]);
   if (path === "/rest/v1/products") {
     // Model the public cities policy at the embedded join, before applying the range.
     const select = search.get("select") ?? "";
@@ -230,7 +233,7 @@ try {
     [
       "/",
       [
-        "Десерты на заказ",
+        "Пирожные и выпечка",
         "Как это работает",
         "Новые работы",
         "Вишнёвый торт 1",
@@ -240,15 +243,17 @@ try {
     ],
     [
       "/catalog",
-      ["Какой десерт вы ищете?", "Вишнёвый торт 1", "Заявлено кондитером", "/catalog?page=2"],
+      ["Какое изделие вы ищете?", "Вишнёвый торт 1", "Заявлено кондитером", "/catalog?page=2"],
     ],
+    ["/seller/school", ["Школа кондитера", "Программа курса", "/seller/school/vitrina"]],
+    ["/seller/school/pervyi-zakaz", ["Мой первый заказ", "Учебный чек", "Проверить скидку"]],
     ["/catalog?page=abc", ["Вишнёвый торт 1"]],
     ["/catalog?page=2&tag=vegan", ["Вишнёвый торт 21", "tag=vegan"]],
     [
       "/catalog/anna",
       [
         "Пирожные Анны",
-        "Индивидуальный запрос",
+        "Торт или особенное изделие на заказ",
         "Войти для отправки запроса",
         "Пирожные Анны — кондитер · Волгоград",
       ],
@@ -392,7 +397,7 @@ try {
     await expect(body).not.toHaveCSS("overflow", "hidden");
   }
   await page.goBack();
-  await page.getByRole("heading", { name: /Десерты на заказ/ }).waitFor();
+  await page.getByRole("heading", { name: /Пирожные и выпечка/ }).waitFor();
   await expect(menuToggle).toHaveAttribute("aria-expanded", "false");
 
   for (const path of [
@@ -408,7 +413,7 @@ try {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     console.log("mobile", path, { overflow });
     assert.ok(!overflow, path + " horizontal overflow");
-    assert.ok((await page.locator("footer").innerText()).includes("© 2026 Lakomio"));
+    assert.ok((await page.getByRole("contentinfo").innerText()).includes("© 2026 Lakomio"));
 
     if (["/", "/catalog", "/catalog/anna"].includes(path)) {
       const photo = page.locator('img[alt="Торт с вишней"]').first();
@@ -435,6 +440,224 @@ try {
       console.log("seller FAQ opens after click");
     }
   }
+  await page.goto(app + "/seller");
+  await page.getByRole("link", { name: /Школа кондитера · от первой/ }).click();
+  await page.getByRole("link", { name: "Начать с первого урока" }).click();
+  const schoolSlugs = ["vitrina", "samozanyatost", "schet", "cena", "pervyi-chek", "uchet", "prodvizhenie", "rost"];
+  for (const [index, slug] of schoolSlugs.entries()) {
+    await page.waitForURL(app + "/seller/school/" + slug);
+    await expect(page.getByText(`Урок ${index + 1} из 8`)).toBeVisible();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), slug);
+    if (slug === "cena") {
+      const calculator = page.getByRole("region", { name: "Калькулятор цены на НПД" });
+      await expect(calculator.getByText("480 ₽", { exact: true })).toBeVisible();
+      await expect(calculator.getByText("2 500 ₽", { exact: true })).toBeVisible();
+      await calculator.getByLabel("Кто покупает").selectOption("6");
+      await expect(calculator.getByText("420 ₽", { exact: true })).toBeVisible();
+      const hours = calculator.getByLabel("Время работы, часы");
+      await hours.fill("");
+      await expect(hours).toHaveAttribute("aria-invalid", "true");
+      await hours.fill("1,5");
+      await expect(calculator.getByText("600 ₽", { exact: true })).toBeVisible();
+      await calculator.getByLabel("Расходы на один заказ, ₽").fill("3000");
+      await expect(calculator.getByText("−780 ₽", { exact: true })).toBeVisible();
+      await page.getByRole("link", { name: "Все уроки" }).click();
+      await page.waitForURL(app + "/seller/school");
+      await page.reload();
+      await page.getByRole("link", { name: "Продолжить · Посчитать цену торта" }).click();
+    }
+    await page.getByRole("navigation", { name: "Навигация по курсу" }).getByRole("link").first().click();
+  }
+  await expect(page.getByRole("heading", { name: "Программа курса" })).toBeVisible();
+  await page.getByRole("link", { name: "Начать практикум" }).click();
+  await expect(page.getByRole("heading", { name: "Мой первый заказ" })).toBeVisible();
+  await expect(page.getByRole("button",{name:"Скачать черновик"})).toBeVisible();
+  await expect(page.getByText("0 ₽", { exact: true })).toBeVisible();
+  await page.getByLabel("Покупатель перевёл аванс 1 000 ₽").check();
+  await expect(page.getByText("40 ₽ до вычета", { exact: true })).toBeVisible();
+  await page.getByLabel("Мама подарила 1 000 ₽").check();
+  await expect(page.getByText("0 ₽ по НПД")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Мама подарила 1 000 ₽")).toBeChecked();
+  await page.getByLabel("Сумма учебного чека").selectOption("3000");
+  await page.getByRole("button", { name: "Создать учебный чек" }).click();
+  await page.getByLabel("Почему аннулируете чек?").selectOption("refund");
+  await page.reload();
+  await expect(page.getByLabel("Почему аннулируете чек?")).toHaveValue("refund");
+  await page.getByRole("button", { name: "Аннулировать учебный чек" }).click();
+  await expect(page.locator("#receipt-section").getByRole("alert")).toContainText("Клиент оставил аванс");
+  await page.getByLabel("Почему аннулируете чек?").selectOption("error");
+  await page.getByRole("button", { name: "Аннулировать учебный чек" }).click();
+  await page.getByLabel("Сумма учебного чека").selectOption("1000");
+  await page.getByRole("button", { name: "Создать исправленный учебный чек" }).click();
+  await expect(page.getByText(/8 июня · аванс за медовик · 1 000 ₽/)).toBeVisible();
+  const changes = page.getByRole("region", {name:"После аванса"});
+  const scenario = changes.getByLabel("Что произошло с заказом?");
+  await changes.getByLabel("Сколько доплатил клиент, ₽?").fill("3000");
+  await changes.getByRole("button", {name:"Получить доплату и создать учебный чек"}).click();
+  await expect(changes.getByRole("alert")).toContainText("не больше остатка");
+  await changes.getByLabel("Сколько доплатил клиент, ₽?").fill("500");
+  await changes.getByRole("button", {name:"Получить доплату и создать учебный чек"}).click();
+  await expect(changes.getByRole("list",{name:"Чеки на промежуточные платежи"}).getByRole("listitem")).toHaveCount(1);
+  await page.reload();
+  await changes.getByLabel("Сколько доплатил клиент, ₽?").fill("1500");
+  await changes.getByRole("button", {name:"Получить доплату и создать учебный чек"}).click();
+  await expect(changes.getByRole("status")).toContainText("Чеки на аванс и доплаты вместе — 3 000 ₽");
+  await changes.locator("summary").click();
+  await changes.getByRole("button",{name:"Подтвердить учебный возврат 3 000 ₽"}).click();
+  await page.reload();
+  for(let i=0;i<3;i++) await changes.getByRole("button",{name:/^Аннулировать учебный чек №/}).first().click();
+  await expect(changes.getByRole("status")).toContainText("Доход по заказу — 0 ₽");
+  await scenario.selectOption("change");
+  await changes.getByLabel("Сколько доплатил клиент, ₽?").fill("1500");
+  await changes.getByRole("button", {name:"Получить доплату и создать учебный чек"}).click();
+  await expect(changes.getByRole("status")).toContainText("Чеки на аванс и доплаты вместе — 2 500 ₽");
+  await changes.getByLabel("Новая цена, согласованная с клиентом").selectOption("80000");
+  await changes.getByRole("button", {name:"Подтвердить учебный возврат 200 ₽"}).click();
+  await changes.getByRole("button", {name:"Аннулировать исходный учебный чек"}).click();
+  await changes.getByRole("button", {name:"Создать заменяющий учебный чек"}).click();
+  await expect(changes.getByRole("status")).toContainText("Доплата не требуется");
+  await scenario.selectOption("partial");
+  await changes.getByRole("button", {name:"Подтвердить учебный возврат 300 ₽"}).click();
+  await page.reload();
+  await changes.getByRole("button", {name:"Аннулировать исходный учебный чек"}).click();
+  await changes.getByRole("button", {name:"Создать заменяющий учебный чек"}).click();
+  await expect(changes.getByText(/Действующий чек на аванс — 700 ₽/)).toBeVisible();
+  await changes.getByLabel("Сколько доплатил клиент, ₽?").fill("2000");
+  await changes.getByRole("button", {name:"Получить доплату и создать учебный чек"}).click();
+  await expect(changes.getByRole("status")).toContainText("Чеки на аванс и доплаты вместе — 2 700 ₽");
+  await page.getByRole("button",{name:"Начать пример заново"}).click();
+  await page.getByLabel("Сумма учебного чека").selectOption("1000");
+  await page.getByRole("button",{name:"Создать учебный чек"}).click();
+  await expect(scenario).toHaveValue("payment");
+  await expect(changes.getByLabel("Сколько доплатил клиент, ₽?")).toHaveValue("");
+  await page.getByRole("button", { name: "А если я вернул весь аванс?" }).click();
+  await expect(page.getByText(/По этому авансу остаётся 0 ₽ дохода/)).toBeVisible();
+  await expect(page.getByText("Остаток без скидки — 480 ₽. Со скидкой — 192 ₽.", {exact:true})).toBeVisible();
+  await page.getByLabel("На чём посчитать цену?").selectOption("own");
+  const pricing = page.locator("#pricing");
+  await page.setViewportSize({ width: 320, height: 740 });
+  await pricing.getByRole("textbox", { name: "Продукт", exact: true }).fill("И".repeat(90));
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "long ingredient name overflows a narrow phone");
+  await pricing.getByRole("textbox", { name: "Продукт", exact: true }).fill("Вишня");
+  await expect(pricing.getByRole("status")).toContainText("Добавьте цену за килограмм: Вишня");
+  await pricing.getByLabel("На партию, г", {exact:true}).fill("1000");
+  await pricing.getByLabel("Стоимость килограмма, ₽").fill("900");
+  await pricing.getByLabel("Вес всей готовой партии, г").fill("1000");
+  await pricing.getByLabel("Вес одного изделия, г").fill("500");
+  await expect(pricing.getByRole("status")).toContainText("на одно изделие — 450 ₽");
+  const ownCalc = pricing.getByRole("region", {name:"Калькулятор цены на НПД"});
+  await ownCalc.getByLabel("Цена для покупателя, ₽").fill("1000");
+  await ownCalc.getByLabel("Время работы, часы").fill("1");
+  await ownCalc.getByLabel("Оплата своего часа, ₽").fill("400");
+  await expect(ownCalc.getByText("Остаток без скидки — 110 ₽. Со скидкой — 14 ₽.")).toBeVisible();
+  const discount = ownCalc.getByLabel("Скидка покупателю, %");
+  await discount.fill("50");
+  await expect(ownCalc.getByText("Скидка не применена. Введите от 0 до 11,45%.")).toBeVisible();
+  await expect(discount).toHaveAttribute("aria-invalid", "true");
+  await expect(ownCalc.getByText(/Цена со скидкой/)).toHaveCount(0);
+  await discount.fill("11,45");
+  await expect(ownCalc.getByText("Цена со скидкой — 885,50 ₽.")).toBeVisible();
+  await discount.fill("10");
+  const extra = ownCalc.getByLabel("Дополнительно на одно изделие, ₽");
+  await extra.fill("14");
+  await expect(ownCalc.getByText(/Со скидкой — 0 ₽\./)).toBeVisible();
+  await ownCalc.getByLabel("Кто покупает").selectOption("6");
+  await expect(ownCalc.getByText(/Скидка не применена/)).toBeVisible();
+  await ownCalc.getByLabel("Кто покупает").selectOption("4");
+  await extra.fill("110");
+  await expect(discount).toBeDisabled();
+  await expect(ownCalc.getByText("При этой цене скидка недоступна.")).toBeVisible();
+  await extra.fill("150");
+  await expect(ownCalc.getByText(/Исходная цена ниже минимума/)).toBeVisible();
+  await expect(ownCalc.getByText(/Цена со скидкой/)).toHaveCount(0);
+  await ownCalc.locator("summary").click();
+  for (const [label,value] of [
+    ["Коробка, подложка и упаковка, ₽","40"], ["Доставка за ваш счёт, ₽","20"],
+    ["Электричество, вода и газ, ₽","10"], ["Потери и расходные материалы, ₽","5"],
+    ["Оборудование и помещение, ₽","10"], ["Комиссия банка или площадки, ₽","5"],
+  ]) await ownCalc.getByLabel(label,{exact:true}).fill(value);
+  await extra.fill("0");
+  await expect(ownCalc.getByText("Все расходы на изделие").locator("..")).toContainText("540 ₽");
+  await page.getByRole("button",{name:"Начать пример заново"}).click();
+  await page.getByLabel("Сумма учебного чека").selectOption("1000");
+  await page.getByRole("button",{name:"Создать учебный чек"}).click();
+  for(const amount of ["500","1500"]) {
+    await changes.getByLabel("Сколько доплатил клиент, ₽?").fill(amount);
+    await changes.getByRole("button",{name:"Получить доплату и создать учебный чек"}).click();
+  }
+  await changes.locator("summary").click();
+  await changes.getByRole("button",{name:"Подтвердить учебный возврат 3 000 ₽"}).click();
+  for(let i=0;i<3;i++)await changes.getByRole("button",{name:/^Аннулировать учебный чек №/}).first().click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button",{name:"Скачать черновик"}).click();
+  const archive = await downloadPromise;
+  const archivePath = await archive.path();
+  assert.ok(archivePath);
+  const secondDevice = await browser.newContext({viewport:{width:320,height:740},isMobile:true,hasTouch:true});
+  const secondPage = await secondDevice.newPage();
+  await secondPage.goto(app + "/seller/school/pervyi-zakaz");
+  await expect(secondPage.getByLabel("Загрузить черновик")).toBeEnabled();
+  await secondPage.getByLabel("Загрузить черновик").setInputFiles(archivePath);
+  await expect(secondPage.getByLabel("На чём посчитать цену?")).toHaveValue("sample");
+  await secondPage.getByRole("button",{name:"Заменить текущий черновик"}).click();
+  await expect(secondPage.getByLabel("На чём посчитать цену?")).toHaveValue("own");
+  await expect(secondPage.getByRole("textbox",{name:"Продукт",exact:true})).toHaveValue("Вишня");
+  await expect(secondPage.getByRole("region",{name:"После аванса"}).getByRole("status")).toContainText("Доход по заказу — 0 ₽");
+  await secondPage.reload();
+  await expect(secondPage.locator("#pricing").getByRole("region",{name:"Калькулятор цены на НПД"}).getByLabel("Коробка, подложка и упаковка, ₽")).toHaveValue("40");
+  await secondPage.getByLabel("Загрузить черновик").setInputFiles({name:"broken.json",mimeType:"application/json",buffer:Buffer.from('{"wrong":true}')});
+  await expect(secondPage.getByRole("status").filter({hasText:"Не удалось прочитать черновик"})).toBeVisible();
+  await expect(secondPage.getByRole("textbox",{name:"Продукт",exact:true})).toHaveValue("Вишня");
+  await secondPage.getByRole("textbox",{name:"Продукт",exact:true}).fill("Черновик на телефоне");
+  await secondPage.getByLabel("Загрузить черновик").setInputFiles(archivePath);
+  await secondPage.evaluate(()=>{
+    const original=Storage.prototype.setItem;
+    let writes=0;
+    Storage.prototype.setItem=function(key,value){
+      if(key.startsWith("lakomio.first-order.v1.public.") && ++writes===3)throw new DOMException("Full","QuotaExceededError");
+      return original.call(this,key,value);
+    };
+  });
+  await secondPage.getByRole("button",{name:"Заменить текущий черновик"}).click();
+  await expect(secondPage.getByRole("status").filter({hasText:"Не удалось сохранить загруженный черновик"})).toBeVisible();
+  await expect(secondPage.getByRole("textbox",{name:"Продукт",exact:true})).toHaveValue("Черновик на телефоне");
+  await secondDevice.close();
+  await page.getByRole("link", {name:"Подвести итог ↓"}).click();
+  await expect(page.getByRole("link",{name:"Продолжить · Итог"})).toHaveAttribute("href","#finish");
+  await page.reload();
+  await expect(page.getByRole("link",{name:"Продолжить · Итог"})).toBeVisible();
+  await expect(page.getByLabel("На чём посчитать цену?")).toHaveValue("own");
+  await expect(pricing.getByRole("textbox",{name:"Продукт",exact:true})).toHaveValue("Вишня");
+  await expect(ownCalc.getByLabel("Коробка, подложка и упаковка, ₽")).toHaveValue("40");
+  const reopened = await context.newPage();
+  await reopened.goto(app + "/seller/school/pervyi-zakaz");
+  await expect(reopened.getByLabel("На чём посчитать цену?")).toHaveValue("own");
+  await expect(reopened.getByRole("link",{name:"Продолжить · Итог"})).toBeVisible();
+  await reopened.getByRole("link",{name:"Посчитать цену и скидку ↓"}).click();
+  await expect(page.getByRole("link",{name:"Продолжить · Цена и расходы"})).toBeVisible();
+  await reopened.close();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.getByRole("link", {name:"Подвести итог ↓"}).click();
+  await expect(page.getByRole("heading", {name:"Перед настоящим заказом"})).toBeInViewport();
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button",{name:"Очистить учебные данные"}).click();
+  await expect(page.getByLabel("На чём посчитать цену?")).toHaveValue("sample");
+  await expect(page.getByLabel("Мама подарила 1 000 ₽")).not.toBeChecked();
+  const damaged = await context.newPage();
+  await damaged.goto(app + "/seller/school/pervyi-zakaz");
+  await damaged.evaluate(() => localStorage.setItem("lakomio.first-order.v1.public.receipt","{broken"));
+  await damaged.reload();
+  await expect(damaged.getByText("Не удалось восстановить черновик. Показаны начальные данные.")).toBeVisible();
+  await damaged.close();
+  const restricted = await browser.newContext({viewport:{width:375,height:812}});
+  await restricted.addInitScript(() => Object.defineProperty(window,"localStorage",{get(){throw new DOMException("Denied","SecurityError")}}));
+  const unsaved = await restricted.newPage();
+  await unsaved.goto(app + "/seller/school/pervyi-zakaz");
+  await unsaved.getByLabel("Мама подарила 1 000 ₽").check();
+  await expect(unsaved.getByText("0 ₽ по НПД")).toBeVisible();
+  await expect(unsaved.getByText("Браузер запретил сохранение. Данные доступны до закрытия страницы.").first()).toBeVisible();
+  await restricted.close();
   assert.deepEqual(browserErrors, [], "browser errors: " + browserErrors.join("; "));
   console.log("site browser passed");
 } finally {

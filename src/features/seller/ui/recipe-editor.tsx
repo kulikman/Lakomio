@@ -11,6 +11,7 @@ import {
   type Recipe,
 } from "../lib/recipe";
 import { field, primary, quiet, panel } from "./work-styles";
+import { PackagingFields } from "./packaging-fields";
 import { WorkForm } from "./work-form";
 
 type Props = {
@@ -182,6 +183,17 @@ export function RecipeEditor({ item, title, initial, editable, approved, weight 
               </div>
             )}
           </div>
+          <PackagingFields
+            title="Упаковка на партию, шт."
+            rows={draft.packagingLines ?? []}
+            onChange={(packagingLines) => edit({ packagingLines })}
+          >
+            <p>
+              Укажите, сколько коробок и подложек требуется на указанный выше выход. В заказе
+              Lakomio подставит эти позиции, и вы сможете их поправить. Используйте названия из
+              закупок.
+            </p>
+          </PackagingFields>
           <div className={panel + " space-y-4"}>
             <h3 className="text-lg font-extrabold">Сведения для покупателя</h3>
             <label className="block">

@@ -8,7 +8,7 @@ import { StageBadge } from "./stage-badge";
 
 export function RequestCard({ inquiry }: { inquiry: BuyerInquiry }): React.ReactElement {
   return (
-    <article className="border-border bg-card rounded-3xl border p-5">
+    <article className="border-border bg-card min-w-0 rounded-3xl border p-5 wrap-anywhere">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href={`/catalog/${inquiry.seller_slug}`}

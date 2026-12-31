@@ -20,6 +20,9 @@ export interface BuyerInquiryEvent {
   price_kopecks: number | null;
   note: string | null;
   created_at: string;
+  kind?: string;
+  previous_date?: string | null;
+  next_date?: string | null;
 }
 
 export interface BuyerNotification {

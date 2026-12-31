@@ -59,3 +59,5 @@ export { ActionForm } from "./ui/action-form";
 export { CopyTextButton } from "./ui/copy-text";
 export { AdminNav } from "./ui/admin-nav";
 export { StageBadge } from "./ui/stage-badge";
+
+export { moderateReview } from "./review-actions";

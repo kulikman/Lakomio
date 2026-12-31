@@ -87,3 +87,21 @@ export function getRateLimitEnv() {
     );
   return env;
 }
+
+/** The simulated inbox is opt-in and only runs against a loopback data service. */
+export function isMaxSimulationEnabled(): boolean {
+  if (process.env.LAKOMIO_MAX_SIMULATION !== "1") return false;
+  // Next embeds the public URL at build time. The service-role client reads the runtime environment.
+  const runtime = serverSchema.pick({ NEXT_PUBLIC_SUPABASE_URL: true }).safeParse(process.env);
+  if (
+    !runtime.success ||
+    runtime.data.NEXT_PUBLIC_SUPABASE_URL !== process.env.NEXT_PUBLIC_SUPABASE_URL
+  )
+    return false;
+  const url = URL.parse(runtime.data.NEXT_PUBLIC_SUPABASE_URL);
+  return (
+    !!url &&
+    ["http:", "https:"].includes(url.protocol) &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+  );
+}

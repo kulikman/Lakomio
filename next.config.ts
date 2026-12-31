@@ -18,7 +18,10 @@ function supabaseImagePatterns(): NonNullable<NextConfig["images"]>["remotePatte
 
 const nextConfig: NextConfig = {
   typedRoutes: true,
-  experimental: { serverActions: { bodySizeLimit: "6mb" } },
+  experimental: {
+    proxyClientMaxBodySize: "26mb",
+    serverActions: { bodySizeLimit: "6mb" },
+  },
   images: { maximumRedirects: 0, remotePatterns: supabaseImagePatterns() },
   async headers() {
     return [

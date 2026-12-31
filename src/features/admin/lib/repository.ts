@@ -4,10 +4,15 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { AppRole, ProductStatus, SellerStatus, Tables, WorkStatus } from "@/types/database";
 
-import { ADMIN_PAGE_SIZE, AUDIT_PAGE_SIZE, cleanSearch, moscowDayRange } from "./presentation";
+import {
+  ADMIN_PAGE_SIZE,
+  AUDIT_PAGE_SIZE,
+  calendarDateSchema,
+  cleanSearch,
+  moscowDayRange,
+} from "./presentation";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface ApplicationSummary {
   id: string;
@@ -152,6 +157,7 @@ export async function getAdminSeller(id: string): Promise<AdminSellerDetail | nu
     supabase
       .from("inquiries")
       .select("id, event_date, stage, price_kopecks, created_at")
+      .not("customer_id", "is", null)
       .eq("seller_id", id)
       .order("created_at", { ascending: false })
       .order("id", { ascending: true })
@@ -265,7 +271,7 @@ export interface AdminInquiryRow {
   seller_display_name: string;
   seller_slug: string;
   event_date: string;
-  portions: number;
+  portions: number | null;
   budget_rub: number | null;
   stage: WorkStatus;
   price_kopecks: number | null;
@@ -280,13 +286,16 @@ export async function listAdminInquiries(
   let query = supabase
     .from("inquiries")
     .select("id, seller_id, event_date, portions, budget_rub, stage, price_kopecks, created_at")
+    .not("customer_id", "is", null)
     .order("created_at", { ascending: false })
     .order("id", { ascending: true });
   if (filters.id && UUID_RE.test(filters.id)) query = query.eq("id", filters.id);
   if (filters.stage && filters.stage in STAGE_SET) {
     query = query.eq("stage", filters.stage as WorkStatus);
   }
-  if (filters.date && DATE_RE.test(filters.date)) query = query.eq("event_date", filters.date);
+  if (filters.date && calendarDateSchema.safeParse(filters.date).success) {
+    query = query.eq("event_date", filters.date);
+  }
   if (filters.created) {
     const range = moscowDayRange(filters.created);
     if (range) query = query.gte("created_at", range.start).lt("created_at", range.end);

@@ -11,6 +11,11 @@ import {
 } from "./presentation";
 
 describe("admin presentation helpers", () => {
+  it("использует только целый номер из первого значения page", () => {
+    expect(parseAdminPage(["2x", "4"])).toBe(1);
+    expect(parseAdminPage(["003", "9"])).toBe(3);
+  });
+
   it("маскирует телефон", () => {
     expect(maskPhone("+79991234567")).toBe("+7 ••• ••• 45 67");
     expect(maskPhone(null)).toBe("—");
@@ -46,5 +51,20 @@ describe("admin presentation helpers", () => {
       end: "2026-12-25T21:00:00.000Z",
     });
     expect(moscowDayRange("bad")).toBeNull();
+  });
+
+  it.each(["0000-01-01", "2026-02-31", "2025-02-29", "1900-02-29", "2026-04-31", "2026-13-01"])(
+    "отклоняет несуществующую дату %s",
+    (date) => expect(moscowDayRange(date)).toBeNull()
+  );
+
+  it.each([
+    ["2000-02-29", "2000-02-28"],
+    ["2027-01-01", "2026-12-31"],
+  ])("возвращает обе границы московского дня %s", (date, utcStartDate) => {
+    expect(moscowDayRange(date)).toEqual({
+      start: utcStartDate + "T21:00:00.000Z",
+      end: date + "T21:00:00.000Z",
+    });
   });
 });

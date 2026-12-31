@@ -1,7 +1,9 @@
 "use client";
 import { Button } from "@/components/ui/button";
 import { useActionState } from "react";
+import Link from "next/link";
 import { sendInquiry } from "../inquiry";
+import { BookingDate } from "./booking-date";
 
 const field =
   "mt-2 block w-full min-w-0 rounded-xl border border-input bg-white px-3 py-3 font-normal focus:outline-ring";
@@ -20,10 +22,18 @@ export function InquiryForm({
   });
   if (state.sent)
     return (
-      <p role="status" className="bg-secondary mt-6 rounded-xl p-5">
-        Запрос отправлен. Кондитер свяжется с вами для уточнения деталей. Дата пока не
-        забронирована.
-      </p>
+      <div role="status" className="bg-secondary mt-6 rounded-xl p-5">
+        <p>
+          Запрос отправлен. Кондитер свяжется с вами для уточнения деталей. Дата пока не
+          забронирована.
+        </p>
+        <Link
+          href="/account/requests"
+          className="mt-3 inline-flex min-h-11 items-center font-bold underline"
+        >
+          Открыть мои запросы
+        </Link>
+      </div>
     );
   return (
     <form action={submit} className="mt-6 space-y-5 font-semibold">
@@ -40,10 +50,7 @@ export function InquiryForm({
         />
       </label>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label>
-          К какой дате
-          <input type="date" name="eventDate" required min={today} className={field} />
-        </label>
+        <BookingDate slug={slug} today={today} label="К какой дате" />
         <label>
           Сколько порций
           <input type="number" name="portions" min={1} max={1000} required className={field} />

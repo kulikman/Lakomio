@@ -12,6 +12,11 @@ import {
 } from "./presentation";
 
 describe("buyer cabinet presentation helpers", () => {
+  it("использует только целый номер из первого значения page", () => {
+    expect(parseBuyerPage(["2x", "4"])).toBe(1);
+    expect(parseBuyerPage(["003", "9"])).toBe(3);
+  });
+
   it("нормализует фильтр запросов и отдаёт безопасный default", () => {
     expect(parseInquiryFilter("completed")).toBe("completed");
     expect(parseInquiryFilter(["closed", "all"])).toBe("closed");

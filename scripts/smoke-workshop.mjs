@@ -27,9 +27,16 @@ let saved = null;
 let audit = "";
 let applicationSubmissions = 0;
 const data = {
+  "/rest/v1/rpc/my_shop_options": [],
+  "/rest/v1/shop_fulfillment": [],
+  "/rest/v1/storefront_orders": [],
+  "/rest/v1/workshop_calendar": [],
+  "/rest/v1/workshop_vacations": [],
   "/rest/v1/rpc/my_customers": [
     {
       customer_id: user.id,
+      customer_kind: "account",
+      contact: null,
       name: "Алёна",
       preferences: "",
       phone: "+70000000000",
@@ -105,12 +112,34 @@ const api = createServer(async (req, res) => {
   for await (const chunk of req) body += chunk;
   res.setHeader("Content-Type", "application/json");
   const search = new URL(req.url, "http://localhost").searchParams;
-  if (path === "/rest/v1/rpc/apply_seller") {
+  if (path === "/rest/v1/rpc/apply_seller_with_status") {
     applicationSubmissions++;
-    res.statusCode = 403;
-    return res.end(JSON.stringify({ code: "42501", message: "insufficient_privilege" }));
+    const submission = JSON.parse(body);
+    assert.equal(submission.p_terms_version, "2026-12-13");
+    data["/rest/v1/seller_tax_guides"] = [{ tax_status: submission.p_tax_status, step: "intro" }];
+    data["/rest/v1/rpc/my_application"] = [
+      {
+        id: shop,
+        city_id: submission.p_city,
+        display_name: submission.p_name,
+        slug: submission.p_slug,
+        about: submission.p_about,
+        status: "pending",
+        applied_at: day,
+        verified_at: null,
+      },
+    ];
+    return res.end(JSON.stringify(shop));
   }
-  if (path.endsWith("my_customers") && search.get("customer_id")?.startsWith("gt."))
+  if (path.endsWith("/save_seller_tax_guide")) {
+    const next = JSON.parse(body);
+    const previous = data["/rest/v1/seller_tax_guides"]?.[0];
+    assert.equal(next.p_old_step, previous?.step ?? null);
+    assert.equal(next.p_old_status, previous?.tax_status ?? null);
+    data["/rest/v1/seller_tax_guides"] = [{ tax_status: next.p_status, step: next.p_step }];
+    return res.end("true");
+  }
+  if (path.endsWith("my_customers") && (search.get("customer_id")?.startsWith("gt.") || search.get("or")?.includes("customer_id.gt.")))
     return res.end("[]");
   if (path.endsWith("save_customer")) {
     const p = JSON.parse(body);
@@ -154,7 +183,7 @@ const api = createServer(async (req, res) => {
     res.end(JSON.stringify(shop));
     return;
   }
-  if (path.endsWith("set_day_limit")) {
+  if ((path.endsWith("set_day_limit") || path.endsWith("set_day_override"))) {
     const { p_slots } = JSON.parse(body);
     data["/rest/v1/rpc/workshop_month"][25].slots = p_slots;
     res.end(JSON.stringify("ok"));
@@ -270,9 +299,25 @@ try {
   data["/rest/v1/rpc/my_application"] = [];
   data["/rest/v1/user_roles"] = [{ role: "buyer" }];
   await page.goto(cabinetUrl, { waitUntil: "networkidle" });
-  await page.getByLabel("Название витрины").fill("Пирожные Анны");
-  await page.getByLabel("Ссылка на витрину").fill("anna");
-  await page.getByLabel("Город").selectOption({ label: "Волгоград" });
+  const submitApplication = page.getByRole("button", {
+    name: "Принять условия и отправить заявку", exact: true,
+  });
+  const terms = page.getByRole("link", { name: /Условия для кондитера/ });
+  await expect(submitApplication).toBeVisible();
+  await expect(terms).toContainText("2026-12-13");
+  await expect(terms).toHaveAttribute("href", "/legal/terms/2026-12-13#seller-terms");
+  const [edition] = await Promise.all([context.waitForEvent("page"), terms.click()]);
+  await expect(edition.locator("#seller-terms")).toContainText("Кондитер отвечает");
+  await expect(edition.getByText(/Редакция 2026-12-13/)).toBeVisible();
+  await edition.close();
+  const taxStatus = page.getByLabel("Как вы сейчас работаете?");
+  async function fillApplication() {
+    await page.getByLabel("Название витрины").fill("Пирожные Анны");
+    await page.getByLabel("Ссылка на витрину").fill("anna");
+    await page.getByLabel("Город").selectOption({ label: "Волгоград" });
+    await taxStatus.selectOption("none");
+  }
+  await fillApplication();
   data["/rest/v1/user_consents"] = consents.filter(
     ({ consent_type }) => consent_type !== "personal_data"
   );
@@ -280,13 +325,56 @@ try {
     page.waitForResponse(
       (response) => response.url() === cabinetUrl && response.request().method() === "POST"
     ),
-    page.getByRole("button", { name: "Отправить заявку" }).click(),
+    submitApplication.click(),
   ]);
   assert.equal(applicationSubmissions, 0, "missing consents must prevent apply_seller");
   await expect(page).toHaveURL(consentUrl);
   console.log("application redirects without both consents and does not call apply_seller");
 
   data["/rest/v1/user_consents"] = consents;
+  await page.goto(cabinetUrl, { waitUntil: "networkidle" });
+  await fillApplication();
+  await submitApplication.click();
+  await expect(page.getByText("Заявка на проверке.", { exact: true })).toBeVisible();
+  assert.equal(applicationSubmissions, 1);
+  await page.getByRole("button", { name: "Подходит ли мне?" }).click();
+  const checks = page.locator("form").filter({ hasText: "Проверьте четыре условия" });
+  await expect(checks.getByRole("combobox")).toHaveCount(4);
+  for (const select of await checks.getByRole("combobox").all()) await select.selectOption("yes");
+  await checks.getByRole("button", { name: "Посмотреть результат" }).click();
+  await page.getByRole("button", { name: "Через Т‑Банк" }).click();
+  await expect(page.getByRole("link", { name: "Оформить в Т‑Банке" })).toHaveAttribute("href", /^https:\/\/www\.tbank\.ru\//);
+  await page.getByText("Хочу открыть счёт в Т‑Банке", { exact: true }).click();
+  await expect(page.getByRole("link", { name: "Посмотреть тариф Black" })).toBeVisible();
+  await page.getByRole("button", { name: "Ещё жду" }).click();
+  await expect(page.getByRole("heading", { name: "Ожидаем вашего подтверждения" })).toBeVisible();
+  const returning = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await returning.addCookies([{ name: key, value: cookie, url: app }]);
+  const resumed = await returning.newPage();
+  await resumed.goto(cabinetUrl);
+  await expect(resumed.getByRole("heading", { name: "Ожидаем вашего подтверждения" })).toBeVisible();
+  await resumed.getByRole("button", { name: "Сменить способ" }).click();
+  await resumed.getByRole("button", { name: "Через ФНС" }).click();
+  await expect(resumed.getByRole("link", { name: "Открыть «Мой налог»" })).toHaveAttribute("href", "https://lknpd.nalog.ru/");
+  await resumed.getByRole("button", { name: "Да, я оформил самозанятость" }).click();
+  await resumed.getByText("Статус и памятка кондитера", { exact: true }).click();
+  await expect(resumed.getByText(/Вы указали, что применяете НПД/)).toBeVisible();
+  await returning.close();
+  data["/rest/v1/rpc/my_application"] = [{ ...applications[0], status: "rejected", about: null }];
+  await page.goto(cabinetUrl, { waitUntil: "networkidle" });
+  await taxStatus.selectOption("npd");
+  // An old open form must never accept a newer edition on behalf of the applicant.
+  await page.locator('input[name="terms_version"]').evaluate((input) => { input.value = "2026-01-01"; });
+  await submitApplication.click();
+  await expect(page.locator("form").getByRole("alert")).toContainText("Обновите страницу");
+  assert.equal(applicationSubmissions, 1);
+  await page.reload({ waitUntil: "networkidle" });
+  await taxStatus.selectOption("npd");
+  await submitApplication.click();
+  await expect(page.getByText("Заявка на проверке.", { exact: true })).toBeVisible();
+  await expect(submitApplication).toHaveCount(0);
+  assert.equal(applicationSubmissions, 2);
+  console.log("seller reads the displayed edition, stale form is refused, resubmission accepts once");
   data["/rest/v1/user_roles"] = roles;
   data["/rest/v1/rpc/my_application"] = [
     {
@@ -349,7 +437,7 @@ try {
     console.log("mobile", tab, { overflow });
     assert.ok(!overflow);
     if (tab.startsWith("calendar")) {
-      await page.getByLabel("Заказов в день").fill("3");
+      await page.getByLabel("Заказов в день", { exact: true }).fill("3");
       await page.getByText("Сохранить лимит").click();
       await page.getByText("Сохранено", { exact: true }).waitFor();
       assert.equal(data["/rest/v1/rpc/workshop_month"][25].slots, 3);
@@ -392,6 +480,37 @@ try {
       await page.emulateMedia({ media: "screen" });
       await page.getByLabel("Масса, г", { exact: true }).fill("400");
       assert.ok(!(await page.getByRole("checkbox", { name: /Я проверил/ }).isChecked()));
+      await page.goto(route + "items");
+      await page.getByRole("link", {name:"Посчитать цену и скидку"}).click();
+      await expect(page.getByRole("heading", {name:"Цена и скидка на своём рецепте"})).toBeVisible();
+      await expect(page.getByRole("textbox", {name:"Продукт",exact:true})).toHaveValue("Вишня");
+      await page.getByLabel("Вес одного изделия, г").fill("100");
+      await expect(page.getByRole("status")).toContainText("на одно изделие — 22,58 ₽");
+      await expect(page.getByLabel("Цена для покупателя, ₽")).toHaveValue("1000,5");
+      await page.getByLabel("Время работы, часы").fill("1");
+      await page.getByLabel("Оплата своего часа, ₽").fill("400");
+      await expect(page.getByText(/Со скидкой — 441,85 ₽/)).toBeVisible();
+      await page.getByLabel("Стоимость килограмма, ₽").fill("");
+      await expect(page.getByRole("status")).toContainText("Добавьте цену за килограмм: Вишня");
+      assert.equal(saved.lines[0].rubKg, "150,50");
+      await page.reload();
+      await expect(page.getByLabel("Вес одного изделия, г")).toHaveValue("100");
+      await expect(page.getByLabel("Время работы, часы")).toHaveValue("1");
+      await expect(page.getByLabel("Стоимость килограмма, ₽")).toHaveValue("");
+      const ownerDrafts = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("lakomio.first-order.v1.private.")));
+      assert.equal(ownerDrafts.length, 2);
+      saved.lines[0].rubKg = "200";
+      await page.reload();
+      await expect(page.getByRole("alert").filter({hasText:"Сохранённый учебный расчёт устарел"})).toBeVisible();
+      await expect(page.getByLabel("Скидка покупателю, %")).toBeDisabled();
+      page.once("dialog", dialog=>dialog.accept());
+      await page.getByRole("button",{name:"Обновить из рецептуры"}).click();
+      await expect(page.getByLabel("Стоимость килограмма, ₽")).toHaveValue("200");
+      await expect(page.getByLabel("Время работы, часы")).toHaveValue("1");
+      await page.getByLabel("Вес одного изделия, г").fill("100");
+      await expect(page.getByRole("status").filter({hasText:"на одно изделие"})).toContainText("30 ₽");
+      await page.getByRole("link", {name:"К завершению практикума"}).click();
+      await expect(page.getByRole("heading", {name:"Перед настоящим заказом"})).toBeInViewport();
     }
     if (tab === "items") {
       await page.getByText("＋ Добавить изделие", { exact: true }).click();
@@ -441,6 +560,18 @@ try {
       await sheet.waitFor({ state: "hidden" });
       await page.getByText("Цена предложена", { exact: true }).waitFor();
       assert.equal(data["/rest/v1/inquiries"][0].price_kopecks, 480000);
+      await expect(page.getByText("Помочь с чеком", { exact: true })).toHaveCount(0);
+      await page.getByRole("button", { name: "Подтвердить заказ", exact: true }).click();
+      const confirmation = page.getByRole("dialog", { name: "Подтвердить заказ" });
+      await confirmation.getByRole("checkbox").check();
+      await confirmation.getByRole("button", { name: "Подтвердить заказ" }).click();
+      await page.getByText("Помочь с чеком", { exact: true }).click();
+      await page.getByLabel("Сколько уже заплатил клиент").fill("1000,50");
+      await page.getByLabel("Кто заплатил?").selectOption("business");
+      await expect(page.getByText(/Запросите у покупателя ИНН/)).toBeVisible();
+      await page.getByRole("button", { name: "Скопировать описание и сумму" }).click();
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "Торт с вишней — 1 000,50 ₽");
+
       await page.getByText("Торт с вишней, выдача в 15:00.", { exact: true }).waitFor();
     }
     if (tab === "settings") {
@@ -453,7 +584,7 @@ try {
       await page.getByLabel("Название витрины").fill("Пирожные Анны NEW");
       await page.getByLabel("Ссылка на витрину").fill("anna-new");
       await page.getByLabel("О себе").fill("Новое описание");
-      await page.getByRole("button", { name: "Сохранить" }).click();
+      await page.getByRole("button", { name: "Сохранить", exact: true }).click();
       await page.getByText("Сохранено", { exact: true }).waitFor();
       assert.equal(data["/rest/v1/rpc/my_application"][0].slug, "anna-new");
       assert.equal(data["/rest/v1/rpc/my_application"][0].display_name, "Пирожные Анны NEW");
