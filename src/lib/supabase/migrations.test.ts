@@ -189,6 +189,21 @@ describe("supabase migrations", () => {
   // `sellers` is not listed here: since the Phase 1 closure it carries owner
   // write policies for applications. Its guard is the dedicated test below,
   // which also requires `with check (status = 'pending')`.
+  it("держит email-очередь и вебхук-события только для сервера", () => {
+    for (const table of ["email_outbox", "email_suppressions", "email_webhook_events"]) {
+      const clientPolicies = policies.filter(
+        (policy) => policy.table === table && isClientRole(policy)
+      );
+      expect(clientPolicies, `${table} не должен быть доступен клиентским ролям`).toEqual([]);
+    }
+    for (const fn of ["claim_email_outbox", "apply_email_webhook_event"]) {
+      expect(
+        migrations.some(({ sql }) => sql.includes(`create function public.${fn}`)),
+        `${fn} должен существовать`
+      ).toBe(true);
+    }
+  });
+
   it("даёт клиенту только чтение каталога", () => {
     for (const table of ["products", "product_photos"]) {
       expect(tables.map((entry) => entry.table)).toContain(table);
