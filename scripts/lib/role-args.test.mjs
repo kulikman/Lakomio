@@ -21,6 +21,10 @@ describe("parseRoleArgs", () => {
     expect(() => parseRoleArgs(["+79990000000", "owner"])).toThrow(/Неизвестная роль/);
   });
 
+  it("направляет выдачу seller через подтверждение заявки", () => {
+    expect(() => parseRoleArgs(["+79990000000", "seller"])).toThrow(/подтверждении заявки/);
+  });
+
   it("отклоняет телефон без международного формата", () => {
     expect(() => parseRoleArgs(["89990000000", "admin"])).toThrow(/международном формате/);
   });

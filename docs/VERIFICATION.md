@@ -76,9 +76,11 @@
 ## 7. Что проверяется и что пока не покрыто
 
 - **SQL и RLS на одноразовой базе.** CI-джоба `database` поднимает чистый PostgreSQL 17,
-  применяет `tests/db/bootstrap.sql`, все миграции `0001`–`0019` и `tests/db/sellers.sql`
-  (включая `workshop.sql`, `customers_recipes.sql`, `buyer.sql`, `seller_settings.sql`,
-  `admin.sql`), затем запускает `node scripts/check-capacity.mjs` на двух соединениях.
+  применяет `tests/db/bootstrap.sql`, все миграции из `supabase/migrations` и `tests/db/sellers.sql`
+  (включая `seller_acceptance.sql`, `workshop.sql`, `customers_recipes.sql`, `buyer.sql`, `seller_settings.sql`,
+  `admin.sql`), затем запускает `node scripts/check-capacity.mjs` и
+  `node scripts/check-admin-roles.mjs` на двух соединениях. Второй сценарий проверяет
+  сохранение последнего администратора и отказ инициатору с уже снятой ролью.
   Это проверяет роли, RLS, аудит, идемпотентность и лимиты на уровне SQL, но не заменяет
   приёмку на staging.
 - **Staging / hosted Postgres.** История и содержимое миграций в каждой среде ещё не
@@ -92,8 +94,9 @@
   `supabase/config.toml`.
 - **Браузерные сценарии.** Полного E2E на реальном backend (T-08: тестовый OTP, два
   продавца, отдельный модератор) пока нет. Есть локальные Chrome-сценарии с имитацией API:
-  `scripts/smoke-workshop.mjs`, `scripts/smoke-site.mjs` и `scripts/smoke-admin.mjs` запускаются
-  в GitHub Actions после сборки. `scripts/smoke-buyer.mjs` запускается вручную. Эти сценарии
+  `scripts/smoke-workshop.mjs`, `scripts/smoke-site.mjs`, `scripts/smoke-admin.mjs` и
+  `scripts/smoke-buyer.mjs` запускаются после сборки в GitHub Actions и российском CI.
+  `pageerror` и `console.error` проваливают сценарии; публичный smoke проверяет загрузку фото. Эти сценарии
   проверяют публичные страницы, кабинеты, роли, мобильную вёрстку 375 px и ключевые формы.
 - **Внешние сервисы и ошибки браузера.** Сбор ошибок браузера в РФ (T-03), доверие к
   `x-forwarded-for` и лимиты Auth (T-05), отсутствие внешних запросов (T-06), проверка
@@ -112,7 +115,7 @@
    [требованиям размещения](./RU_DEPLOYMENT.md), отключить тестовые коды и подтвердить T-05.
 2. **Redis.** Указать адрес собственного шлюза и токен. Проверить общий лимит на нескольких
    узлах и отказ при недоступности шлюза.
-3. **Миграции `0001`–`0019` в staging/production.** Применить в проверяемом порядке после
+3. **Миграции из `supabase/migrations` в staging/production.** Применить в проверяемом порядке после
    резервной копии, сверить историю и содержимое миграций (T-26), проверить RLS, Storage,
    роли, запросы, админку и восстановление копии на изолированном стенде.
 4. **Первая учётка администратора.** Проверка ролей ничего не пропустит, пока в

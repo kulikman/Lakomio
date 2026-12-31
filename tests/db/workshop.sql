@@ -71,3 +71,55 @@ do $$ declare item uuid:=(select id from public.my_items()); begin
   assert (select count(*) from public.my_photos() where position=0)=1;
 end $$;
 reset role;
+
+-- Direct reads follow the same consent and city gates as workshop RPCs.
+do $$ begin
+  assert not has_function_privilege('anon','private.current_workshop_id()','EXECUTE');
+  assert has_function_privilege('authenticated','private.current_workshop_id()','EXECUTE');
+  assert not has_function_privilege('authenticated','public.workshop_id(uuid)','EXECUTE');
+end $$;
+set local role authenticated;
+do $$ begin
+  assert (select count(*) from public.inquiries)=2;
+  assert (select count(*) from public.day_limits)=2;
+  assert (select count(*) from public.order_events)=9;
+end $$;
+reset role;
+savepoint workshop_access;
+delete from public.user_consents where user_id='00000000-0000-4000-8000-000000000001' and consent_type='personal_data';
+set local role authenticated;
+do $$ begin
+  assert not exists(select from public.inquiries), 'inbox visible without personal-data consent';
+  assert not exists(select from public.day_limits), 'limits visible without personal-data consent';
+  assert not exists(select from public.order_events), 'history visible without personal-data consent';
+end $$;
+reset role;
+rollback to workshop_access;
+delete from public.user_consents where user_id='00000000-0000-4000-8000-000000000001' and consent_type='terms';
+set local role authenticated;
+do $$ begin
+  assert not exists(select from public.inquiries), 'inbox visible without terms consent';
+  assert not exists(select from public.day_limits), 'limits visible without terms consent';
+  assert not exists(select from public.order_events), 'history visible without terms consent';
+end $$;
+reset role;
+rollback to workshop_access;
+update public.cities set active=false where id=(select city_id from public.sellers where slug='test-shop');
+set local role authenticated;
+do $$ begin
+  assert not exists(select from public.inquiries), 'inbox visible in inactive city';
+  assert not exists(select from public.day_limits), 'limits visible in inactive city';
+  assert not exists(select from public.order_events), 'history visible in inactive city';
+end $$;
+set local "request.jwt.claim.sub"='00000000-0000-4000-8000-000000000003';
+do $$ begin assert (select count(*) from public.my_inquiries())=2; end $$;
+reset role;
+rollback to workshop_access;
+release savepoint workshop_access;
+set local role authenticated;
+do $$ begin
+  assert (select count(*) from public.inquiries)=2;
+  assert (select count(*) from public.day_limits)=2;
+  assert (select count(*) from public.order_events)=9;
+end $$;
+reset role;

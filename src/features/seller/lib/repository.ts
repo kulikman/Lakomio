@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { guideSchema } from "./tax-guide";
 import type { Tables } from "@/types/database";
 
 /** The current user's own application; RLS guarantees nobody else's row is visible. */
@@ -9,6 +10,17 @@ export async function getOwnApplication() {
   const { data, error } = await supabase.rpc("my_application", {}).maybeSingle();
   if (error) throw new Error("Не удалось получить заявку.");
   return data;
+}
+
+export async function getTaxGuide(ownerId: string) {
+  const db = await createClient();
+  const { data, error } = await db
+    .from("seller_tax_guides")
+    .select("tax_status,step")
+    .eq("owner_id", ownerId)
+    .maybeSingle();
+  if (error) throw new Error("Не удалось загрузить шаги оформления.");
+  return data ? guideSchema.parse(data) : null;
 }
 
 /** Active cities a confectioner can pick from. */

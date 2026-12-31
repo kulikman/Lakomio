@@ -68,14 +68,22 @@ async function apply(p, slug) {
   await input(p, "slug").fill(slug);
   await input(p, "city_id").selectOption({ label: "Волгоград" });
   await input(p, "about").fill("Пробная витрина локального стенда");
-  await click(p, "Отправить заявку");
+  await input(p, "tax_status").selectOption("npd");
+  await click(p, "Принять условия и отправить заявку");
   await see(p, "Заявка на проверке");
   console.log("OK pending", slug);
 }
-async function verify(p) {
+async function verify(p, slug) {
   await open(p, "/admin");
-  await click(p, "Подтвердить");
+  const application = p.getByRole("listitem").filter({
+    has: p.getByText("/catalog/" + slug, { exact: true }),
+  });
+  await click(application, "Подтвердить");
+  const dialog = p.getByRole("dialog", { name: "Подтвердить", exact: true });
+  await dialog.getByLabel("Причина подтверждения").fill("Данные витрины проверены.");
+  await click(dialog, "Подтвердить");
   await see(p, "Заявка подтверждена");
+  await application.waitFor({ state: "detached" });
   console.log("OK moderation");
 }
 try {
@@ -117,21 +125,21 @@ try {
   const removeRoles = await server.from("user_roles").delete().eq("user_id", id).select("role");
   assert.deepEqual(removeRoles.data, [{ role: "buyer" }]);
   await open(mod, "/admin");
-  assert.equal(new URL(mod.url()).pathname, "/login");
+  await mod.getByRole("heading", { name: "Страница не найдена", exact: true }).waitFor();
   const grant = await server.from("user_roles").insert({ user_id: id, role: "moderator" });
   assert.equal(grant.error, null);
   await login(owner, 8, cabinet);
   await apply(owner, "pilot-one");
   await open(visitor, shop);
   assert.equal(await visitor.getByRole("heading", { name: "Кондитер pilot-one" }).count(), 0);
-  await verify(mod);
+  await verify(mod, "pilot-one");
   await open(visitor, shop);
   await see(visitor, "Кондитер pilot-one");
   const restricted = await guest.from("sellers").select("moderator_comment");
   assert.ok(restricted.error);
   await login(second, 7, cabinet);
   await apply(second, "pilot-two");
-  await verify(mod);
+  await verify(mod, "pilot-two");
   // Last request before the shared IP limit is exhausted: it must succeed on
   // the replica, otherwise a replica with broken Redis would look "limited".
   await login(buyer, 6, shop, replica);

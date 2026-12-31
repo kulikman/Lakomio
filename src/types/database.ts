@@ -53,6 +53,11 @@ type Table<
 export type Database = {
   public: {
     Tables: {
+      seller_tax_guides: Table<
+        { owner_id: string; tax_status: string; step: string },
+        never,
+        never
+      >;
       customer_notes: Table<
         { seller_id: string; customer_id: string; name: string; preferences: string },
         never,
@@ -436,8 +441,27 @@ export type Database = {
         >[];
       };
       apply_seller: {
-        Args: { p_city: string; p_slug: string; p_name: string; p_about: string | null };
+        Args: {
+          p_city: string;
+          p_slug: string;
+          p_name: string;
+          p_about: string | null;
+          p_terms_version: string;
+        };
         Returns: string | null;
+      };
+      apply_seller_with_status: {
+        Args: Database["public"]["Functions"]["apply_seller"]["Args"] & { p_tax_status: string };
+        Returns: string | null;
+      };
+      save_seller_tax_guide: {
+        Args: {
+          p_old_status: string | null;
+          p_old_step: string | null;
+          p_status: string;
+          p_step: string;
+        };
+        Returns: boolean;
       };
       review_seller: {
         Args: { p_id: string; p_decision: string; p_comment: string | null };

@@ -41,6 +41,8 @@ describe("buyer cabinet presentation helpers", () => {
     expect(parseBuyerPage("0")).toBe(1);
     expect(parseBuyerPage("-1")).toBe(1);
     expect(parseBuyerPage("abc")).toBe(1);
+    expect(parseBuyerPage("2.5")).toBe(1);
+    expect(parseBuyerPage("3e2")).toBe(1);
     expect(parseBuyerPage("999999")).toBe(10000);
   });
 

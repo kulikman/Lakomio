@@ -24,6 +24,9 @@ case "${1:-}" in
         pnpm build
         pnpm test:smoke
         node scripts/smoke-workshop.mjs
+        node scripts/smoke-buyer.mjs
+        node scripts/smoke-site.mjs
+        node scripts/smoke-admin.mjs
         ;;
     esac
     ;;
@@ -37,6 +40,7 @@ case "${1:-}" in
     done
     psql -X -v ON_ERROR_STOP=1 -f tests/db/sellers.sql
     node scripts/check-capacity.mjs
+    node scripts/check-admin-roles.mjs
     ;;
   secrets-scan)
     gitleaks git --redact .

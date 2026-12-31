@@ -28,7 +28,7 @@ export default async function AdminPage({
       <h1 className="text-3xl font-bold tracking-[-0.04em] sm:text-4xl">Заявки кондитеров</h1>
       <p className="text-muted-foreground mt-3 max-w-2xl leading-7">
         Подтверждение открывает витрину в каталоге и выдаёт роль продавца. Для подтверждения и
-        отказа нужна причина — её увидит кондитер в кабинете.
+        отказа нужна причина. Причину отказа кондитер увидит в кабинете.
       </p>
       {applications !== null ? (
         <p className="text-muted-foreground mt-2 text-sm font-bold">

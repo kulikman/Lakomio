@@ -423,7 +423,11 @@ const api = createServer(async (req, res) => {
   if (path === "/rest/v1/user_consents")
     return sendRows(
       filterRows(
-        [userId, adminId].flatMap((id) => consents.map((c) => ({ ...c, user_id: id }))),
+        [
+          ...[userId, adminId].flatMap((id) => consents.map((c) => ({ ...c, user_id: id }))),
+          { user_id: userId, consent_type: "seller_terms", document_version: "2026-12-13",
+            accepted_at: "2026-12-20T21:30:00Z" },
+        ],
         search
       )
     );
@@ -509,6 +513,15 @@ try {
   assert.equal(guestPhoto.status, 404);
 
   const headers = { cookie: key + "=" + cookie };
+  for (const [eventDate, showsInquiry] of [
+    ["2026-02-31", true], // invalid filter is ignored
+    ["2026-02-28", false], // real date, different from the fixture's handover day
+  ]) {
+    const res = await fetch(app + "/admin/inquiries?date=" + eventDate, { headers });
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.equal(html.includes(`href="/admin/inquiries/${inquiryId}"`), showsInquiry, eventDate);
+  }
   const pages = [
     ["/admin", "Заявки кондитеров"],
     ["/admin/sellers", "Пирожные Анны"],
@@ -528,6 +541,7 @@ try {
     console.log(path, res.status, text.includes(phrase));
     assert.equal(res.status, 200, path);
     assert.ok(text.includes(phrase), path + " missing " + phrase);
+    if (path === "/admin/users?user=" + userId) assert.ok(text.includes("seller_terms"));
     assert.ok(!text.includes("+79991234567"), path + " leaked full phone");
   }
 
@@ -559,6 +573,7 @@ try {
       const response = await fetch(app + path, { headers, redirect: "manual" });
       const html = await response.text();
       const label = `${role} ${path}`;
+      assert.ok(!html.includes("seller_terms"), label + " exposes another user's acceptance");
       if (section === "queue" && !sections.includes("queue") && sections.includes("inquiries")) {
         assert.ok(
           (response.status === 307 && response.headers.get("location") === "/admin/inquiries") ||
@@ -684,7 +699,15 @@ try {
     target.on("requestfailed", (request) => {
       const reason = request.failure()?.errorText ?? "failed";
       if (reason === "net::ERR_ABORTED") return;
-      browserErrors.push("requestfailed: " + request.method() + " " + new URL(request.url()).pathname + " (" + reason + ")");
+      browserErrors.push(
+        "requestfailed: " +
+          request.method() +
+          " " +
+          new URL(request.url()).pathname +
+          " (" +
+          reason +
+          ")"
+      );
     });
     target.on("response", (response) => {
       if (response.status() >= 500) {
@@ -773,11 +796,19 @@ try {
   ]) {
     await page.goto(app + path, { waitUntil: "networkidle" });
     await checkAdminLogo();
+    assert.equal(await page.getByRole("main").count(), 1, path + " main landmarks");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     console.log("mobile", path, { overflow });
     assert.ok(!overflow, path + " horizontal overflow");
   }
 
+  await page.goto(app + "/admin", { waitUntil: "networkidle" });
+  const nav = page.getByRole("navigation", { name: "Разделы админки" });
+  await nav.getByRole("link", { name: "Очередь заявок" }).focus();
+  await page.keyboard.press("Tab");
+  assert.equal(await nav.locator("a:focus").getAttribute("href"), "/admin/sellers");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(app + "/admin/sellers");
   await page.goto(app + "/admin", { waitUntil: "networkidle" });
   const approve = page.getByRole("button", { name: "Подтвердить", exact: true }).first();
   await page.screenshot({ path: "/tmp/lakomio-app-admin-mobile.png", fullPage: true });
@@ -827,6 +858,16 @@ try {
   await page.goto(app + "/admin/users?user=" + userId, { waitUntil: "networkidle" });
   const grantButton = page.getByRole("button", { name: "Выдать роль", exact: true });
   const grantForm = page.locator("form").filter({ has: grantButton });
+  const roleSelect = grantForm.locator('select[name="role"]');
+  assert.equal(await roleSelect.locator('option[value="seller"]').count(), 0);
+  // An altered form must still be rejected by the server before it reaches the RPC fixture.
+  await roleSelect.evaluate((select) => select.add(new Option("Кондитер", "seller")));
+  await roleSelect.selectOption("seller");
+  await grantForm.getByLabel("Причина выдачи").fill("Проверка роли");
+  await grantButton.click();
+  await page
+    .getByText("Роль кондитера выдаётся при подтверждении заявки.", { exact: true })
+    .waitFor();
   await grantForm.locator('select[name="role"]').selectOption("moderator");
   await grantForm.getByLabel("Причина выдачи").fill("Проверка роли");
   await grantButton.click();
