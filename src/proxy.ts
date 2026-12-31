@@ -1,11 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { buildSecurityHeaders } from "@/lib/security-headers";
+import { isSessionFreePath } from "@/lib/session-free-paths";
 import { updateSession } from "@/lib/supabase/middleware";
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
-  const response =
-    request.nextUrl.pathname === "/api/health" ? NextResponse.next() : await updateSession(request);
+  const response = isSessionFreePath(request.nextUrl.pathname)
+    ? NextResponse.next()
+    : await updateSession(request);
   const headers = buildSecurityHeaders({ isDev: process.env.NODE_ENV !== "production" });
   for (const [key, value] of Object.entries(headers)) response.headers.set(key, value);
   return response;
